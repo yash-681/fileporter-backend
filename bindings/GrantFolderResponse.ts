@@ -2,6 +2,13 @@
 import type { GrantedFolder } from "./GrantedFolder";
 
 /**
- * `folders_grant` response. `folder` is absent if the user closed the picker.
+ * `folders_grant` response. `folder` is absent if the user closed the
+ * picker, or if `expectPath` didn't match (`mismatch: true`; nothing was
+ * granted).
  */
-export type GrantFolderResponse = { folder?: GrantedFolder, };
+export type GrantFolderResponse = { folder?: GrantedFolder, 
+/**
+ * `true` only when `expectPath` was set and the user picked a
+ * different folder. `path` then has the folder they actually picked.
+ */
+mismatch: boolean, path?: string, };

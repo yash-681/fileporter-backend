@@ -38,6 +38,7 @@ Request and response types are in [`/bindings`](../../bindings), and examples fo
 - Add `suggestions_totals`, every kind's totals for several scans in one call instead of one `suggestions_list` per scan. A problem with one scan (for example `E_NOT_FOUND`) is reported in that scan's own entry and never fails the rest of the batch. Totals for a given scan and filters are identical to that scan's `suggestions_list(...).totals`.
 - Add `FileItem.duplicateGroupId` and `isSuggestedKeep` to `files_list` results, populated once `duplicates_find` has finished for the scan. `isSuggestedKeep` reflects the same default keep order as `duplicates_list`'s `suggestedKeepId`, not a user's explicit `duplicates_keep_group` choice. `FileItem.organiseTo` (the file's prospective categorise destination) remains out of scope for this release.
 - Add `scans_list`, the latest completed scan of every granted folder, newest first, for Overview's Recent scans (today only the single most recent scan across all folders is available via `scans_latest`).
+- Add `GrantFolderRequest.startPath` (the native picker's initial directory) and `expectPath` (nothing is granted if the user picks a different folder; `GrantFolderResponse` gains `mismatch` and `path` to report it).
 
 ## Changed in 0.14.0
 
@@ -62,7 +63,7 @@ Request and response types are in [`/bindings`](../../bindings), and examples fo
 
 | Command | `req` | Response | Errors | Status |
 |---|---|---|---|---|
-| `folders_grant` | `GrantFolderRequest { title? }` (the whole `req` may be omitted): backend opens the native folder picker | `GrantFolderResponse { folder? }` (absent if the picker was closed). Granting an already-granted folder returns the existing grant | `E_INVALID_INPUT` (a whole drive / volume root), `E_PERMISSION_DENIED` | ✅ |
+| `folders_grant` | `GrantFolderRequest { title?, startPath?, expectPath? }` (the whole `req` may be omitted): backend opens the native folder picker | `GrantFolderResponse { folder?, mismatch, path? }` (`folder` absent if the picker was closed, or if `expectPath` didn't match). Granting an already-granted folder returns the existing grant | `E_INVALID_INPUT` (a whole drive / volume root), `E_PERMISSION_DENIED` | ✅ |
 | `folders_list` | — | `GrantedFolder[]` (oldest first; `available: false` if missing now) | — | ✅ |
 | `folders_revoke` | `IdRequest { id }` | `null` | `E_NOT_FOUND` | ✅ |
 | `files_scan` | `ScanRequest { folderId, includeHidden }` | `ScanStarted { scanId, operationId }`; then `scan://progress`, `scan://completed` (or `op://completed` with `cancelled` / `failed`) | Before the job starts: `E_NOT_FOUND` (folder revoked), `E_PATH_NOT_FOUND`, `E_PERMISSION_DENIED`, `E_INVALID_INPUT` (that folder is already being scanned; `details.operationId`) | ✅ |
@@ -90,6 +91,7 @@ Request and response types are in [`/bindings`](../../bindings), and examples fo
 - **Paging:** `limit` defaults to 50, max 500. Pass `nextCursor` back as `cursor`; it's absent on the last page.
 - **Duplicate flags (0.15.0):** once `duplicates_find` has finished for the scan, `files_list` sets `FileItem.duplicateGroupId` and `isSuggestedKeep` for files in a duplicate group (both absent otherwise). `isSuggestedKeep` is the same default keep order as `duplicates_list`'s `suggestedKeepId` (oldest copy by modified time); it does not reflect a user's explicit `duplicates_keep_group` choice for that group. `FileItem.organiseTo` is not implemented.
 - **Recent scans (0.15.0):** `scans_list` returns one row per granted folder (its latest completed scan only), newest `finishedAt` first. A folder with no completed scan yet, or a revoked folder, is left out; this is not a full scan history.
+- **Picker start folder and expected path (0.15.0):** `folders_grant`'s `startPath` opens the native picker in that directory when it currently exists; otherwise the picker falls back to its own default with no error, and the user can still navigate anywhere. `expectPath`, if set, is canonicalized and compared with the folder the user actually picks: on a mismatch, nothing is granted and the response is `{ mismatch: true, path }` (the folder they picked) so the UI can confirm before anything is authorised; an `expectPath` that doesn't itself resolve is ignored.
 
 ## Organise: preview → apply → undo
 

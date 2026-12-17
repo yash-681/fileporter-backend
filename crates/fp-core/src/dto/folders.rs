@@ -29,16 +29,40 @@ pub struct GrantFolderRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub title: Option<String>,
+    /// The picker's initial directory, e.g. "Choose Pictures" opening in
+    /// Pictures. Used only if it exists as a directory right now; otherwise
+    /// the picker falls back to its normal default with no error. The user
+    /// can still navigate anywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub start_path: Option<String>,
+    /// If the folder the user picks doesn't canonicalize to this path,
+    /// nothing is granted: the response reports `mismatch: true` and `path`
+    /// (the folder actually picked) so the UI can confirm before anything is
+    /// authorised. Ignored if it doesn't itself resolve to an existing
+    /// folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub expect_path: Option<String>,
 }
 
-/// `folders_grant` response. `folder` is absent if the user closed the picker.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+/// `folders_grant` response. `folder` is absent if the user closed the
+/// picker, or if `expectPath` didn't match (`mismatch: true`; nothing was
+/// granted).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct GrantFolderResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub folder: Option<GrantedFolder>,
+    /// `true` only when `expectPath` was set and the user picked a
+    /// different folder. `path` then has the folder they actually picked.
+    #[serde(default)]
+    pub mismatch: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub path: Option<String>,
 }
 
 /// Best-effort access checks for common macOS protected folders.

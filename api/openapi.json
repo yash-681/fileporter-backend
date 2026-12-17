@@ -400,7 +400,7 @@
           "Files & scanning"
         ],
         "summary": "[Implemented] Folders grant",
-        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: GrantFolderRequest { title? } (the whole req may be omitted): backend opens the native folder picker. Response: GrantFolderResponse { folder? } (absent if the picker was closed). Granting an already-granted folder returns the existing grant. Errors: E_INVALID_INPUT (a whole drive / volume root), E_PERMISSION_DENIED. Contract status: ✅\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: GrantFolderRequest { title?, startPath?, expectPath? } (the whole req may be omitted): backend opens the native folder picker. Response: GrantFolderResponse { folder?, mismatch, path? } (folder absent if the picker was closed, or if expectPath didn't match). Granting an already-granted folder returns the existing grant. Errors: E_INVALID_INPUT (a whole drive / volume root), E_PERMISSION_DENIED. Contract status: ✅\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
         "operationId": "folders_grant",
         "x-fileporter-status": "implemented",
         "x-fileporter-transport": "tauri-ipc",

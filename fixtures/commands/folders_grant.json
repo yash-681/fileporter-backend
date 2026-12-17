@@ -13,13 +13,28 @@
           "path": "/Users/alex/Downloads",
           "grantedAt": "2026-12-12T09:30:00Z",
           "available": true
-        }
+        },
+        "mismatch": false
       }
     },
     {
       "name": "picker_closed",
       "request": {},
-      "response": {}
+      "response": {
+        "mismatch": false
+      }
+    },
+    {
+      "name": "start_path_mismatch",
+      "request": {
+        "title": "Authorise Pictures",
+        "startPath": "/Users/alex/Pictures",
+        "expectPath": "/Users/alex/Pictures"
+      },
+      "response": {
+        "mismatch": true,
+        "path": "/Users/alex/Documents"
+      }
     },
     {
       "name": "whole_drive",

@@ -8,4 +8,19 @@ export type GrantFolderRequest = {
 /**
  * Purpose shown in the picker title, e.g. "Choose a folder to scan".
  */
-title?: string, };
+title?: string, 
+/**
+ * The picker's initial directory, e.g. "Choose Pictures" opening in
+ * Pictures. Used only if it exists as a directory right now; otherwise
+ * the picker falls back to its normal default with no error. The user
+ * can still navigate anywhere.
+ */
+startPath?: string, 
+/**
+ * If the folder the user picks doesn't canonicalize to this path,
+ * nothing is granted: the response reports `mismatch: true` and `path`
+ * (the folder actually picked) so the UI can confirm before anything is
+ * authorised. Ignored if it doesn't itself resolve to an existing
+ * folder.
+ */
+expectPath?: string, };

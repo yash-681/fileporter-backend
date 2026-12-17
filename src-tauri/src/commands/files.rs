@@ -41,6 +41,16 @@ fn grant_error(e: &std::io::Error) -> AppError {
     }
 }
 
+/// `None` if `expect_path` is unset, doesn't itself resolve to an existing
+/// folder, or canonicalizes to the same place as `canonical`. Otherwise the
+/// folder actually picked, as a display string, so the caller can report a
+/// mismatch without granting anything.
+fn expect_path_mismatch(expect_path: Option<&str>, canonical: &std::path::Path) -> Option<String> {
+    let expect = expect_path?;
+    let expect_canonical = fp_fs::paths::canonicalize(expect).ok()?;
+    (expect_canonical != canonical).then(|| canonical.to_string_lossy().into_owned())
+}
+
 /// Open the native folder picker and grant the chosen folder. The UI never
 /// supplies a path.
 #[tauri::command]
@@ -49,6 +59,9 @@ pub async fn folders_grant<R: Runtime>(
     state: State<'_, AppState>,
     req: Option<GrantFolderRequest>,
 ) -> AppResult<GrantFolderResponse> {
+    let req = req.unwrap_or_default();
+    let expect_path = req.expect_path;
+
     #[cfg(feature = "e2e")]
     let test_pick = crate::e2e::pick();
     #[cfg(not(feature = "e2e"))]
@@ -58,14 +71,20 @@ pub async fn folders_grant<R: Runtime>(
         None => {
             let (tx, rx) = tokio::sync::oneshot::channel();
             let mut picker = app.dialog().file();
-            if let Some(title) = req.and_then(|r| r.title) {
+            if let Some(title) = req.title {
                 picker = picker.set_title(title);
+            }
+            if let Some(start) = req.start_path.as_deref() {
+                let start_dir = std::path::Path::new(start);
+                if start_dir.is_dir() {
+                    picker = picker.set_directory(start_dir);
+                }
             }
             picker.pick_folder(move |picked| {
                 let _ = tx.send(picked);
             });
             let Some(picked) = rx.await.ok().flatten() else {
-                return Ok(GrantFolderResponse { folder: None });
+                return Ok(GrantFolderResponse::default());
             };
             picked
                 .into_path()
@@ -83,6 +102,13 @@ pub async fn folders_grant<R: Runtime>(
         if is_volume_root(&canonical) {
             return Err(AppError::invalid_input("Choose a specific folder rather than a whole drive."));
         }
+        if let Some(path) = expect_path_mismatch(expect_path.as_deref(), &canonical) {
+            return Ok(GrantFolderResponse {
+                folder: None,
+                mismatch: true,
+                path: Some(path),
+            });
+        }
         let display_name = canonical
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -90,7 +116,11 @@ pub async fn folders_grant<R: Runtime>(
         let rec = store.folder_grant(&canonical, &display_name)?;
         watch.refresh();
         tracing::info!(folder_id = %rec.id, path = %fp_core::redact::path(&canonical), "folder granted");
-        Ok(GrantFolderResponse { folder: Some(rec.to_dto()) })
+        Ok(GrantFolderResponse {
+            folder: Some(rec.to_dto()),
+            mismatch: false,
+            path: None,
+        })
     })
     .await
 }
@@ -304,4 +334,41 @@ pub async fn files_reveal(state: State<'_, AppState>, req: IdRequest) -> AppResu
         fp_fs::reveal::reveal(&path).map_err(|e| AppError::from_io(&e))
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::expect_path_mismatch;
+
+    #[test]
+    fn no_expectation_never_mismatches() {
+        let dir = tempfile::tempdir().unwrap();
+        let canonical = fp_fs::paths::canonicalize(dir.path()).unwrap();
+        assert!(expect_path_mismatch(None, &canonical).is_none());
+    }
+
+    #[test]
+    fn matching_expectation_is_not_a_mismatch() {
+        let dir = tempfile::tempdir().unwrap();
+        let canonical = fp_fs::paths::canonicalize(dir.path()).unwrap();
+        let expect = canonical.to_string_lossy().into_owned();
+        assert!(expect_path_mismatch(Some(&expect), &canonical).is_none());
+    }
+
+    #[test]
+    fn different_folder_is_reported_without_erroring() {
+        let picked = tempfile::tempdir().unwrap();
+        let expected = tempfile::tempdir().unwrap();
+        let canonical = fp_fs::paths::canonicalize(picked.path()).unwrap();
+        let expect = expected.path().to_string_lossy().into_owned();
+        let reported = expect_path_mismatch(Some(&expect), &canonical).unwrap();
+        assert_eq!(reported, canonical.to_string_lossy());
+    }
+
+    #[test]
+    fn an_expectation_that_does_not_resolve_is_ignored() {
+        let dir = tempfile::tempdir().unwrap();
+        let canonical = fp_fs::paths::canonicalize(dir.path()).unwrap();
+        assert!(expect_path_mismatch(Some("/no/such/path/at/all"), &canonical).is_none());
+    }
 }
