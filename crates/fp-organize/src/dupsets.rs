@@ -587,6 +587,8 @@ mod tests {
                 file_kind: FileKind::Other,
                 is_placeholder: false,
                 is_symlink: false,
+                duplicate_group_id: None,
+                is_suggested_keep: None,
             },
             rel_path: format!("{id}.bin"),
             folder_id: "folder".into(),

@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use fp_core::dto::FileKind;
 use rusqlite::{params, params_from_iter, OptionalExtension, ToSql};
 
-use crate::files::{file_from_row, kind_from, like_escape, FileRecord, SELECT};
+use crate::files::{file_from_row, kind_from, like_escape, FileRecord, KEEP_ORDER, SELECT};
 use crate::{Store, StoreResult};
 
 /// The set key of the cross-folder groups.
@@ -835,6 +835,76 @@ impl Store {
         out.sort();
         out.dedup();
         Ok(out)
+    }
+
+    /// `files_list`'s per-file duplicate flags: `file_id -> (group_id,
+    /// isSuggestedKeep)`, for files of `file_ids` that are in a live group
+    /// of set `key`. Two bounded, indexed queries regardless of how many
+    /// ids are passed: `dup_members(file_id, set_key)` for the group of
+    /// each file, then one ranked query over just those groups' members for
+    /// the default keep order (see `KEEP_ORDER`). A file not in any group
+    /// (or not in `dup_members` at all) is left out of the result.
+    pub fn file_duplicate_flags(
+        &self,
+        key: &str,
+        file_ids: &[String],
+    ) -> StoreResult<HashMap<String, (String, bool)>> {
+        if file_ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let conn = self.read();
+        let mut group_of: HashMap<String, String> = HashMap::new();
+        {
+            let mut stmt = conn.prepare_cached(
+                "SELECT group_id FROM dup_members WHERE file_id = ?1 AND set_key = ?2",
+            )?;
+            for id in file_ids {
+                if let Some(g) = stmt
+                    .query_row(params![id, key], |r| r.get::<_, String>(0))
+                    .optional()?
+                {
+                    group_of.insert(id.clone(), g);
+                }
+            }
+        }
+        if group_of.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let group_ids: Vec<&String> = group_of
+            .values()
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        let ins = (2..group_ids.len() + 2)
+            .map(|i| format!("?{i}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let sql = format!(
+            "SELECT group_id, file_id FROM (
+               SELECT m.group_id AS group_id, m.file_id AS file_id,
+                      ROW_NUMBER() OVER (PARTITION BY m.group_id ORDER BY {KEEP_ORDER}) AS k
+               FROM files fl
+               JOIN dup_members m ON m.file_id = fl.id
+               WHERE m.set_key = ?1 AND m.group_id IN ({ins}) AND fl.removed_at IS NULL)
+             WHERE k = 1"
+        );
+        let mut args: Vec<&dyn ToSql> = vec![&key];
+        for g in &group_ids {
+            args.push(*g);
+        }
+        let mut stmt = conn.prepare(&sql)?;
+        let mut keep_of_group: HashMap<String, String> = HashMap::new();
+        let mut rows = stmt.query(args.as_slice())?;
+        while let Some(r) = rows.next()? {
+            keep_of_group.insert(r.get("group_id")?, r.get("file_id")?);
+        }
+        Ok(group_of
+            .into_iter()
+            .map(|(file_id, group_id)| {
+                let is_keep = keep_of_group.get(&group_id).is_some_and(|k| *k == file_id);
+                (file_id, (group_id, is_keep))
+            })
+            .collect())
     }
 
     /// A page of a scan's folder duplicate sets, most space first.

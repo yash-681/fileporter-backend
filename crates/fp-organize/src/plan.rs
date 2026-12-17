@@ -9,7 +9,8 @@ use std::time::{Duration, SystemTime};
 
 use fp_core::dto::{
     ActionKind, CategorizePreviewRequest, ConflictPolicy, FileKind, OrganizeLayout, Page, Plan,
-    PlanActionsRequest, PlanKind, PlannedAction, PlannedConflict, PLAN_PREVIEW_ACTIONS,
+    PlanActionsRequest, PlanKind, PlanKindTotal, PlannedAction, PlannedConflict,
+    PLAN_PREVIEW_ACTIONS,
 };
 use fp_core::{ids, time, AppError, ErrorCode};
 use fp_store::files::FileRecord;
@@ -658,6 +659,11 @@ impl Builder {
         });
     }
 
+    /// Actions added so far and their total bytes, without storing a plan.
+    pub fn counts(&self) -> (u32, u64) {
+        (self.actions.len() as u32, self.total)
+    }
+
     /// Store and return the plan.
     #[allow(clippy::too_many_arguments)]
     pub fn finish(
@@ -706,6 +712,7 @@ impl Builder {
             expires_at: time::to_rfc3339(now + ttl),
             skipped_projects: None,
             skipped_online_only: (self.online_only > 0).then_some(self.online_only),
+            by_kind: None,
         };
         let stored = StoredPlan {
             plan,
@@ -917,8 +924,27 @@ pub(crate) fn excluded(rel: &str, excl: &[String]) -> bool {
         .any(|e| k.starts_with(e.as_str()) && k.as_bytes().get(e.len()) == Some(&b'/'))
 }
 
-/// Plan moving every scanned file into a category (or date) folder.
-pub fn categorize(store: &Store, req: &CategorizePreviewRequest) -> Result<StoredPlan, AppError> {
+/// What [`categorize_build`] produces: a filled [`Builder`] plus what only
+/// `categorize` needs to finish and store a plan.
+struct CategorizeMatch {
+    builder: Builder,
+    scan: ScanRecord,
+    root: PathBuf,
+    layout: OrganizeLayout,
+    folder_ids: Vec<String>,
+    /// Code-project folders left out (see `Plan.skippedProjects`).
+    skipped_projects: u32,
+    /// Per-kind `(count, bytes)` of files matched, in scan order. Raw sizes,
+    /// the same approximation `categorize_count` uses: a file a conflict
+    /// policy later skips is still counted here (see `Builder::add`).
+    by_kind: Vec<(FileKind, u32, u64)>,
+}
+
+/// The matching loop shared by [`categorize`] and [`categorize_count`].
+fn categorize_build(
+    store: &Store,
+    req: &CategorizePreviewRequest,
+) -> Result<CategorizeMatch, AppError> {
     let (scan, root) = completed_scan(store, &req.scan_id)?;
     let excl = exclusions(req.exclude_paths.as_deref())?;
     let layout = req.layout.unwrap_or_default();
@@ -942,6 +968,7 @@ pub fn categorize(store: &Store, req: &CategorizePreviewRequest) -> Result<Store
         Some(Projects::detect(&root, rels.iter().map(String::as_str)))
     };
     let mut skipped: HashSet<String> = HashSet::new();
+    let mut by_kind: HashMap<FileKind, (u32, u64)> = HashMap::new();
     let mut b = Builder::new(req.conflict_policy.unwrap_or(ConflictPolicy::KeepBoth));
     for f in store.files_iter(&req.scan_id) {
         let f = &f?;
@@ -971,35 +998,77 @@ pub fn categorize(store: &Store, req: &CategorizePreviewRequest) -> Result<Store
         if b.skip_online_only(f, ActionKind::Move, &src, &dst) {
             continue;
         }
+        let e = by_kind.entry(kind).or_default();
+        e.0 += 1;
+        e.1 += f.item.size_bytes;
         b.add(f, ActionKind::Move, src, Some(dst));
     }
-    let (title, verb) = match layout {
+    let mut by_kind: Vec<(FileKind, u32, u64)> = by_kind
+        .into_iter()
+        .map(|(kind, (count, bytes))| (kind, count, bytes))
+        .collect();
+    by_kind.sort_by_key(|(kind, ..)| ALL_KINDS.iter().position(|k| k == kind));
+    Ok(CategorizeMatch {
+        builder: b,
+        scan,
+        root,
+        layout,
+        folder_ids,
+        skipped_projects: skipped.len() as u32,
+        by_kind,
+    })
+}
+
+/// Plan moving every scanned file into a category (or date) folder.
+pub fn categorize(store: &Store, req: &CategorizePreviewRequest) -> Result<StoredPlan, AppError> {
+    let m = categorize_build(store, req)?;
+    let (title, verb) = match m.layout {
         OrganizeLayout::Type => (
-            format!("Organize {} by type", scan.folder.display_name),
+            format!("Organize {} by type", m.scan.folder.display_name),
             "moved into category folders",
         ),
         OrganizeLayout::Date => (
-            format!("Organize {} by date", scan.folder.display_name),
+            format!("Organize {} by date", m.scan.folder.display_name),
             "moved into date folders",
         ),
     };
-    let skipped_projects = skipped.len() as u32;
-    let mut sp = b.finish(
+    let mut sp = m.builder.finish(
         store,
         PlanKind::Categorize,
         title,
         verb,
-        folder_ids,
+        m.folder_ids,
         &req.scan_id,
-        root,
+        m.root,
         vec![],
     )?;
-    if projects.is_some() {
-        sp.plan.skipped_projects = Some(skipped_projects);
-        // Saved before this field was set: store it again.
+    let include_projects = req.include_projects.unwrap_or(false);
+    if !include_projects {
+        sp.plan.skipped_projects = Some(m.skipped_projects);
+    }
+    if !m.by_kind.is_empty() {
+        sp.plan.by_kind = Some(
+            m.by_kind
+                .into_iter()
+                .map(|(kind, count, bytes)| PlanKindTotal { kind, count, bytes })
+                .collect(),
+        );
+    }
+    if !include_projects || sp.plan.by_kind.is_some() {
+        // Saved before these fields were set: store it again.
         store.plan_update_payload(&sp.plan.plan_id, &payload_json(&sp)?)?;
     }
     Ok(sp)
+}
+
+/// Same matching as [`categorize`], without building or storing a plan:
+/// `(actionCount, totalBytes)`, exactly what `categorize(..).into_preview()`
+/// would report, at the cost of one scan pass and no disk writes.
+pub fn categorize_count(
+    store: &Store,
+    req: &CategorizePreviewRequest,
+) -> Result<(u32, u64), AppError> {
+    Ok(categorize_build(store, req)?.builder.counts())
 }
 
 fn payload_json(sp: &StoredPlan) -> Result<String, AppError> {

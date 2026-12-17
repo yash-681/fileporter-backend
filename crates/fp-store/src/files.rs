@@ -94,6 +94,10 @@ pub(crate) fn file_from_row(r: &Row<'_>) -> rusqlite::Result<FileRecord> {
         file_kind: kind_from(&r.get::<_, String>(7)?),
         is_placeholder: r.get(8)?,
         is_symlink: r.get(9)?,
+        // Filled in by `files_list` for the page it returns; a cheap,
+        // bounded enrichment this base row mapping doesn't do itself.
+        duplicate_group_id: None,
+        is_suggested_keep: None,
     };
     Ok(FileRecord {
         item,
@@ -352,6 +356,17 @@ impl Store {
             items.truncate(limit as usize);
             format!("o{}", offset + limit)
         });
+        if self.scan_dupes_checked(&req.scan_id)? {
+            let ids: Vec<String> = items.iter().map(|f| f.id.clone()).collect();
+            let flags =
+                self.file_duplicate_flags(&crate::dupes::folder_set_key(&req.scan_id), &ids)?;
+            for f in &mut items {
+                if let Some((group_id, is_keep)) = flags.get(&f.id) {
+                    f.duplicate_group_id = Some(group_id.clone());
+                    f.is_suggested_keep = Some(*is_keep);
+                }
+            }
+        }
         Ok(Ok(Page {
             items,
             next_cursor,
@@ -1500,6 +1515,55 @@ mod tests {
         s.folder_revoke(&folder).unwrap();
         assert!(s.file_get(&id).unwrap().is_none());
         assert!(s.scan_latest().unwrap().is_none());
+    }
+
+    /// `files_list` reports `duplicateGroupId` / `isSuggestedKeep` once a
+    /// scan's duplicate check finished, matching the default keep order
+    /// (oldest modified first), and leaves files outside any group alone.
+    #[test]
+    fn duplicate_flags_appear_after_a_finished_check() {
+        let (s, _) = setup();
+        let items = s.files_list(&req(|_| {})).unwrap().unwrap().items;
+        let notes = items
+            .iter()
+            .find(|f| f.name == "notes.txt")
+            .unwrap()
+            .id
+            .clone();
+        let hundred = items
+            .iter()
+            .find(|f| f.name == "100%_done.txt")
+            .unwrap()
+            .id
+            .clone();
+        // Before the check: no flags at all, even though the rows exist.
+        assert_eq!(items[0].duplicate_group_id, None);
+
+        s.scan_mark_dupes_checked("scan-1").unwrap();
+        let key = crate::dupes::folder_set_key("scan-1");
+        for fid in [&notes, &hundred] {
+            s.conn()
+                .execute(
+                    "INSERT INTO dup_members(set_key, group_id, file_id, context)
+                     VALUES (?1, 'g1', ?2, 'folder')",
+                    rusqlite::params![key, fid],
+                )
+                .unwrap();
+        }
+
+        let items = s.files_list(&req(|_| {})).unwrap().unwrap().items;
+        let notes_item = items.iter().find(|f| f.id == notes).unwrap();
+        let hundred_item = items.iter().find(|f| f.id == hundred).unwrap();
+        assert_eq!(notes_item.duplicate_group_id.as_deref(), Some("g1"));
+        assert_eq!(hundred_item.duplicate_group_id.as_deref(), Some("g1"));
+        // notes.txt (mtime 50) is older than 100%_done.txt (mtime 200), so
+        // the default keep order (oldest first) suggests keeping notes.txt.
+        assert_eq!(notes_item.is_suggested_keep, Some(true));
+        assert_eq!(hundred_item.is_suggested_keep, Some(false));
+        // A file the check never grouped stays untouched.
+        let img = items.iter().find(|f| f.name == "IMG_4021.heic").unwrap();
+        assert_eq!(img.duplicate_group_id, None);
+        assert_eq!(img.is_suggested_keep, None);
     }
 
     /// Every sort, read a few rows at a time, gives the same order as

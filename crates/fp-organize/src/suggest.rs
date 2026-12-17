@@ -6,8 +6,9 @@
 use std::time::{Duration, SystemTime};
 
 use fp_core::dto::{
-    DismissalsChanged, SuggestionItem, SuggestionKind, SuggestionTotal, SuggestionsListRequest,
-    SuggestionsPage, SuggestionsRestoreRequest, LARGE_FILE_BYTES, OLD_FILE_DAYS,
+    DismissalsChanged, ScanSuggestionTotals, SuggestionItem, SuggestionKind, SuggestionTotal,
+    SuggestionsListRequest, SuggestionsPage, SuggestionsRestoreRequest, SuggestionsTotalsRequest,
+    LARGE_FILE_BYTES, OLD_FILE_DAYS,
 };
 use fp_core::{time, AppError};
 use fp_store::suggestions::{SuggestionQuery, SuggestionRow};
@@ -21,6 +22,8 @@ const PAGE_MAX: u32 = 200;
 const PART_MAX_AGE: Duration = Duration::from_secs(7 * 86_400);
 /// Most IDs per dismiss / restore call.
 pub const MAX_IDS: usize = 10_000;
+/// Most scan IDs per `suggestions_totals` call.
+pub const MAX_SCAN_IDS: usize = 500;
 
 const ALL: [SuggestionKind; 5] = [
     SuggestionKind::Large,
@@ -93,9 +96,99 @@ fn item(kind: SuggestionKind, r: SuggestionRow, days: u32) -> SuggestionItem {
     }
 }
 
+fn large_bytes(v: Option<u64>) -> Result<u64, AppError> {
+    let large = v.unwrap_or(LARGE_FILE_BYTES);
+    if large < 1_000_000 {
+        return Err(invalid(
+            "The large-file size must be at least 1,000,000 bytes.",
+            "largeFileBytes",
+        ));
+    }
+    Ok(large)
+}
+
+fn old_days(v: Option<u32>) -> Result<u32, AppError> {
+    let days = v.unwrap_or(OLD_FILE_DAYS);
+    if !(30..=36_500).contains(&days) {
+        return Err(invalid(
+            "The age must be between 30 and 36,500 days.",
+            "olderThanDays",
+        ));
+    }
+    Ok(days)
+}
+
+/// Every kind's totals for one completed scan, in [`ALL`] order: what both
+/// `list` (for its `totals` field) and `suggestions_totals` report. Returns
+/// `(totals, duplicatesChecked)`.
+fn scan_totals(
+    store: &Store,
+    scan_id: &str,
+    large: u64,
+    days: u32,
+    now: SystemTime,
+) -> Result<(Vec<SuggestionTotal>, bool), AppError> {
+    completed_scan(store, scan_id)?;
+    let q = SuggestionQuery {
+        scan_id: scan_id.to_string(),
+        large_bytes: large,
+        old_before: time::to_rfc3339(now - Duration::from_secs(u64::from(days) * 86_400)),
+        part_before: time::to_rfc3339(now - PART_MAX_AGE),
+    };
+    let duplicates_checked = store.scan_dupes_checked(scan_id)?;
+    let mut totals = Vec::with_capacity(ALL.len());
+    for &k in &ALL {
+        let (count, bytes) = if k == SuggestionKind::Duplicates && !duplicates_checked {
+            (0, 0)
+        } else {
+            store.suggestion_totals(k, &q)?
+        };
+        totals.push(SuggestionTotal {
+            kind: k,
+            count,
+            bytes,
+        });
+    }
+    Ok((totals, duplicates_checked))
+}
+
+/// Per-scan suggestion totals in one call, for badges and empty states that
+/// would otherwise call `list` once per indexed location. Unknown or
+/// unavailable scans report `error` instead of failing the whole call.
+pub fn totals(
+    store: &Store,
+    req: &SuggestionsTotalsRequest,
+) -> Result<Vec<ScanSuggestionTotals>, AppError> {
+    if req.scan_ids.is_empty() || req.scan_ids.len() > MAX_SCAN_IDS {
+        return Err(invalid("Pass between 1 and 500 scan IDs.", "scanIds"));
+    }
+    let large = large_bytes(req.large_file_bytes)?;
+    let days = old_days(req.older_than_days)?;
+    let now = SystemTime::now();
+    Ok(req
+        .scan_ids
+        .iter()
+        .map(
+            |scan_id| match scan_totals(store, scan_id, large, days, now) {
+                Ok((totals, duplicates_checked)) => ScanSuggestionTotals {
+                    scan_id: scan_id.clone(),
+                    totals: Some(totals),
+                    duplicates_checked: Some(duplicates_checked),
+                    error: None,
+                },
+                Err(error) => ScanSuggestionTotals {
+                    scan_id: scan_id.clone(),
+                    totals: None,
+                    duplicates_checked: None,
+                    error: Some(error),
+                },
+            },
+        )
+        .collect())
+}
+
 /// One page of suggestions, kinds in request order.
 pub fn list(store: &Store, req: &SuggestionsListRequest) -> Result<SuggestionsPage, AppError> {
-    completed_scan(store, &req.scan_id)?;
     let kinds: Vec<SuggestionKind> = match &req.kinds {
         Some(k) if k.is_empty() => return Err(invalid("Choose at least one kind.", "kinds")),
         Some(k) => {
@@ -110,20 +203,8 @@ pub fn list(store: &Store, req: &SuggestionsListRequest) -> Result<SuggestionsPa
         }
         None => ALL.to_vec(),
     };
-    let large = req.large_file_bytes.unwrap_or(LARGE_FILE_BYTES);
-    if large < 1_000_000 {
-        return Err(invalid(
-            "The large-file size must be at least 1,000,000 bytes.",
-            "largeFileBytes",
-        ));
-    }
-    let days = req.older_than_days.unwrap_or(OLD_FILE_DAYS);
-    if !(30..=36_500).contains(&days) {
-        return Err(invalid(
-            "The age must be between 30 and 36,500 days.",
-            "olderThanDays",
-        ));
-    }
+    let large = large_bytes(req.large_file_bytes)?;
+    let days = old_days(req.older_than_days)?;
     let offset = fp_store::files::parse_cursor(req.page.cursor.as_deref())?;
     let limit = req.page.limit.unwrap_or(PAGE).clamp(1, PAGE_MAX);
     let now = SystemTime::now();
@@ -133,21 +214,21 @@ pub fn list(store: &Store, req: &SuggestionsListRequest) -> Result<SuggestionsPa
         old_before: time::to_rfc3339(now - Duration::from_secs(u64::from(days) * 86_400)),
         part_before: time::to_rfc3339(now - PART_MAX_AGE),
     };
-    let duplicates_checked = store.scan_dupes_checked(&req.scan_id)?;
-
-    let mut totals = Vec::with_capacity(kinds.len());
-    for &k in &kinds {
-        let (count, bytes) = if k == SuggestionKind::Duplicates && !duplicates_checked {
-            (0, 0)
-        } else {
-            store.suggestion_totals(k, &q)?
-        };
-        totals.push(SuggestionTotal {
-            kind: k,
-            count,
-            bytes,
-        });
-    }
+    let (all_totals, duplicates_checked) = scan_totals(store, &req.scan_id, large, days, now)?;
+    let totals: Vec<SuggestionTotal> = kinds
+        .iter()
+        .map(|k| {
+            all_totals
+                .iter()
+                .find(|t| t.kind == *k)
+                .cloned()
+                .unwrap_or(SuggestionTotal {
+                    kind: *k,
+                    count: 0,
+                    bytes: 0,
+                })
+        })
+        .collect();
     // Walk the kinds as one list: skip `offset`, take `limit`.
     let mut items = Vec::new();
     let mut skip = offset;

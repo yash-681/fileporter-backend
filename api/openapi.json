@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FilePorter Tauri IPC API Catalog",
-    "version": "0.14.0",
+    "version": "0.15.0",
     "description": "Display-only catalog of implemented Tauri commands and proposed APIs. FilePorter does not expose these as HTTP routes. Subscribe to events through Tauri; see docs/contracts/events.md."
   },
   "externalDocs": {
@@ -707,6 +707,33 @@
         "responses": {
           "200": {
             "description": "Tauri IPC result: Plan. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/categorize_count": {
+      "post": {
+        "tags": [
+          "Organize"
+        ],
+        "summary": "[Implemented] Categorize count",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: CategorizePreviewRequest { scanId, destFolderId?, kinds?, conflictPolicy? } (same shape as categorize_preview). Response: CategorizeCount ({ actionCount, totalBytes }). Errors: E_NOT_FOUND, E_PATH_NOT_ALLOWED, E_DEST_UNAVAILABLE. Contract status: ✅\n\nResponse DTO: [`CategorizeCount`](../bindings/CategorizeCount.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "categorize_count",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "CategorizeCount",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: CategorizeCount. This is not an HTTP response."
           },
           "default": {
             "description": "Tauri AppError rejection; see docs/contracts/errors.md."
@@ -1881,6 +1908,33 @@
         "responses": {
           "200": {
             "description": "Tauri IPC result: see contract. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/suggestions_totals": {
+      "post": {
+        "tags": [
+          "Assistant & previews"
+        ],
+        "summary": "[Implemented] Suggestions totals",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: SuggestionsTotalsRequest { scanIds, largeFileBytes?, olderThanDays? }. Response: ScanSuggestionTotals[] (one entry per requested scanId, in request order). Errors: E_INVALID_INPUT (scanIds empty or over 500). Contract status: ✅\n\nResponse DTO: [`ScanSuggestionTotals`](../bindings/ScanSuggestionTotals.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "suggestions_totals",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "ScanSuggestionTotals",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: ScanSuggestionTotals. This is not an HTTP response."
           },
           "default": {
             "description": "Tauri AppError rejection; see docs/contracts/errors.md."

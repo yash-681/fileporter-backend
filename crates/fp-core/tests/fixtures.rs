@@ -152,6 +152,7 @@ fn command_fixtures_match_dtos() {
     // organize
     check_command::<ScanRef, Vec<CategorySummary>>("categories_summary", &mut s);
     check_command::<CategorizePreviewRequest, Plan>("categorize_preview", &mut s);
+    check_command::<CategorizePreviewRequest, CategorizeCount>("categorize_count", &mut s);
     check_command::<DuplicatesFindRequest, JobStarted>("duplicates_find", &mut s);
     check_command::<DuplicatesFindRequest, Option<DuplicatesCheckStatus>>(
         "duplicates_check_status",
@@ -184,6 +185,10 @@ fn command_fixtures_match_dtos() {
     check_command::<NoArgs, Vec<RuleSuggestion>>("rules_suggestions", &mut s);
     // assistant & cleanup, item previews
     check_command::<SuggestionsListRequest, SuggestionsPage>("suggestions_list", &mut s);
+    check_command::<SuggestionsTotalsRequest, Vec<ScanSuggestionTotals>>(
+        "suggestions_totals",
+        &mut s,
+    );
     check_command::<SuggestionIdsRequest, DismissalsChanged>("suggestions_dismiss", &mut s);
     check_command::<SuggestionsRestoreRequest, DismissalsChanged>("suggestions_restore", &mut s);
     check_command::<CleanupPreviewRequest, Plan>("cleanup_preview", &mut s);

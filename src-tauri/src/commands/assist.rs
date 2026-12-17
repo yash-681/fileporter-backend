@@ -4,9 +4,10 @@
 use std::path::{Path, PathBuf};
 
 use fp_core::dto::{
-    CleanupPreviewRequest, DismissalsChanged, HistoryItemRef, Page, Plan, SuggestionIdsRequest,
-    SuggestionsListRequest, SuggestionsPage, SuggestionsRestoreRequest, TransferDirection,
-    TransferItem, TransferItemRef, TransferItemsRequest,
+    CleanupPreviewRequest, DismissalsChanged, HistoryItemRef, Page, Plan, ScanSuggestionTotals,
+    SuggestionIdsRequest, SuggestionsListRequest, SuggestionsPage, SuggestionsRestoreRequest,
+    SuggestionsTotalsRequest, TransferDirection, TransferItem, TransferItemRef,
+    TransferItemsRequest,
 };
 use fp_core::{AppError, AppResult, ErrorCode};
 use fp_organize::{file_cleanup, history, suggest};
@@ -23,6 +24,15 @@ pub async fn suggestions_list(
 ) -> AppResult<SuggestionsPage> {
     let store = state.store.clone();
     blocking(move || suggest::list(&store, &req)).await
+}
+
+#[tauri::command]
+pub async fn suggestions_totals(
+    state: State<'_, AppState>,
+    req: SuggestionsTotalsRequest,
+) -> AppResult<Vec<ScanSuggestionTotals>> {
+    let store = state.store.clone();
+    blocking(move || suggest::totals(&store, &req)).await
 }
 
 #[tauri::command]

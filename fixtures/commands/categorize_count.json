@@ -1,0 +1,39 @@
+{
+  "command": "categorize_count",
+  "cases": [
+    {
+      "name": "success",
+      "request": {
+        "scanId": "scan-5b10e2d4"
+      },
+      "response": {
+        "actionCount": 3,
+        "totalBytes": 423500000
+      }
+    },
+    {
+      "name": "nothing_to_move",
+      "request": {
+        "scanId": "scan-5b10e2d4",
+        "kinds": [
+          "audio"
+        ]
+      },
+      "response": {
+        "actionCount": 0,
+        "totalBytes": 0
+      }
+    },
+    {
+      "name": "scan_gone",
+      "request": {
+        "scanId": "scan-old"
+      },
+      "error": {
+        "code": "E_NOT_FOUND",
+        "message": "That scan is no longer available. Scan the folder again.",
+        "retryable": false
+      }
+    }
+  ]
+}

@@ -73,6 +73,22 @@ pub struct FileItem {
     pub is_placeholder: bool,
     #[serde(default)]
     pub is_symlink: bool,
+    /// The duplicate group this file belongs to, from `files_list`'s own
+    /// scan. Present only once a duplicate check has finished; absent (not
+    /// `null`) otherwise, so a client can tell "not checked" from "no
+    /// duplicate".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub duplicate_group_id: Option<String>,
+    /// Within `duplicateGroupId`, whether this is the copy the default keep
+    /// order suggests keeping (oldest modified, then shortest path — the
+    /// same default `suggestions_list`'s `duplicates` kind uses). Does not
+    /// reflect a group the user has explicitly kept a different copy of
+    /// with `duplicates_keep_group`; load the group for that. Present
+    /// exactly when `duplicateGroupId` is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub is_suggested_keep: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

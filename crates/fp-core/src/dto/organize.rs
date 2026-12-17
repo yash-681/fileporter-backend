@@ -60,6 +60,17 @@ pub struct CategorizePreviewRequest {
     pub include_projects: Option<bool>,
 }
 
+/// `categorize_count` response: the same match `categorize_preview` would
+/// report, without writing a plan row.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CategorizeCount {
+    pub action_count: u32,
+    #[ts(type = "number")]
+    pub total_bytes: u64,
+}
+
 /// How `categorize_preview` names the folders it sorts into.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -677,6 +688,25 @@ pub struct Plan {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub skipped_online_only: Option<u32>,
+    /// `categorize_preview` only: per-kind breakdown of `actions`, in the
+    /// same kind order as `categories_summary`. Counts and bytes use the
+    /// same raw-size approximation as `actionCount` / `totalBytes` (a file
+    /// a conflict policy later skips is still counted). Absent when there
+    /// are no actions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub by_kind: Option<Vec<PlanKindTotal>>,
+}
+
+/// One entry of `Plan.byKind`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PlanKindTotal {
+    pub kind: FileKind,
+    pub count: u32,
+    #[ts(type = "number")]
+    pub bytes: u64,
 }
 
 /// `operation_apply` request.

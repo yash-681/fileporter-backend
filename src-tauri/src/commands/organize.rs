@@ -1,14 +1,15 @@
 //! Categories, plan → apply, History and undo.
 
 use fp_core::dto::{
-    ApplyRequest, ApplySelectedRequest, CategorizePreviewRequest, CategorySummary, DeviceCounts,
-    DeviceState, DuplicateExclusions, DuplicateGroupRef, DuplicateTotals, DuplicatesCheckStatus,
-    DuplicatesFindRequest, DuplicatesListRequest, DuplicatesPage, DuplicatesPreviewRequest,
-    FolderDuplicatesListRequest, FolderDuplicatesPage, FolderPathsRequest, FolderSpace,
-    HistoryListRequest, HistoryPruneRequest, HistoryPruneResult, IdRequest, JobStarted,
-    OperationDetail, OperationDetailRequest, OperationSummary, OverviewSummary, Page, PageRequest,
-    Plan, PlanActionsRequest, PlannedAction, RegenerableFolders, Rule, RulePreviewRequest,
-    RuleSuggestion, RulesReorderRequest, ScanRef, SpaceInsightsPreviewRequest, UndoRequest,
+    ApplyRequest, ApplySelectedRequest, CategorizeCount, CategorizePreviewRequest, CategorySummary,
+    DeviceCounts, DeviceState, DuplicateExclusions, DuplicateGroupRef, DuplicateTotals,
+    DuplicatesCheckStatus, DuplicatesFindRequest, DuplicatesListRequest, DuplicatesPage,
+    DuplicatesPreviewRequest, FolderDuplicatesListRequest, FolderDuplicatesPage,
+    FolderPathsRequest, FolderSpace, HistoryListRequest, HistoryPruneRequest, HistoryPruneResult,
+    IdRequest, JobStarted, OperationDetail, OperationDetailRequest, OperationSummary,
+    OverviewSummary, Page, PageRequest, Plan, PlanActionsRequest, PlannedAction,
+    RegenerableFolders, Rule, RulePreviewRequest, RuleSuggestion, RulesReorderRequest, ScanRef,
+    SpaceInsightsPreviewRequest, UndoRequest,
 };
 use fp_core::{ids, AppError, AppResult};
 use fp_organize::apply::{self, Env};
@@ -173,6 +174,24 @@ pub async fn categorize_preview(
     blocking(move || {
         let _ = store.plans_prune(&fp_core::time::now());
         Ok(plan::categorize(&store, &req)?.into_preview())
+    })
+    .await
+}
+
+/// Same match as `categorize_preview`, without writing a plan row: for
+/// badges and counts that don't need a full preview.
+#[tauri::command]
+pub async fn categorize_count(
+    state: State<'_, AppState>,
+    req: CategorizePreviewRequest,
+) -> AppResult<CategorizeCount> {
+    let store = state.store.clone();
+    blocking(move || {
+        let (action_count, total_bytes) = plan::categorize_count(&store, &req)?;
+        Ok(CategorizeCount {
+            action_count,
+            total_bytes,
+        })
     })
     .await
 }

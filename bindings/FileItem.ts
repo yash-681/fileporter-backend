@@ -23,4 +23,20 @@ allocatedBytes?: number, createdAt?: string, modifiedAt?: string, fileKind: File
  * Cloud placeholder (iCloud / OneDrive) not downloaded locally. Such
  * files are never read or hashed.
  */
-isPlaceholder: boolean, isSymlink: boolean, };
+isPlaceholder: boolean, isSymlink: boolean, 
+/**
+ * The duplicate group this file belongs to, from `files_list`'s own
+ * scan. Present only once a duplicate check has finished; absent (not
+ * `null`) otherwise, so a client can tell "not checked" from "no
+ * duplicate".
+ */
+duplicateGroupId?: string, 
+/**
+ * Within `duplicateGroupId`, whether this is the copy the default keep
+ * order suggests keeping (oldest modified, then shortest path — the
+ * same default `suggestions_list`'s `duplicates` kind uses). Does not
+ * reflect a group the user has explicitly kept a different copy of
+ * with `duplicates_keep_group`; load the group for that. Present
+ * exactly when `duplicateGroupId` is.
+ */
+isSuggestedKeep?: boolean, };

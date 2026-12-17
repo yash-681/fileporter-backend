@@ -1,0 +1,69 @@
+{
+  "command": "suggestions_totals",
+  "cases": [
+    {
+      "name": "two_scans_one_unknown",
+      "request": {
+        "scanIds": [
+          "scan-5b10e2d4",
+          "scan-old"
+        ]
+      },
+      "response": [
+        {
+          "scanId": "scan-5b10e2d4",
+          "totals": [
+            {
+              "kind": "large",
+              "count": 1,
+              "bytes": 2400000000
+            },
+            {
+              "kind": "temporary",
+              "count": 1,
+              "bytes": 81000000
+            },
+            {
+              "kind": "installer",
+              "count": 0,
+              "bytes": 0
+            },
+            {
+              "kind": "duplicates",
+              "count": 1,
+              "bytes": 3100000
+            },
+            {
+              "kind": "old",
+              "count": 42,
+              "bytes": 910000000
+            }
+          ],
+          "duplicatesChecked": true
+        },
+        {
+          "scanId": "scan-old",
+          "error": {
+            "code": "E_NOT_FOUND",
+            "message": "That scan is no longer available. Scan the folder again.",
+            "retryable": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "no_scan_ids",
+      "request": {
+        "scanIds": []
+      },
+      "error": {
+        "code": "E_INVALID_INPUT",
+        "message": "Pass between 1 and 500 scan IDs.",
+        "retryable": false,
+        "details": {
+          "field": "scanIds"
+        }
+      }
+    }
+  ]
+}

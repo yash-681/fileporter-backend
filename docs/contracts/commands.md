@@ -31,6 +31,13 @@ Request and response types are in [`/bindings`](../../bindings), and examples fo
 
 `space_insights_preview` accepts distinct cleanup-eligible catalog IDs, never paths. Initially eligible IDs are macOS `user-caches`, `xcode-derived-data`, `xcode-documentation-cache`, and `simulator-caches`; Windows `user-temp` and `directx-shader-cache`; Linux `user-caches` and `legacy-thumbnail-cache`. Backups, archives, simulator devices, application data, and diagnostic reports remain measurement-only; selecting one returns `E_PATH_NOT_ALLOWED`, including when mixed with an eligible ID. Grant and complete a scan of one folder covering every selected location first. The plan includes only eligible scanned files in those locations, not whole folders; hidden, skipped, newly added, symlink and cloud-placeholder files may be omitted. Scan settings and results therefore affect coverage, and plan sizes are logical bytes rather than the measured allocated bytes or a guarantee of recovered space. A selection with no eligible files or more than 10,000 files is rejected; unavailable locations, overlapping selections, stale files, and missing grants produce errors. Inspect the entire plan, including pages from `plan_actions`, before applying. Preview only saves a plan; `operation_apply` moves its files to Trash with normal duplicate-keeper checks, History and undo (automatic undo depends on whether the platform reports Trash locations). Insight plans created under earlier cleanup rules become stale.
 
+## Added in 0.15.0
+
+- Add `categorize_count`, the same match `categorize_preview` makes without writing a plan row, for badges and counts that don't need a full preview. `actionCount`/`totalBytes` are identical to the `Plan` `categorize_preview` would return for the same request.
+- Add `Plan.byKind` on `categorize_preview` results: per-`FileKind` counts and (raw, pre-conflict-policy) bytes that sum to `actionCount`/`totalBytes`.
+- Add `suggestions_totals`, every kind's totals for several scans in one call instead of one `suggestions_list` per scan. A problem with one scan (for example `E_NOT_FOUND`) is reported in that scan's own entry and never fails the rest of the batch. Totals for a given scan and filters are identical to that scan's `suggestions_list(...).totals`.
+- Add `FileItem.duplicateGroupId` and `isSuggestedKeep` to `files_list` results, populated once `duplicates_find` has finished for the scan. `isSuggestedKeep` reflects the same default keep order as `duplicates_list`'s `suggestedKeepId`, not a user's explicit `duplicates_keep_group` choice. `FileItem.organiseTo` (the file's prospective categorise destination) remains out of scope for this release.
+
 ## Changed in 0.14.0
 
 - **BREAKING:** `LifetimeTotals.bytesFreed` is a nullable number. `null` means actual reclaimed bytes are unavailable, not zero. Moving a file to Trash does not establish that physical space was freed.
@@ -79,6 +86,7 @@ Request and response types are in [`/bindings`](../../bindings), and examples fo
 - **Search** (`query`) is a case-insensitive substring match on the file name that ignores Unicode composition (a typed "é" matches macOS's decomposed "é"). `%` and `_` are literal.
 - **Sorting:** `name` (default), `kind`, `size`, `modified` (files without a time go last), `location`. Ties break by name.
 - **Paging:** `limit` defaults to 50, max 500. Pass `nextCursor` back as `cursor`; it's absent on the last page.
+- **Duplicate flags (0.15.0):** once `duplicates_find` has finished for the scan, `files_list` sets `FileItem.duplicateGroupId` and `isSuggestedKeep` for files in a duplicate group (both absent otherwise). `isSuggestedKeep` is the same default keep order as `duplicates_list`'s `suggestedKeepId` (oldest copy by modified time); it does not reflect a user's explicit `duplicates_keep_group` choice for that group. `FileItem.organiseTo` is not implemented.
 
 ## Organise: preview → apply → undo
 
@@ -86,6 +94,7 @@ Request and response types are in [`/bindings`](../../bindings), and examples fo
 |---|---|---|---|---|
 | `categories_summary` | `ScanRef { scanId }` | `CategorySummary[]` | `E_NOT_FOUND` | ✅ |
 | `categorize_preview` | `CategorizePreviewRequest { scanId, destFolderId?, kinds?, conflictPolicy? }` | `Plan` (first 100 actions; see `plan_actions`) | `E_NOT_FOUND`, `E_PATH_NOT_ALLOWED`, `E_DEST_UNAVAILABLE` | ✅ |
+| `categorize_count` | `CategorizePreviewRequest { scanId, destFolderId?, kinds?, conflictPolicy? }` (same shape as `categorize_preview`) | `CategorizeCount` (`{ actionCount, totalBytes }`) | `E_NOT_FOUND`, `E_PATH_NOT_ALLOWED`, `E_DEST_UNAVAILABLE` | ✅ |
 | `duplicates_find` | `ScanRef { scanId }` | `JobStarted`; then `op://progress` (phase `hashing`), `op://completed` | `E_NOT_FOUND` | ✅ |
 | `duplicates_check_status` | `DuplicatesFindRequest { scanId, scope? }` | `DuplicatesCheckStatus` (operation ID and optional progress), or `null` when no check is running | — | ✅ |
 | `duplicates_list` | `DuplicatesListRequest { scanId, cursor?, limit? }` (default 50 groups, max 200) | `DuplicatesPage { items: DuplicateGroup[], nextCursor?, groupCount, fileCount, recoverableBytes, checked }` (totals cover all groups; `checked: false` and empty until `duplicates_find` has finished for this scan; kept across restarts) | `E_NOT_FOUND`, `E_INVALID_INPUT` (bad cursor) | ✅ |
@@ -116,6 +125,7 @@ A plan expires 30 minutes after it's created. Applying checks that every file st
 - **Scan results follow the moves.** `files_list` shows the new locations. Files moved to another granted folder leave this scan's list.
 - **Undo** puts moved files back in reverse order, only if every one still has the size and modified time it was left with and nothing sits at its original place. Otherwise `E_UNDO_UNAVAILABLE` (with `details.changedItems`), and `history_list` shows `undoable: false` with `undoUnavailableReason`. Copies are moved to the Trash; renames are reversed. Files FilePorter sent to the Trash (Replace, duplicates) are restored on macOS, where the Trash location is known; elsewhere they stay there and the undo's detail says how many. Empty category and review folders are removed. Undo can't be undone. The original operation's status becomes `undone`.
 - **Cancel** with `operation_cancel` stops between files; finished moves stay and can be undone.
+- **Counting without a plan.** `categorize_count` (0.15.0) runs the same match as `categorize_preview` but doesn't write a plan row; use it for badges and counts you don't otherwise need a preview for. `Plan.byKind` (0.15.0) breaks `categorize_preview`'s totals down by `FileKind`; both use raw file size regardless of `conflictPolicy`, same as `actionCount`/`totalBytes` already do.
 
 ### Duplicates behaviour (0.5.0)
 
@@ -130,6 +140,14 @@ A plan expires 30 minutes after it's created. Applying checks that every file st
 - **Actions.** `move` / `copy` into `destination` (subfolders, created when needed) under the granted folder `destFolderId`; `rename` with a pattern using `{name}` (name without extension), `{ext}`, `{date}` (modified date, `yyyy-mm-dd`) and `{n}` (1, 2, 3… in file order). The pattern must use `{name}`, `{n}` or `{date}`; the original extension is kept when `{ext}` is left out. Folder and name segments may not contain `/`, `\`, `..` or control characters.
 - **Preview** runs the rule against the scan's files. Moves and copies skip files already in the destination; renames skip names that wouldn't change. A disabled rule can still be previewed. `conflictPolicy` works as for categorise.
 - **History.** Applied rules appear as kind `rule` and undo like any other operation.
+
+## Assistant: suggestions
+
+| Command | `req` | Response | Errors | Status |
+|---|---|---|---|---|
+| `suggestions_totals` | `SuggestionsTotalsRequest { scanIds, largeFileBytes?, olderThanDays? }` | `ScanSuggestionTotals[]` (one entry per requested `scanId`, in request order) | `E_INVALID_INPUT` (`scanIds` empty or over 500) | ✅ |
+
+`suggestions_totals` (0.15.0) batches `suggestions_list`'s totals for several scans into one call. Each entry is either `{ scanId, totals, duplicatesChecked }` — identical to that scan's `suggestions_list(...).totals` and `.duplicatesChecked` for the same `largeFileBytes`/`olderThanDays` — or `{ scanId, error }` (for example `E_NOT_FOUND` for an unknown or no-longer-available scan); one scan's error never fails the rest of the batch. `suggestions_list`, `suggestions_dismiss`, `suggestions_restore` and `cleanup_preview` are listed under [Added in 0.7.0](#added-in-070).
 
 ## Devices & pairing
 

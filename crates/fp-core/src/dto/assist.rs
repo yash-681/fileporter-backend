@@ -113,6 +113,45 @@ pub struct SuggestionsPage {
     pub duplicates_checked: bool,
 }
 
+/// `suggestions_totals` request: every kind's totals for several scans in
+/// one call, instead of one `suggestions_list` per scan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SuggestionsTotalsRequest {
+    /// 1–500 scan IDs.
+    pub scan_ids: Vec<String>,
+    /// Threshold for `large` (default 500,000,000; at least 1,000,000).
+    /// Applied to every scan the same way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub large_file_bytes: Option<u64>,
+    /// Age for `old` (default 365; 30–36,500). Applied to every scan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub older_than_days: Option<u32>,
+}
+
+/// One scan's entry in a `suggestions_totals` response. Either `totals` and
+/// `duplicatesChecked` are set, or `error` is (e.g. `E_NOT_FOUND` for an
+/// unknown or no-longer-available scan) — a problem with one scan never
+/// fails the whole call.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ScanSuggestionTotals {
+    pub scan_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub totals: Option<Vec<SuggestionTotal>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub duplicates_checked: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<crate::AppError>,
+}
+
 /// `suggestions_dismiss` request.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

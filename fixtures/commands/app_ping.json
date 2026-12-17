@@ -5,7 +5,7 @@
       "name": "success",
       "response": {
         "appVersion": "0.1.0",
-        "contractVersion": "0.14.0",
+        "contractVersion": "0.15.0",
         "protocolVersion": 2,
         "os": "macos",
         "osVersion": "Mac OS 15.2.0",
@@ -16,7 +16,7 @@
       "name": "with_commands",
       "response": {
         "appVersion": "0.1.0",
-        "contractVersion": "0.14.0",
+        "contractVersion": "0.15.0",
         "protocolVersion": 1,
         "os": "macos",
         "osVersion": "Mac OS 15.2.0",

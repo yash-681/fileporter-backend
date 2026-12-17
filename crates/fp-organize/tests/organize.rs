@@ -119,6 +119,41 @@ impl Fixture {
 }
 
 #[test]
+fn categorize_count_matches_the_preview_exactly() {
+    let f = fixture(&[
+        ("a.txt", b"one"),
+        ("b.txt", b"two"),
+        ("photo.jpg", b"three"),
+        // Already in its category folder: neither matches.
+        ("Documents/c.txt", b"four"),
+    ]);
+    let req = CategorizePreviewRequest {
+        scan_id: f.scan_id.clone(),
+        ..Default::default()
+    };
+    let sp = plan::categorize(&f.store, &req).unwrap();
+    let (count, bytes) = plan::categorize_count(&f.store, &req).unwrap();
+    assert_eq!(count, sp.plan.action_count);
+    assert_eq!(bytes, sp.plan.total_bytes);
+    assert_eq!(count, 3);
+
+    let by_kind = sp.plan.by_kind.expect("categorize_preview sets byKind");
+    let doc = by_kind
+        .iter()
+        .find(|k| k.kind == FileKind::Document)
+        .unwrap();
+    let img = by_kind.iter().find(|k| k.kind == FileKind::Image).unwrap();
+    assert_eq!(doc.count, 2);
+    assert_eq!(doc.bytes, 6); // "one" + "two"
+    assert_eq!(img.count, 1);
+    assert_eq!(img.bytes, 5); // "three"
+    let total_count: u32 = by_kind.iter().map(|k| k.count).sum();
+    let total_bytes: u64 = by_kind.iter().map(|k| k.bytes).sum();
+    assert_eq!(total_count, sp.plan.action_count);
+    assert_eq!(total_bytes, sp.plan.total_bytes);
+}
+
+#[test]
 fn selected_categorization_applies_only_approved_files_and_validates_ids() {
     let fx = fixture(&[("song.mp3", b"song"), ("report.pdf", b"report")]);
     let sp = fx.preview(ConflictPolicy::KeepBoth);
@@ -2728,6 +2763,60 @@ fn suggestions_list_pages_across_kinds_and_dismissals() {
     .unwrap();
     assert_eq!((r.changed, r.dismissed_total), (1, 0));
     assert!(suggest::restore(&fx.store, &SuggestionsRestoreRequest::default()).is_err());
+}
+
+#[test]
+fn suggestions_totals_matches_list_and_isolates_a_bad_scan_id() {
+    let big = vec![1u8; 1_500_000];
+    let fx = fixture(&[("video.mov", &big), ("x.tmp", b"t")]);
+    let one = suggest::list(
+        &fx.store,
+        &SuggestionsListRequest {
+            scan_id: fx.scan_id.clone(),
+            kinds: None,
+            large_file_bytes: Some(1_000_000),
+            older_than_days: None,
+            page: PageRequest {
+                cursor: None,
+                limit: Some(1),
+            },
+        },
+    )
+    .unwrap();
+
+    let batch = suggest::totals(
+        &fx.store,
+        &SuggestionsTotalsRequest {
+            scan_ids: vec![fx.scan_id.clone(), "not-a-real-scan".into()],
+            large_file_bytes: Some(1_000_000),
+            older_than_days: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(batch.len(), 2);
+
+    let good = batch.iter().find(|e| e.scan_id == fx.scan_id).unwrap();
+    assert_eq!(good.totals.as_ref().unwrap(), &one.totals);
+    assert_eq!(good.duplicates_checked, Some(one.duplicates_checked));
+    assert!(good.error.is_none());
+
+    let bad = batch
+        .iter()
+        .find(|e| e.scan_id == "not-a-real-scan")
+        .unwrap();
+    assert!(bad.totals.is_none());
+    assert_eq!(bad.error.as_ref().unwrap().code, ErrorCode::NotFound);
+
+    // Empty and oversized scanIds are rejected up front.
+    assert!(suggest::totals(
+        &fx.store,
+        &SuggestionsTotalsRequest {
+            scan_ids: vec![],
+            large_file_bytes: None,
+            older_than_days: None,
+        }
+    )
+    .is_err());
 }
 
 #[test]

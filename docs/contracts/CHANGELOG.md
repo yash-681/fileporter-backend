@@ -1,5 +1,11 @@
 # Contract changelog
 
+## 0.15.0 — draft
+
+- Add `categorize_count` (same match as `categorize_preview`, no plan row written) and `Plan.byKind` (per-`FileKind` totals on `categorize_preview`).
+- Add `suggestions_totals`, batching `suggestions_list`'s totals for several scans in one call; a bad scan ID in the batch reports its own `error` without failing the rest.
+- Add `FileItem.duplicateGroupId` and `isSuggestedKeep` to `files_list`, populated once `duplicates_find` has finished for the scan. `FileItem.organiseTo` remains unimplemented.
+
 ## 0.14.0 — draft
 
 - **BREAKING:** `LifetimeTotals.bytesFreed` is nullable. `null` means actual reclaimed bytes are unavailable; journaled file sizes and Trash moves are not evidence of freed space.
