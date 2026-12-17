@@ -5,6 +5,7 @@
 - Add `categorize_count` (same match as `categorize_preview`, no plan row written) and `Plan.byKind` (per-`FileKind` totals on `categorize_preview`).
 - Add `suggestions_totals`, batching `suggestions_list`'s totals for several scans in one call; a bad scan ID in the batch reports its own `error` without failing the rest.
 - Add `FileItem.duplicateGroupId` and `isSuggestedKeep` to `files_list`, populated once `duplicates_find` has finished for the scan. `FileItem.organiseTo` remains unimplemented.
+- Add `scans_list`, the latest completed scan of every granted folder, newest first.
 
 ## 0.14.0 — draft
 

@@ -2,11 +2,45 @@
 //! the one it replaced is marked `replaced` and its rows are deleted in
 //! batches afterwards (see `scans_purge`).
 
-use fp_core::dto::{ScanSummary, SkippedProtectedPath};
+use fp_core::dto::{PageRequest, ScanSummary, SkippedProtectedPath};
+use fp_core::AppError;
 use rusqlite::{params, types::Type, OptionalExtension};
 
 use crate::folders::FolderRecord;
 use crate::{Store, StoreResult};
+
+pub type ScanPage = (Vec<ScanSummary>, Option<String>);
+
+const SCAN_SUMMARY_COLS: &str =
+    "s.id, s.folder_id, f.display_name, s.files_scanned, s.folders_scanned,
+            s.total_bytes, s.finished_at, s.stale_at IS NOT NULL,
+            s.changed_since_scan, s.skipped_protected_json,
+            s.skipped_protected_count, s.allocated_bytes, s.private_bytes";
+
+fn scan_summary_from_row(r: &rusqlite::Row) -> rusqlite::Result<ScanSummary> {
+    let skipped_protected_json: String = r.get(9)?;
+    let skipped_protected = serde_json::from_str(&skipped_protected_json)
+        .map_err(|e| rusqlite::Error::FromSqlConversionFailure(9, Type::Text, Box::new(e)))?;
+    Ok(ScanSummary {
+        scan_id: r.get(0)?,
+        folder_id: r.get(1)?,
+        folder_name: r.get(2)?,
+        files_scanned: r.get(3)?,
+        folders_scanned: r.get(4)?,
+        total_bytes: r.get::<_, i64>(5)? as u64,
+        allocated_bytes: r
+            .get::<_, Option<i64>>(11)?
+            .map(|bytes| bytes.max(0) as u64),
+        private_bytes: r
+            .get::<_, Option<i64>>(12)?
+            .map(|bytes| bytes.max(0) as u64),
+        finished_at: r.get(6)?,
+        stale: r.get(7)?,
+        changed_since_scan: r.get::<_, i64>(8)?.clamp(0, u32::MAX as i64) as u32,
+        skipped_protected,
+        skipped_protected_count: r.get::<_, i64>(10)?.clamp(0, u32::MAX as i64) as u32,
+    })
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScanStatus {
@@ -487,44 +521,50 @@ impl Store {
             .read()
             .query_row(
                 &format!(
-                    "SELECT s.id, s.folder_id, f.display_name, s.files_scanned, s.folders_scanned,
-                            s.total_bytes, s.finished_at, s.stale_at IS NOT NULL,
-                            s.changed_since_scan, s.skipped_protected_json,
-                            s.skipped_protected_count, s.allocated_bytes, s.private_bytes
+                    "SELECT {SCAN_SUMMARY_COLS}
                      FROM scans s JOIN granted_folders f ON f.id = s.folder_id
                      WHERE s.status = 'completed' AND f.revoked_at IS NULL AND {cond}
                      ORDER BY s.finished_at DESC, s.rowid DESC LIMIT 1"
                 ),
                 p,
-                |r| {
-                    let skipped_protected_json: String = r.get(9)?;
-                    let skipped_protected =
-                        serde_json::from_str(&skipped_protected_json).map_err(|e| {
-                            rusqlite::Error::FromSqlConversionFailure(9, Type::Text, Box::new(e))
-                        })?;
-                    Ok(ScanSummary {
-                        scan_id: r.get(0)?,
-                        folder_id: r.get(1)?,
-                        folder_name: r.get(2)?,
-                        files_scanned: r.get(3)?,
-                        folders_scanned: r.get(4)?,
-                        total_bytes: r.get::<_, i64>(5)? as u64,
-                        allocated_bytes: r
-                            .get::<_, Option<i64>>(11)?
-                            .map(|bytes| bytes.max(0) as u64),
-                        private_bytes: r
-                            .get::<_, Option<i64>>(12)?
-                            .map(|bytes| bytes.max(0) as u64),
-                        finished_at: r.get(6)?,
-                        stale: r.get(7)?,
-                        changed_since_scan: r.get::<_, i64>(8)?.clamp(0, u32::MAX as i64) as u32,
-                        skipped_protected,
-                        skipped_protected_count: r.get::<_, i64>(10)?.clamp(0, u32::MAX as i64)
-                            as u32,
-                    })
-                },
+                scan_summary_from_row,
             )
             .optional()?)
+    }
+
+    /// The latest completed scan of every granted (non-revoked) folder,
+    /// newest first; a folder never scanned is left out. For Overview's
+    /// Recent scans.
+    pub fn scans_list(&self, page: &PageRequest) -> StoreResult<Result<ScanPage, AppError>> {
+        let offset = match crate::files::parse_cursor(page.cursor.as_deref()) {
+            Ok(o) => o,
+            Err(e) => return Ok(Err(e)),
+        };
+        let limit = page.limit.unwrap_or(50).clamp(1, 500);
+        let conn = self.read();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {SCAN_SUMMARY_COLS}
+             FROM scans s JOIN granted_folders f ON f.id = s.folder_id
+             WHERE s.status = 'completed' AND f.revoked_at IS NULL
+               AND s.id = (
+                 SELECT s2.id FROM scans s2
+                 WHERE s2.folder_id = s.folder_id AND s2.status = 'completed'
+                 ORDER BY s2.finished_at DESC, s2.rowid DESC LIMIT 1
+               )
+             ORDER BY s.finished_at DESC, s.rowid DESC
+             LIMIT ?1 OFFSET ?2"
+        ))?;
+        let mut items = stmt
+            .query_map(
+                params![limit as i64 + 1, offset as i64],
+                scan_summary_from_row,
+            )?
+            .collect::<Result<Vec<_>, _>>()?;
+        let next_cursor = (items.len() > limit as usize).then(|| {
+            items.truncate(limit as usize);
+            format!("o{}", offset + limit)
+        });
+        Ok(Ok((items, next_cursor)))
     }
 }
 
@@ -586,6 +626,99 @@ mod tests {
         assert_eq!(fresh.scan_id, "scan-2");
         assert!(!fresh.stale);
         assert!(s.scan_latest_for("folder-x").unwrap().is_none());
+    }
+
+    #[test]
+    fn scans_list_is_one_newest_row_per_granted_folder() {
+        let s = Store::open_in_memory().unwrap();
+        let dir_a = tempfile::tempdir().unwrap();
+        let dir_b = tempfile::tempdir().unwrap();
+        let dir_c = tempfile::tempdir().unwrap();
+        let a = s.folder_grant(dir_a.path(), "A").unwrap();
+        let b = s.folder_grant(dir_b.path(), "B").unwrap();
+        let c = s.folder_grant(dir_c.path(), "C (revoked)").unwrap();
+
+        // A has two scans; only the latest should appear.
+        s.scan_create("a1", "op-a1", &a.id, false).unwrap();
+        s.scan_complete(
+            "a1",
+            ScanCounts {
+                files: 1,
+                bytes: 10,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        s.scan_create("a2", "op-a2", &a.id, false).unwrap();
+        s.scan_complete(
+            "a2",
+            ScanCounts {
+                files: 2,
+                bytes: 20,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        s.scan_create("b1", "op-b1", &b.id, false).unwrap();
+        s.scan_complete(
+            "b1",
+            ScanCounts {
+                files: 3,
+                bytes: 30,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        // C has a completed scan but is then revoked: it must not appear.
+        s.scan_create("c1", "op-c1", &c.id, false).unwrap();
+        s.scan_complete(
+            "c1",
+            ScanCounts {
+                files: 4,
+                bytes: 40,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        s.folder_revoke(&c.id).unwrap();
+
+        let (items, next_cursor) = s.scans_list(&PageRequest::default()).unwrap().unwrap();
+        assert!(next_cursor.is_none());
+        let ids: Vec<&str> = items.iter().map(|i| i.scan_id.as_str()).collect();
+        assert_eq!(ids, vec!["b1", "a2"]);
+        assert_eq!(items[1].files_scanned, 2);
+        assert_eq!(items[1].total_bytes, 20);
+
+        let (page1, next_cursor) = s
+            .scans_list(&PageRequest {
+                cursor: None,
+                limit: Some(1),
+            })
+            .unwrap()
+            .unwrap();
+        assert_eq!(page1.len(), 1);
+        assert_eq!(page1[0].scan_id, "b1");
+        let cursor = next_cursor.unwrap();
+        let (page2, next_cursor) = s
+            .scans_list(&PageRequest {
+                cursor: Some(cursor),
+                limit: Some(1),
+            })
+            .unwrap()
+            .unwrap();
+        assert_eq!(page2.len(), 1);
+        assert_eq!(page2[0].scan_id, "a2");
+        assert!(next_cursor.is_none());
+
+        assert!(s
+            .scans_list(&PageRequest {
+                cursor: Some("not-a-cursor".into()),
+                limit: None,
+            })
+            .unwrap()
+            .is_err());
     }
 
     fn rows(prefix: &str, n: usize) -> Vec<fp_fs::scan::ScannedFile> {

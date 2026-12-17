@@ -556,6 +556,33 @@
         }
       }
     },
+    "/tauri/scans_list": {
+      "post": {
+        "tags": [
+          "Files & scanning"
+        ],
+        "summary": "[Implemented] Scans list",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: PageRequest { cursor?, limit? } (req may be omitted; default 50, max 500). Response: Page<ScanSummary> (latest completed scan of every granted folder, newest first). Errors: E_INVALID_INPUT (bad cursor). Contract status: ✅\n\nResponse DTO: [`Page`](../bindings/Page.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "scans_list",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "Page",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: Page. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
     "/tauri/files_list": {
       "post": {
         "tags": [

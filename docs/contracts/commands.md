@@ -37,6 +37,7 @@ Request and response types are in [`/bindings`](../../bindings), and examples fo
 - Add `Plan.byKind` on `categorize_preview` results: per-`FileKind` counts and (raw, pre-conflict-policy) bytes that sum to `actionCount`/`totalBytes`.
 - Add `suggestions_totals`, every kind's totals for several scans in one call instead of one `suggestions_list` per scan. A problem with one scan (for example `E_NOT_FOUND`) is reported in that scan's own entry and never fails the rest of the batch. Totals for a given scan and filters are identical to that scan's `suggestions_list(...).totals`.
 - Add `FileItem.duplicateGroupId` and `isSuggestedKeep` to `files_list` results, populated once `duplicates_find` has finished for the scan. `isSuggestedKeep` reflects the same default keep order as `duplicates_list`'s `suggestedKeepId`, not a user's explicit `duplicates_keep_group` choice. `FileItem.organiseTo` (the file's prospective categorise destination) remains out of scope for this release.
+- Add `scans_list`, the latest completed scan of every granted folder, newest first, for Overview's Recent scans (today only the single most recent scan across all folders is available via `scans_latest`).
 
 ## Changed in 0.14.0
 
@@ -71,6 +72,7 @@ Request and response types are in [`/bindings`](../../bindings), and examples fo
 | `files_thumbnail` | `IdRequest { id }` | PNG data URL or `null` when unsupported | `E_NOT_FOUND`, `E_PATH_NOT_FOUND`, `E_PERMISSION_DENIED`, `E_PATH_NOT_ALLOWED`, `E_INVALID_INPUT` | ✅ |
 | `files_reveal` | `IdRequest { id }`: shows the file in Finder / File Explorer | `null` | `E_NOT_FOUND`, `E_PATH_NOT_FOUND` (moved since the scan), `E_PATH_NOT_ALLOWED` | ✅ |
 | `scans_latest` | — | `ScanSummary` or `null` | — | ✅ |
+| `scans_list` | `PageRequest { cursor?, limit? }` (`req` may be omitted; default 50, max 500) | `Page<ScanSummary>` (latest completed scan of every granted folder, newest first) | `E_INVALID_INPUT` (bad cursor) | ✅ |
 
 ### Scan behaviour
 
@@ -87,6 +89,7 @@ Request and response types are in [`/bindings`](../../bindings), and examples fo
 - **Sorting:** `name` (default), `kind`, `size`, `modified` (files without a time go last), `location`. Ties break by name.
 - **Paging:** `limit` defaults to 50, max 500. Pass `nextCursor` back as `cursor`; it's absent on the last page.
 - **Duplicate flags (0.15.0):** once `duplicates_find` has finished for the scan, `files_list` sets `FileItem.duplicateGroupId` and `isSuggestedKeep` for files in a duplicate group (both absent otherwise). `isSuggestedKeep` is the same default keep order as `duplicates_list`'s `suggestedKeepId` (oldest copy by modified time); it does not reflect a user's explicit `duplicates_keep_group` choice for that group. `FileItem.organiseTo` is not implemented.
+- **Recent scans (0.15.0):** `scans_list` returns one row per granted folder (its latest completed scan only), newest `finishedAt` first. A folder with no completed scan yet, or a revoked folder, is left out; this is not a full scan history.
 
 ## Organise: preview → apply → undo
 

@@ -149,6 +149,7 @@ fn command_fixtures_match_dtos() {
     check_command::<IdRequest, ()>("files_reveal", &mut s);
     check_command::<IdRequest, Option<String>>("files_thumbnail", &mut s);
     check_command::<NoArgs, Option<ScanSummary>>("scans_latest", &mut s);
+    check_command::<PageRequest, Page<ScanSummary>>("scans_list", &mut s);
     // organize
     check_command::<ScanRef, Vec<CategorySummary>>("categories_summary", &mut s);
     check_command::<CategorizePreviewRequest, Plan>("categorize_preview", &mut s);

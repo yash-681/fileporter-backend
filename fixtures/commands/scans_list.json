@@ -1,0 +1,59 @@
+{
+  "command": "scans_list",
+  "cases": [
+    {
+      "name": "success",
+      "request": {
+        "limit": 50
+      },
+      "response": {
+        "items": [
+          {
+            "scanId": "scan-b1",
+            "folderId": "folder-b",
+            "folderName": "Downloads",
+            "filesScanned": 812,
+            "foldersScanned": 14,
+            "totalBytes": 915000000,
+            "finishedAt": "2026-12-18T09:12:00Z",
+            "stale": false,
+            "changedSinceScan": 0,
+            "skippedProtected": [],
+            "skippedProtectedCount": 0
+          },
+          {
+            "scanId": "scan-a2",
+            "folderId": "folder-a",
+            "folderName": "Documents",
+            "filesScanned": 2301,
+            "foldersScanned": 58,
+            "totalBytes": 4200000000,
+            "finishedAt": "2026-12-18T08:40:00Z",
+            "stale": true,
+            "changedSinceScan": 3,
+            "skippedProtected": [],
+            "skippedProtectedCount": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "no_scans_yet",
+      "request": {},
+      "response": {
+        "items": []
+      }
+    },
+    {
+      "name": "bad_cursor",
+      "request": {
+        "cursor": "not-a-cursor"
+      },
+      "error": {
+        "code": "E_INVALID_INPUT",
+        "message": "Invalid page cursor.",
+        "retryable": false
+      }
+    }
+  ]
+}

@@ -2,7 +2,8 @@
 
 use fp_core::dto::{
     CancelRequest, FileDetail, FileItem, FileKind, FileListRequest, GrantFolderRequest,
-    GrantFolderResponse, GrantedFolder, IdRequest, Page, ScanRequest, ScanStarted, ScanSummary,
+    GrantFolderResponse, GrantedFolder, IdRequest, Page, PageRequest, ScanRequest, ScanStarted,
+    ScanSummary,
 };
 use fp_core::{ids, AppError, AppResult, ErrorCode};
 use fp_fs::guard::{is_volume_root, GuardError, PathGuard};
@@ -184,6 +185,25 @@ pub async fn files_cancel(state: State<'_, AppState>, req: CancelRequest) -> App
 pub async fn scans_latest(state: State<'_, AppState>) -> AppResult<Option<ScanSummary>> {
     let store = state.store.clone();
     blocking(move || Ok(store.scan_latest()?)).await
+}
+
+/// The latest completed scan of every granted folder, newest first, for
+/// Overview's Recent scans. `req` may be omitted.
+#[tauri::command]
+pub async fn scans_list(
+    state: State<'_, AppState>,
+    req: Option<PageRequest>,
+) -> AppResult<Page<ScanSummary>> {
+    let store = state.store.clone();
+    blocking(move || {
+        let (items, next_cursor) = store.scans_list(&req.unwrap_or_default())??;
+        Ok(Page {
+            items,
+            next_cursor,
+            total: None,
+        })
+    })
+    .await
 }
 
 // --------------------------------------------------------------- browse

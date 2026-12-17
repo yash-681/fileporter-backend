@@ -40,6 +40,7 @@ macro_rules! with_commands {
             files::files_scan,
             files::files_cancel,
             files::scans_latest,
+            files::scans_list,
             files::files_list,
             files::files_get_metadata,
             files::files_thumbnail,
