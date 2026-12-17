@@ -924,6 +924,25 @@ pub(crate) fn excluded(rel: &str, excl: &[String]) -> bool {
         .any(|e| k.starts_with(e.as_str()) && k.as_bytes().get(e.len()) == Some(&b'/'))
 }
 
+/// Validates and normalizes a `pathPrefix` scope to a `name_key` for
+/// [`in_scope`].
+fn scope_key(path_prefix: Option<&str>) -> Result<Option<String>, AppError> {
+    Ok(match path_prefix {
+        Some(p) => fp_core::text::clean_path_prefix(p)?.map(|s| fp_core::text::name_key(&s)),
+        None => None,
+    })
+}
+
+/// `true` if `rel` is `scope` itself or inside it; always `true` when
+/// `scope` is `None` (no scoping).
+fn in_scope(rel: &str, scope: Option<&str>) -> bool {
+    let Some(scope) = scope else {
+        return true;
+    };
+    let k = fp_core::text::name_key(rel);
+    k == scope || (k.starts_with(scope) && k.as_bytes().get(scope.len()) == Some(&b'/'))
+}
+
 /// What [`categorize_build`] produces: a filled [`Builder`] plus what only
 /// `categorize` needs to finish and store a plan.
 struct CategorizeMatch {
@@ -947,6 +966,7 @@ fn categorize_build(
 ) -> Result<CategorizeMatch, AppError> {
     let (scan, root) = completed_scan(store, &req.scan_id)?;
     let excl = exclusions(req.exclude_paths.as_deref())?;
+    let scope = scope_key(req.path_prefix.as_deref())?;
     let layout = req.layout.unwrap_or_default();
     let mut folder_ids = vec![scan.folder.id.clone()];
     let dest_root = match &req.dest_folder_id {
@@ -976,6 +996,7 @@ fn categorize_build(
         if f.item.is_symlink
             || req.kinds.as_ref().is_some_and(|k| !k.contains(&kind))
             || excluded(&f.rel_path, &excl)
+            || !in_scope(&f.rel_path, scope.as_deref())
         {
             continue;
         }

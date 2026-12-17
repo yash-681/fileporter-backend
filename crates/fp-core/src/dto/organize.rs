@@ -26,6 +26,20 @@ pub struct ScanRef {
     pub scan_id: String,
 }
 
+/// `categories_summary` request.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CategoriesSummaryRequest {
+    pub scan_id: String,
+    /// Scope to a subfolder of the scanned folder (`/`-separated, relative,
+    /// recursive), e.g. `"Work/Clients"`. Same shape as
+    /// `CategorizePreviewRequest.pathPrefix`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub path_prefix: Option<String>,
+}
+
 /// `categorize_preview` request: plan moving every scanned file into a
 /// category folder (e.g. `Documents/`) under `destFolderId` (default: the
 /// scanned folder itself).
@@ -58,6 +72,12 @@ pub struct CategorizePreviewRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub include_projects: Option<bool>,
+    /// Scope to one subfolder of the scanned folder (`/`-separated,
+    /// relative, recursive), e.g. `"Work/Clients"`: only match files inside
+    /// it. Combines with `excludePaths` (a path under both is left out).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub path_prefix: Option<String>,
 }
 
 /// `categorize_count` response: the same match `categorize_preview` would

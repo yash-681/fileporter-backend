@@ -7,6 +7,7 @@
 - Add `FileItem.duplicateGroupId` and `isSuggestedKeep` to `files_list`, populated once `duplicates_find` has finished for the scan. `FileItem.organiseTo` remains unimplemented.
 - Add `scans_list`, the latest completed scan of every granted folder, newest first.
 - Add `GrantFolderRequest.startPath`/`expectPath` and `GrantFolderResponse.mismatch`/`path`, so the picker can open in a given folder and report (without granting) when the user picks somewhere else.
+- Add `pathPrefix` (subfolder scope) to `files_list`, `categorize_preview`/`categorize_count`, and `categories_summary` (now `CategoriesSummaryRequest { scanId, pathPrefix? }`, replacing its plain `ScanRef`; the wire shape for existing callers is unchanged). Not yet on `duplicates_list` or `suggestions_list`.
 
 ## 0.14.0 — draft
 

@@ -11,6 +11,9 @@ use rusqlite::{params, OptionalExtension, Row, ToSql};
 use crate::{Store, StoreResult};
 
 pub const DEFAULT_PAGE: u32 = 50;
+
+/// `kind_totals`' result: `(kind, file_count, total_bytes)` per `FileKind`.
+pub type KindTotals = Vec<(FileKind, u32, u64)>;
 pub const MAX_PAGE: u32 = 500;
 
 /// A file row joined with its scan root, so callers can build the real path.
@@ -203,7 +206,26 @@ fn list_filter(req: &FileListRequest) -> Result<(String, SqlArgs), AppError> {
         sql.push_str(" AND fl.modified_at < ?");
         args.push(Box::new(b));
     }
+    if let Some(p) = req.path_prefix.as_deref() {
+        push_path_prefix(&mut sql, &mut args, p)?;
+    }
     Ok((sql, args))
+}
+
+/// Appends a `pathPrefix` scope: files whose relative path is exactly
+/// `raw` (cleaned) or inside it. See [`fp_core::text::clean_path_prefix`].
+pub(crate) fn push_path_prefix(
+    sql: &mut String,
+    args: &mut SqlArgs,
+    raw: &str,
+) -> Result<(), AppError> {
+    if let Some(prefix) = fp_core::text::clean_path_prefix(raw)? {
+        sql.push_str(" AND (fl.rel_path = ? OR fl.rel_path LIKE ? ESCAPE '\\')");
+        let like = format!("{}/%", like_escape(&prefix));
+        args.push(Box::new(prefix));
+        args.push(Box::new(like));
+    }
+    Ok(())
 }
 
 /// A category tab sorted by size or date: have SQLite walk the sort
@@ -736,14 +758,27 @@ impl Store {
             .unwrap_or(false))
     }
 
-    /// File count and bytes per kind for a scan.
-    pub fn kind_totals(&self, scan_id: &str) -> StoreResult<Vec<(FileKind, u32, u64)>> {
+    /// File count and bytes per kind for a scan. `path_prefix`, if given,
+    /// scopes this to a subfolder (see [`fp_core::text::clean_path_prefix`]).
+    pub fn kind_totals(
+        &self,
+        scan_id: &str,
+        path_prefix: Option<&str>,
+    ) -> StoreResult<Result<KindTotals, AppError>> {
+        let mut sql =
+            "SELECT file_kind, COUNT(*), COALESCE(SUM(size_bytes), 0) FROM files fl WHERE fl.scan_id = ?1 AND fl.removed_at IS NULL".to_string();
+        let mut args: SqlArgs = vec![Box::new(scan_id.to_string())];
+        if let Some(p) = path_prefix {
+            if let Err(e) = push_path_prefix(&mut sql, &mut args, p) {
+                return Ok(Err(e));
+            }
+        }
+        sql.push_str(" GROUP BY file_kind");
         let conn = self.read();
-        let mut stmt = conn.prepare(
-            "SELECT file_kind, COUNT(*), COALESCE(SUM(size_bytes), 0) FROM files WHERE scan_id = ?1 AND removed_at IS NULL GROUP BY file_kind",
-        )?;
+        let mut stmt = conn.prepare(&sql)?;
+        let refs: Vec<&dyn ToSql> = args.iter().map(|a| a.as_ref()).collect();
         let rows = stmt
-            .query_map(params![scan_id], |r| {
+            .query_map(refs.as_slice(), |r| {
                 Ok((
                     kind_from(&r.get::<_, String>(0)?),
                     r.get::<_, u32>(1)?,
@@ -751,7 +786,7 @@ impl Store {
                 ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
-        Ok(rows)
+        Ok(Ok(rows))
     }
 
     pub fn file_get(&self, file_id: &str) -> StoreResult<Option<FileRecord>> {
@@ -1300,6 +1335,52 @@ mod tests {
                 "Re\u{301}sume\u{301}.pdf"
             ]
         );
+    }
+
+    #[test]
+    fn path_prefix_scopes_to_a_subfolder() {
+        let (s, _) = setup();
+        assert_eq!(
+            names(&s, req(|r| r.path_prefix = Some("Work".into()))),
+            vec!["Q3 Board Deck.pptx"]
+        );
+        // Case-insensitive (SQLite's default LIKE), leading/trailing slashes
+        // and a `.` segment are ignored.
+        assert_eq!(
+            names(&s, req(|r| r.path_prefix = Some("/work/./".into()))),
+            vec!["Q3 Board Deck.pptx"]
+        );
+        // No match.
+        assert!(names(&s, req(|r| r.path_prefix = Some("Elsewhere".into()))).is_empty());
+        // Empty / root-only is no scope at all.
+        assert_eq!(names(&s, req(|r| r.path_prefix = Some("".into()))).len(), 5);
+    }
+
+    #[test]
+    fn path_prefix_rejects_traversal() {
+        let (s, _) = setup();
+        let err = s
+            .files_list(&req(|r| r.path_prefix = Some("../etc".into())))
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(err.code, fp_core::ErrorCode::InvalidInput);
+    }
+
+    #[test]
+    fn kind_totals_can_be_scoped_to_a_subfolder() {
+        let (s, _) = setup();
+        let whole = s.kind_totals("scan-1", None).unwrap().unwrap();
+        let total_files: u32 = whole.iter().map(|(_, n, _)| n).sum();
+        assert_eq!(total_files, 5);
+
+        let scoped = s.kind_totals("scan-1", Some("Work")).unwrap().unwrap();
+        assert_eq!(scoped, vec![(FileKind::Document, 1, 8_400_000)]);
+
+        let err = s
+            .kind_totals("scan-1", Some("../etc"))
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(err.code, fp_core::ErrorCode::InvalidInput);
     }
 
     #[test]

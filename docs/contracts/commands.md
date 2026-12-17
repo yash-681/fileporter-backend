@@ -39,6 +39,7 @@ Request and response types are in [`/bindings`](../../bindings), and examples fo
 - Add `FileItem.duplicateGroupId` and `isSuggestedKeep` to `files_list` results, populated once `duplicates_find` has finished for the scan. `isSuggestedKeep` reflects the same default keep order as `duplicates_list`'s `suggestedKeepId`, not a user's explicit `duplicates_keep_group` choice. `FileItem.organiseTo` (the file's prospective categorise destination) remains out of scope for this release.
 - Add `scans_list`, the latest completed scan of every granted folder, newest first, for Overview's Recent scans (today only the single most recent scan across all folders is available via `scans_latest`).
 - Add `GrantFolderRequest.startPath` (the native picker's initial directory) and `expectPath` (nothing is granted if the user picks a different folder; `GrantFolderResponse` gains `mismatch` and `path` to report it).
+- Add `pathPrefix` (subfolder scope) to `files_list`, `categorize_preview`/`categorize_count`, and `categories_summary` (now `CategoriesSummaryRequest`, replacing its plain `ScanRef`). Not yet on `duplicates_list` or `suggestions_list`.
 
 ## Changed in 0.14.0
 
@@ -91,13 +92,14 @@ Request and response types are in [`/bindings`](../../bindings), and examples fo
 - **Paging:** `limit` defaults to 50, max 500. Pass `nextCursor` back as `cursor`; it's absent on the last page.
 - **Duplicate flags (0.15.0):** once `duplicates_find` has finished for the scan, `files_list` sets `FileItem.duplicateGroupId` and `isSuggestedKeep` for files in a duplicate group (both absent otherwise). `isSuggestedKeep` is the same default keep order as `duplicates_list`'s `suggestedKeepId` (oldest copy by modified time); it does not reflect a user's explicit `duplicates_keep_group` choice for that group. `FileItem.organiseTo` is not implemented.
 - **Recent scans (0.15.0):** `scans_list` returns one row per granted folder (its latest completed scan only), newest `finishedAt` first. A folder with no completed scan yet, or a revoked folder, is left out; this is not a full scan history.
+- **Subfolder scope (0.15.0):** `files_list.pathPrefix` and `categories_summary.pathPrefix` (`/`-separated, relative to the scanned folder, e.g. `"Work/Clients"`) limit results to that folder and everything inside it, recursively, without a new grant or scan. A leading `/`, `.` segments and a trailing `/` are ignored; `..` or a drive letter is `E_INVALID_INPUT` on field `pathPrefix`. Matching is on the exact relative path (case-sensitive, except where SQLite's `LIKE` folds ASCII case) — not the Unicode-aware fold `files_list.query` uses. `categorize_preview`/`categorize_count` have the same `pathPrefix`, matched case-insensitively (like `excludePaths`) since they already walk every file in memory; a path under both `pathPrefix` and `excludePaths` is left out. `duplicates_list` and `suggestions_list` do not have `pathPrefix` yet.
 - **Picker start folder and expected path (0.15.0):** `folders_grant`'s `startPath` opens the native picker in that directory when it currently exists; otherwise the picker falls back to its own default with no error, and the user can still navigate anywhere. `expectPath`, if set, is canonicalized and compared with the folder the user actually picks: on a mismatch, nothing is granted and the response is `{ mismatch: true, path }` (the folder they picked) so the UI can confirm before anything is authorised; an `expectPath` that doesn't itself resolve is ignored.
 
 ## Organise: preview → apply → undo
 
 | Command | `req` | Response | Errors | Status |
 |---|---|---|---|---|
-| `categories_summary` | `ScanRef { scanId }` | `CategorySummary[]` | `E_NOT_FOUND` | ✅ |
+| `categories_summary` | `CategoriesSummaryRequest { scanId, pathPrefix? }` | `CategorySummary[]` | `E_NOT_FOUND`, `E_INVALID_INPUT` (`pathPrefix` escapes the scanned folder) | ✅ |
 | `categorize_preview` | `CategorizePreviewRequest { scanId, destFolderId?, kinds?, conflictPolicy? }` | `Plan` (first 100 actions; see `plan_actions`) | `E_NOT_FOUND`, `E_PATH_NOT_ALLOWED`, `E_DEST_UNAVAILABLE` | ✅ |
 | `categorize_count` | `CategorizePreviewRequest { scanId, destFolderId?, kinds?, conflictPolicy? }` (same shape as `categorize_preview`) | `CategorizeCount` (`{ actionCount, totalBytes }`) | `E_NOT_FOUND`, `E_PATH_NOT_ALLOWED`, `E_DEST_UNAVAILABLE` | ✅ |
 | `duplicates_find` | `ScanRef { scanId }` | `JobStarted`; then `op://progress` (phase `hashing`), `op://completed` | `E_NOT_FOUND` | ✅ |
@@ -131,6 +133,7 @@ A plan expires 30 minutes after it's created. Applying checks that every file st
 - **Undo** puts moved files back in reverse order, only if every one still has the size and modified time it was left with and nothing sits at its original place. Otherwise `E_UNDO_UNAVAILABLE` (with `details.changedItems`), and `history_list` shows `undoable: false` with `undoUnavailableReason`. Copies are moved to the Trash; renames are reversed. Files FilePorter sent to the Trash (Replace, duplicates) are restored on macOS, where the Trash location is known; elsewhere they stay there and the undo's detail says how many. Empty category and review folders are removed. Undo can't be undone. The original operation's status becomes `undone`.
 - **Cancel** with `operation_cancel` stops between files; finished moves stay and can be undone.
 - **Counting without a plan.** `categorize_count` (0.15.0) runs the same match as `categorize_preview` but doesn't write a plan row; use it for badges and counts you don't otherwise need a preview for. `Plan.byKind` (0.15.0) breaks `categorize_preview`'s totals down by `FileKind`; both use raw file size regardless of `conflictPolicy`, same as `actionCount`/`totalBytes` already do.
+- **Subfolder scope.** `pathPrefix` (0.15.0) limits matching to one subfolder (recursive); see Subfolder scope above. Project detection still looks at every scanned file, in or out of scope, so a project that straddles the boundary is still recognised as one.
 
 ### Duplicates behaviour (0.5.0)
 

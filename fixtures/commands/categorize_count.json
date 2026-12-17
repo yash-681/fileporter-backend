@@ -25,6 +25,17 @@
       }
     },
     {
+      "name": "scoped_to_a_subfolder",
+      "request": {
+        "scanId": "scan-5b10e2d4",
+        "pathPrefix": "Work/Clients"
+      },
+      "response": {
+        "actionCount": 0,
+        "totalBytes": 0
+      }
+    },
+    {
       "name": "scan_gone",
       "request": {
         "scanId": "scan-old"

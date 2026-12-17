@@ -1,13 +1,13 @@
 //! Categories, plan → apply, History and undo.
 
 use fp_core::dto::{
-    ApplyRequest, ApplySelectedRequest, CategorizeCount, CategorizePreviewRequest, CategorySummary,
-    DeviceCounts, DeviceState, DuplicateExclusions, DuplicateGroupRef, DuplicateTotals,
-    DuplicatesCheckStatus, DuplicatesFindRequest, DuplicatesListRequest, DuplicatesPage,
-    DuplicatesPreviewRequest, FolderDuplicatesListRequest, FolderDuplicatesPage,
-    FolderPathsRequest, FolderSpace, HistoryListRequest, HistoryPruneRequest, HistoryPruneResult,
-    IdRequest, JobStarted, OperationDetail, OperationDetailRequest, OperationSummary,
-    OverviewSummary, Page, PageRequest, Plan, PlanActionsRequest, PlannedAction,
+    ApplyRequest, ApplySelectedRequest, CategoriesSummaryRequest, CategorizeCount,
+    CategorizePreviewRequest, CategorySummary, DeviceCounts, DeviceState, DuplicateExclusions,
+    DuplicateGroupRef, DuplicateTotals, DuplicatesCheckStatus, DuplicatesFindRequest,
+    DuplicatesListRequest, DuplicatesPage, DuplicatesPreviewRequest, FolderDuplicatesListRequest,
+    FolderDuplicatesPage, FolderPathsRequest, FolderSpace, HistoryListRequest, HistoryPruneRequest,
+    HistoryPruneResult, IdRequest, JobStarted, OperationDetail, OperationDetailRequest,
+    OperationSummary, OverviewSummary, Page, PageRequest, Plan, PlanActionsRequest, PlannedAction,
     RegenerableFolders, Rule, RulePreviewRequest, RuleSuggestion, RulesReorderRequest, ScanRef,
     SpaceInsightsPreviewRequest, UndoRequest,
 };
@@ -21,9 +21,13 @@ use crate::events::TauriSink;
 use crate::state::AppState;
 
 /// Category totals of a scan, in `ALL_KINDS` order.
-fn category_totals(store: &fp_store::Store, scan_id: &str) -> AppResult<Vec<CategorySummary>> {
+fn category_totals(
+    store: &fp_store::Store,
+    scan_id: &str,
+    path_prefix: Option<&str>,
+) -> AppResult<Vec<CategorySummary>> {
     let mut out: Vec<CategorySummary> = store
-        .kind_totals(scan_id)?
+        .kind_totals(scan_id, path_prefix)??
         .into_iter()
         .map(|(kind, file_count, total_bytes)| CategorySummary {
             kind,
@@ -38,7 +42,7 @@ fn category_totals(store: &fp_store::Store, scan_id: &str) -> AppResult<Vec<Cate
 #[tauri::command]
 pub async fn categories_summary(
     state: State<'_, AppState>,
-    req: ScanRef,
+    req: CategoriesSummaryRequest,
 ) -> AppResult<Vec<CategorySummary>> {
     let store = state.store.clone();
     blocking(move || {
@@ -50,7 +54,7 @@ pub async fn categories_summary(
                     "Those scan results are no longer available. Scan the folder again.",
                 )
             })?;
-        category_totals(&store, &req.scan_id)
+        category_totals(&store, &req.scan_id, req.path_prefix.as_deref())
     })
     .await
 }
@@ -112,7 +116,7 @@ pub(crate) fn overview(
             } else {
                 None
             };
-            (category_totals(store, &s.scan_id)?, dups)
+            (category_totals(store, &s.scan_id, None)?, dups)
         }
         None => (Vec::new(), None),
     };

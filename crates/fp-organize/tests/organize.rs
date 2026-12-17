@@ -154,6 +154,42 @@ fn categorize_count_matches_the_preview_exactly() {
 }
 
 #[test]
+fn categorize_preview_can_be_scoped_to_a_subfolder() {
+    let f = fixture(&[
+        ("Work/Clients/report.txt", b"one"),
+        ("Work/Clients/sub/notes.txt", b"two"),
+        ("Personal/letter.txt", b"three"),
+        ("top.txt", b"four"),
+    ]);
+    let scoped = CategorizePreviewRequest {
+        scan_id: f.scan_id.clone(),
+        path_prefix: Some("Work/Clients".into()),
+        ..Default::default()
+    };
+    let sp = plan::categorize(&f.store, &scoped).unwrap();
+    assert_eq!(sp.plan.action_count, 2);
+    assert_eq!(sp.plan.total_bytes, 6); // "one" + "two"
+    let (count, bytes) = plan::categorize_count(&f.store, &scoped).unwrap();
+    assert_eq!(count, 2);
+    assert_eq!(bytes, 6);
+
+    let unscoped = CategorizePreviewRequest {
+        scan_id: f.scan_id.clone(),
+        ..Default::default()
+    };
+    let (all_count, _) = plan::categorize_count(&f.store, &unscoped).unwrap();
+    assert_eq!(all_count, 4);
+
+    let invalid = CategorizePreviewRequest {
+        scan_id: f.scan_id.clone(),
+        path_prefix: Some("../etc".into()),
+        ..Default::default()
+    };
+    let err = plan::categorize_count(&f.store, &invalid).unwrap_err();
+    assert_eq!(err.code, fp_core::ErrorCode::InvalidInput);
+}
+
+#[test]
 fn selected_categorization_applies_only_approved_files_and_validates_ids() {
     let fx = fixture(&[("song.mp3", b"song"), ("report.pdf", b"report")]);
     let sp = fx.preview(ConflictPolicy::KeepBoth);

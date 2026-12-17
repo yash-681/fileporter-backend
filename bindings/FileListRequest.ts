@@ -27,7 +27,15 @@ modifiedAfter?: string,
  * Only files modified before this time (RFC 3339). Files without a
  * modified time are left out when either date filter is set.
  */
-modifiedBefore?: string, cursor?: string, 
+modifiedBefore?: string, 
+/**
+ * Scope to a subfolder of the scanned folder (`/`-separated, relative,
+ * e.g. `"Work/Clients"`): only files inside it (recursively). The
+ * match is on the exact relative path, so it's case-sensitive except
+ * where SQLite's own `LIKE` folds ASCII case. A leading `/`, `.` and
+ * empty segments are ignored; `..` and drive letters are rejected.
+ */
+pathPrefix?: string, cursor?: string, 
 /**
  * Max items to return; the backend caps it (default 50, max 500).
  */

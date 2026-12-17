@@ -143,7 +143,7 @@ fn queries(store: &Store, scan: &str) {
     q(
         "category totals",
         median(|| {
-            store.kind_totals(scan).unwrap();
+            store.kind_totals(scan, None).unwrap().unwrap();
         }),
     );
     q(
@@ -288,7 +288,7 @@ fn tabs_bench() {
         .expect("a completed scan")
         .to_string();
     row("categories_summary (Organise)", &mut || {
-        serde_json::to_value(store.kind_totals(&scan_id).unwrap()).unwrap()
+        serde_json::to_value(store.kind_totals(&scan_id, None).unwrap().unwrap()).unwrap()
     });
     for (label, sort) in [
         ("files_list by name", FileSortKey::Name),

@@ -141,6 +141,14 @@ pub struct FileListRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub modified_before: Option<Timestamp>,
+    /// Scope to a subfolder of the scanned folder (`/`-separated, relative,
+    /// e.g. `"Work/Clients"`): only files inside it (recursively). The
+    /// match is on the exact relative path, so it's case-sensitive except
+    /// where SQLite's own `LIKE` folds ASCII case. A leading `/`, `.` and
+    /// empty segments are ignored; `..` and drive letters are rejected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub path_prefix: Option<String>,
     #[serde(flatten)]
     pub page: PageRequest,
 }

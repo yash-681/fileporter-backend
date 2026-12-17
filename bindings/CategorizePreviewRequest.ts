@@ -26,4 +26,10 @@ excludePaths?: Array<string>,
  * Also move files inside detected code projects (default `false`:
  * moving files out of a project breaks it). See `Plan.skippedProjects`.
  */
-includeProjects?: boolean, };
+includeProjects?: boolean, 
+/**
+ * Scope to one subfolder of the scanned folder (`/`-separated,
+ * relative, recursive), e.g. `"Work/Clients"`: only match files inside
+ * it. Combines with `excludePaths` (a path under both is left out).
+ */
+pathPrefix?: string, };

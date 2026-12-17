@@ -43,6 +43,35 @@
           "totalBytes": 378000000
         }
       ]
+    },
+    {
+      "name": "scoped_to_a_subfolder",
+      "request": {
+        "scanId": "scan-5b10e2d4",
+        "pathPrefix": "Work/Clients"
+      },
+      "response": [
+        {
+          "kind": "document",
+          "fileCount": 19,
+          "totalBytes": 42000000
+        }
+      ]
+    },
+    {
+      "name": "path_prefix_escapes_the_scan",
+      "request": {
+        "scanId": "scan-5b10e2d4",
+        "pathPrefix": "../etc"
+      },
+      "error": {
+        "code": "E_INVALID_INPUT",
+        "message": "Scope to a folder inside the scanned folder, like Work/Clients.",
+        "retryable": false,
+        "details": {
+          "field": "pathPrefix"
+        }
+      }
     }
   ]
 }

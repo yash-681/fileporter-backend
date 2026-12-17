@@ -697,7 +697,7 @@
           "Organize"
         ],
         "summary": "[Implemented] Categories summary",
-        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: ScanRef { scanId }. Response: CategorySummary[]. Errors: E_NOT_FOUND. Contract status: ✅\n\nResponse DTO: [`CategorySummary`](../bindings/CategorySummary.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: CategoriesSummaryRequest { scanId, pathPrefix? }. Response: CategorySummary[]. Errors: E_NOT_FOUND, E_INVALID_INPUT (pathPrefix escapes the scanned folder). Contract status: ✅\n\nResponse DTO: [`CategorySummary`](../bindings/CategorySummary.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
         "operationId": "categories_summary",
         "x-fileporter-status": "implemented",
         "x-fileporter-transport": "tauri-ipc",

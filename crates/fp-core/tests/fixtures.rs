@@ -151,7 +151,7 @@ fn command_fixtures_match_dtos() {
     check_command::<NoArgs, Option<ScanSummary>>("scans_latest", &mut s);
     check_command::<PageRequest, Page<ScanSummary>>("scans_list", &mut s);
     // organize
-    check_command::<ScanRef, Vec<CategorySummary>>("categories_summary", &mut s);
+    check_command::<CategoriesSummaryRequest, Vec<CategorySummary>>("categories_summary", &mut s);
     check_command::<CategorizePreviewRequest, Plan>("categorize_preview", &mut s);
     check_command::<CategorizePreviewRequest, CategorizeCount>("categorize_count", &mut s);
     check_command::<DuplicatesFindRequest, JobStarted>("duplicates_find", &mut s);
