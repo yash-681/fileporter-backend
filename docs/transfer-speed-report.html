@@ -1,0 +1,146 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Transfer speed report — Mac → Windows</title><style>
+:root{
+  --bg:#fbfaf7;--panel:#ffffff;--ink:#1d1b18;--ink2:#5a554d;--line:#e4e0d8;--soft:#f3f0ea;
+  --acc:#2f5fd0;--acc-soft:#e8eefc;--red:#b42318;--red-soft:#fdecea;--amber:#9a6200;--amber-soft:#fdf3e1;
+  --green:#1f7a4d;--green-soft:#e6f4ec;--code:#f1eee8;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#16171a;--panel:#1e2024;--ink:#ecebe8;--ink2:#a7a49e;--line:#33363c;--soft:#25282d;
+  --acc:#8fb0ff;--acc-soft:#22304f;--red:#ff8a80;--red-soft:#3b2220;--amber:#f3c26b;--amber-soft:#3a2f1a;
+  --green:#7fd6a6;--green-soft:#1d3428;--code:#2a2d33;}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1320px;margin:0 auto}
+nav{position:sticky;top:0;height:100vh;overflow:auto;padding:28px 18px;border-right:1px solid var(--line);font-size:13.5px}
+nav b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);margin:18px 0 6px}
+nav a{display:block;color:var(--ink);text-decoration:none;padding:3px 8px;border-radius:6px}
+nav a:hover{background:var(--soft)}
+main{padding:36px 48px 120px;min-width:0}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px}
+h2{font-size:23px;margin:56px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:17px;margin:28px 0 8px}
+p,li{max-width:860px}
+.lead{font-size:17px;color:var(--ink2);max-width:860px}
+code{font-family:var(--mono);font-size:.87em;background:var(--code);padding:1px 5px;border-radius:4px}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--code);padding:14px 16px;border-radius:8px;overflow:auto;line-height:1.45}
+table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:14px;background:var(--panel)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14px}
+.box h4{margin:0 0 4px;font-size:14.5px}
+.box .sub{color:var(--ink2);font-size:13px}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;margin-right:4px;vertical-align:1px}
+.t-red{background:var(--red-soft);color:var(--red)} .t-amb{background:var(--amber-soft);color:var(--amber)}
+.t-grn{background:var(--green-soft);color:var(--green)} .t-blu{background:var(--acc-soft);color:var(--acc)}
+.callout{border-left:4px solid var(--acc);background:var(--acc-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;max-width:900px}
+.callout.red{border-color:var(--red);background:var(--red-soft)}
+.after{border-left:4px solid var(--green);background:var(--green-soft);padding:10px 14px;border-radius:0 8px 8px 0;margin:10px 0 2px}
+.after h5{margin:0 0 6px;color:var(--green);font-size:14px}
+.after table{margin:6px 0}
+.solved-title{border-top:3px solid var(--green);padding-top:18px;margin-top:48px;color:var(--green)}
+.callout.amb{border-color:var(--amber);background:var(--amber-soft)}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:14px 0}
+.flow .step{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:13px;max-width:210px}
+.flow .step b{display:block;font-size:13.5px}
+.flow .arr{align-self:center;color:var(--ink2);font-size:18px}
+.flow .step.hot{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.ref{font-family:var(--mono);font-size:12px;color:var(--ink2)}
+.bug{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:10px 0}
+.bug h4{margin:0 0 4px;font-size:15px}
+.bug p{margin:4px 0}
+svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.diagram{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin:14px 0;overflow:auto}
+.muted{color:var(--ink2)}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:24px 18px}}
+</style></head><body><main style="max-width:980px;margin:0 auto;padding:32px 28px">
+<h1>Why a 3.2 GB Mac → Windows transfer ran at ~20 Mbps, and how to fix it</h1>
+<p class="muted">Investigation of the sharing code as it was in the build you used (commit <code>c762cee</code>), 13 Dec 2026. Nothing was changed for this report. Agent work on related sharing bugs (S2, S6, S9) is in progress separately.</p>
+<div class="callout"><b>Update, 18 Dec.</b> Causes 1 (S2, adapter/address ranking) and 2 (receiver flush stalls) are now fixed, and the MB/s-vs-Mbps display confusion from "First: which number did you see?" below is fixed too. See the <span class="tag t-grn">Fixed 18 Dec</span> boxes under causes 1 and 2, and the updated plan table. Causes 3 (parallel connections) and 4/5 (packed small files, frame efficiency) are unchanged and still open — they need a protocol version bump, which is a bigger, riskier change than the other two and was deliberately left for a separate pass. None of this has been measured on a real Wi-Fi or Windows machine; only the project's own loopback tests confirm it.</div>
+
+<div class="callout"><b>Short answer.</b> The transfer code itself can move a large file at <b>373 MB/s (about 3,000 Mbps)</b> on this Mac, so it isn't what caps big files at 20 Mbps. The slowdown comes from a combination of: <b>(1)</b> the network path (Wi-Fi quality, or the Windows side advertising the wrong network adapter), <b>(2)</b> one TCP connection that stalls whenever the receiver stops reading to flush to disk, <b>(3)</b> per-file overhead on Windows (Defender scanning, flushes, one database write per file), which dominates if the folder has many small files. Each has a concrete fix below. Fixes 1–4 together should bring a typical home Wi-Fi transfer to <b>150–400 Mbps</b> and wired gigabit to <b>800+ Mbps</b> for large files.</div>
+
+<h2>First: which number did you see?</h2>
+<p>The Send screen shows speed in <b>megabytes per second</b> (e.g. "2.5 MB/s"), not megabits (<span class="ref">fileporter-frontend/src/pages/LiveSend.tsx:51</span>). 1 MB/s = 8 Mbps. So:</p>
+<table><tr><th>If the screen said</th><th>That is</th><th>Verdict</th></tr>
+<tr><td>"2.5 MB/s"</td><td>20 Mbps</td><td><b>Far too slow</b>; everything below applies.</td></tr>
+<tr><td>"20 MB/s"</td><td>160 Mbps</td><td>Normal for average Wi-Fi, though a good 5 GHz / Wi-Fi 6 link should reach 40–60 MB/s, so fixes 1–3 still help.</td></tr></table>
+<p>Showing both units ("20 MB/s · 160 Mbps") in the UI would avoid this confusion.</p>
+<div class="after"><h5>✅ Fixed 18 Dec</h5><p>The Send and Transfers screens now show both: <code>transferSpeed()</code> renders e.g. "48 MB/s (384 Mbps) · about 3 min left" (<span class="ref">fileporter-frontend/src/lib/transfers.ts</span>).</p></div>
+
+<h2>What was measured</h2>
+<p>The project's own two-computer benchmark (two app instances talking over real TLS on this Mac, network removed from the picture), release build of the code you ran:</p>
+<table><tr><th>Test</th><th>Files</th><th>Size</th><th>Speed</th><th>Files per second</th></tr>
+<tr><td>1 large file</td><td>1</td><td>1,024 MB</td><td><b>373 MB/s</b> (~3,000 Mbps)</td><td>–</td></tr>
+<tr><td>Photos, 1 MB each</td><td>200</td><td>200 MB</td><td><b>349 MB/s</b></td><td>349</td></tr>
+<tr><td>Small files, 4 KB each</td><td>10,000</td><td>39 MB</td><td><b>10 MB/s</b> (80 Mbps)</td><td>2,566</td></tr></table>
+<p class="ref">cargo test --release -p fp-net --test two_nodes transfer_bench -- --ignored --nocapture</p>
+<p><b>Conclusions:</b> big files are limited by the network and the receiving disk, not by encryption, hashing or the protocol. Small files are limited by per-file work: even Mac to Mac with no network, 4 KB files top out at ~2,500 files/s, and Windows is several times slower per file (see cause 4). A 3.2 GB folder with, say, 100,000 small files would sit at a few MB/s no matter how fast the network is.</p>
+
+<h2>How a transfer works today</h2>
+<p>One TLS connection over TCP. The sender reads each file in 256 KB pieces, hashes it (BLAKE3) and sends each piece as one frame. There's no waiting for acknowledgements between pieces. The receiver reads frames on one task, writes each piece to a <code>.fporter-part</code> file, and every 256 files or 64 MB it flushes the batch to disk, renames the files into place and records each one in the database. Big files also get a forced flush every 64 MB so a transfer can resume.</p>
+<p class="ref">crates/fp-net/src/node.rs:1937-2015 (send loop) · 2745-2860 (receive loop) · 3329-3330 (batch limits) · 3363-3430 (flushes) · wire.rs:165-185 (framing)</p>
+
+<h2>Causes, most likely first</h2>
+
+<div class="bug"><h4><span class="tag t-red">1</span> The network path: Wi-Fi quality or the wrong adapter</h4>
+<p>20 Mbps is what you get from a weak 2.4 GHz Wi-Fi link, a laptop in power-saving Wi-Fi mode, or traffic going through a VPN/virtual adapter. On Windows, the app advertises an address picked from an <b>unordered</b> set of private IPs (bug S2). With Hyper-V, WSL, Docker or a VPN installed, the Mac may connect through a virtual adapter or VPN route instead of the Wi-Fi/Ethernet card.</p>
+<p class="ref">crates/fp-net/src/discovery.rs:83-92, 132</p>
+<p><b>Fix:</b> advertise the default-route interface first and skip virtual adapters (S2, being fixed now). Show "Connected via Wi-Fi 192.168.1.23" in the transfer details. Add a built-in <b>speed test</b> that sends 256 MB from memory, with no disk, so users and support can tell "slow network" from "slow disk" in 5 seconds.</p>
+<div class="after"><h5>✅ Fixed 18 Dec</h5><p>S2 landed: <code>rank_peer_addrs</code>/<code>good_ipv4</code>/<code>virtual_interface_names</code> order addresses by the default route and skip virtual adapters (<span class="ref">crates/fp-net/src/discovery.rs, src/sys.rs</span>; <code>sys::tests::local_ranking_prefers_the_default_route_and_skips_virtual_adapters</code>). <b>Still open:</b> showing which adapter/address a transfer actually used, and the built-in speed test — neither is implemented.</p></div></div>
+
+<div class="bug"><h4><span class="tag t-red">2</span> The receiver stops reading while it flushes to disk, so the sender stalls</h4>
+<p>Network reading, writing, hashing, flushing and renaming all happen in one loop on the receiver. When it calls a flush (every 64 MB inside a big file, and at every 256-file / 64 MB batch), it stops reading the socket. On Windows, a flush is <code>FlushFileBuffers</code> over every file in the batch. With Defender inspecting the new files, that can take hundreds of milliseconds to seconds. While it waits, TCP's receive window fills and the Mac stops sending. Over Wi-Fi, each stall also makes TCP's congestion control restart slowly. The speed graph becomes a sawtooth, and the average drops far below the link speed.</p>
+<p class="ref">node.rs:2804-2809 (checkpoint flush inside the loop) · 2841 + commit() 2578-2600 (batch flush + renames inside the loop) · full_sync 3390-3430</p>
+<p><b>Fix:</b> split the receiver in two. The network task only reads frames and hands them to a <b>dedicated disk thread</b> through a bounded queue (e.g. 32–64 MB). That thread writes in 1–4 MB blocks with plain blocking I/O, hashes, flushes and renames. Network reading never pauses for the disk unless the queue is full. Expected: the sawtooth disappears, and large-file speed approaches whichever is slower, the link or the disk.</p>
+<div class="after"><h5>✅ Partly fixed 18 Dec</h5><p>The <b>per-batch</b> flush/place/db-write (every 256 files or 64 MB) now runs on a background task (<code>spawn_commit</code>/<code>join_inflight</code>) instead of being awaited inline, so the network loop keeps reading and buffering the next batch while one batch is flushing. At most one commit is in flight, so a persistently slow disk still applies backpressure, bounded to roughly 2× batch size outstanding, rather than stalling the TCP connection on every flush (<span class="ref">crates/fp-net/src/node.rs</span>, <code>receive_files</code>/<code>commit_batch</code>). Full existing <code>fp-net</code> suite passes unchanged, including the 700-file/3-batch test.</p>
+<p><b>Still open:</b> the <b>per-file mid-large-file checkpoint</b> fsync (every 64 MB inside one big file, for resumable transfers) is still awaited inline on the same file handle — decoupling it safely needs the file not to be written and flushed from two tasks at once, which wasn't attempted this round. Not a dedicated worker-thread pool as originally suggested (unnecessary given the above); not measured on a real Wi-Fi/Windows link, only via the project's own loopback tests.</p></div></div>
+
+<div class="bug"><h4><span class="tag t-red">3</span> One TCP connection over Wi-Fi</h4>
+<p>Everything goes through a single TCP stream. On a lossy wireless link, one stream's congestion control backs off on every lost packet and rarely fills the link. Socket buffers are left at OS defaults (nothing sets SO_SNDBUF/SO_RCVBUF), and with Wi-Fi's higher latency, small buffers cap a single stream.</p>
+<p><b>Fix:</b> open <b>2–4 parallel connections</b> per transfer (the same pairing and TLS identity) and spread files across them. Split very large files into ranges (e.g. 64 MB) so one big file also uses all connections. Set send/receive buffers to ~4 MB. On Wi-Fi this typically gives 1.5–3× the single-stream speed.</p></div>
+
+<div class="bug"><h4><span class="tag t-amb">4</span> Per-file cost on Windows (matters a lot if the folder has many small files)</h4>
+<p>For every file the receiver: creates a <code>.fporter-part</code> file (Defender scans it on create and close), writes it in 256 KB pieces, each one a separate hop to a background thread (<code>tokio::fs</code>), renames it into place (another Defender check) and writes <b>one database row per file</b> on the network thread (bug S9). Mac to Mac with no network this already caps at ~2,500 files/s. On Windows with real-time protection, expect ~200–600 files/s.</p>
+<p class="ref">node.rs:2755 (create per file) · 2797 (write per chunk) · commit() renames + per-file DB insert (S9: 1535-1554, 2337-2347, 2637)</p>
+<p><b>Fix:</b>
+<ul>
+<li>Batch the database writes (S9, being fixed now).</li>
+<li>Have the disk thread from fix 2 create and rename files with blocking calls, several files in parallel (a small pool of 4 workers on Windows).</li>
+<li>Send small files <b>packed together</b>: many files under ~64 KB in one frame, with no separate start/end messages.</li>
+<li>Optionally, write straight to the final name inside a hidden temp folder, then do one folder rename at the end. That's one Defender scan per file instead of two.</li>
+</ul></p></div>
+
+<div class="bug"><h4><span class="tag t-amb">5</span> Small inefficiencies in each frame</h4>
+<p>Each 256 KB piece is copied twice (<code>buf.to_vec()</code>, then postcard serialisation), sent as two TLS writes (a separate 4-byte length header, then the body) and flushed. With TCP_NODELAY on, the 4-byte header goes out as its own tiny packet for every piece. On the receiver every frame allocates and zero-fills a new 256 KB buffer, then copies it again while decoding. Cheap on a fast Mac (the 373 MB/s above includes all of it), but it adds up on a busy laptop CPU.</p>
+<p class="ref">node.rs:1993 (to_vec) · wire.rs:165-172 (two writes + flush per frame), 176-185 (allocate per frame)</p>
+<p><b>Fix:</b> write the header and body as one buffer, reuse buffers, send 1 MiB pieces, and flush only when the queue is empty. Small change, part of the protocol bump in fix 3.</p></div>
+
+<div class="bug"><h4><span class="tag t-grn">6</span> Things that were checked and are <b>not</b> the cause</h4>
+<ul>
+<li><b>Waiting for acknowledgements:</b> none. Pieces stream back to back.</li>
+<li><b>Encryption and hashing:</b> TLS + BLAKE3 run at well over 300 MB/s (measured above).</li>
+<li><b>Mac App Nap / sleep:</b> the app takes a user-initiated <code>NSProcessInfo</code> activity and a power assertion during transfers (<span class="ref">awake.rs</span>).</li>
+<li><b>Speed limit setting:</b> defaults to unlimited (<code>bandwidth_kbps = 0</code>), unless it was changed in Settings, so check it there.</li>
+</ul></div>
+
+<h2>Recommended plan</h2>
+<table><tr><th>#</th><th>Change</th><th>Fixes</th><th>Expected effect</th><th>Size</th><th>Status (18 Dec)</th></tr>
+<tr><td>1</td><td>Pick the right network adapter; show which one is used; built-in speed test</td><td>Cause 1</td><td>Removes "20 Mbps via the wrong adapter"; lets you tell network from disk</td><td>Small</td><td><span class="tag t-grn">Address ranking (S2) done</span>; which-adapter display and speed test still open</td></tr>
+<tr><td>2</td><td>Separate disk thread with a 32–64 MB queue on the receiver; flushes and renames off the network loop</td><td>Cause 2</td><td>Big files: steady speed near the link or disk limit, no sawtooth</td><td>Medium</td><td><span class="tag t-grn">Batch commit pipelined</span>; per-file mid-file checkpoint flush still inline</td></tr>
+<tr><td>3</td><td>2–4 parallel connections, big files split into ranges, 4 MB socket buffers, 1 MiB frames in a single write</td><td>Causes 3, 5</td><td>Wi-Fi: 1.5–3× faster</td><td>Medium–large (protocol version bump)</td><td><span class="tag t-amb">Not started</span> — deliberately deferred, needs a wire protocol version bump</td></tr>
+<tr><td>4</td><td>Batched DB writes; parallel file create/rename on Windows; small files packed together</td><td>Cause 4</td><td>Many small files: several × faster on Windows</td><td>Medium</td><td><span class="tag t-grn">Batched DB writes (S9) already done</span> (confirmed in code, was already true on 13 Dec too); parallel create/rename and small-file packing <span class="tag t-amb">not started</span></td></tr>
+<tr><td>5</td><td>Show MB/s and Mbps; log a per-transfer timing breakdown (network wait vs disk vs hashing)</td><td>Diagnosis</td><td>Next slow transfer explains itself</td><td>Small</td><td><span class="tag t-grn">Dual units done</span>; timing breakdown log still open</td></tr></table>
+
+<h2>To confirm on your machines</h2>
+<ol>
+<li>What did the Send screen show: <b>2.5 MB/s</b> or <b>20 MB/s</b>?</li>
+<li>Roughly how many files were in the 3.2 GB folder (a few big videos, or tens of thousands of small files)?</li>
+<li>Were both computers on Wi-Fi? Is a VPN, WSL, Docker or Hyper-V installed on the Windows laptop?</li>
+<li>Is Settings → Sharing → speed limit set to unlimited?</li>
+</ol>
+<p class="muted">Not measured: a real Mac → Windows run. There is no Windows machine here; the numbers above are Mac ↔ Mac on one machine.</p>
+</main></body></html>

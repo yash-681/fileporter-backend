@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FilePorter backend — how it works, why Duplicates is slow, and Windows/Mac bug risks</title>
+<style>
+:root{
+  --bg:#fbfaf7;--panel:#ffffff;--ink:#1d1b18;--ink2:#5a554d;--line:#e4e0d8;--soft:#f3f0ea;
+  --acc:#2f5fd0;--acc-soft:#e8eefc;--red:#b42318;--red-soft:#fdecea;--amber:#9a6200;--amber-soft:#fdf3e1;
+  --green:#1f7a4d;--green-soft:#e6f4ec;--code:#f1eee8;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#16171a;--panel:#1e2024;--ink:#ecebe8;--ink2:#a7a49e;--line:#33363c;--soft:#25282d;
+  --acc:#8fb0ff;--acc-soft:#22304f;--red:#ff8a80;--red-soft:#3b2220;--amber:#f3c26b;--amber-soft:#3a2f1a;
+  --green:#7fd6a6;--green-soft:#1d3428;--code:#2a2d33;}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1320px;margin:0 auto}
+nav{position:sticky;top:0;height:100vh;overflow:auto;padding:28px 18px;border-right:1px solid var(--line);font-size:13.5px}
+nav b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);margin:18px 0 6px}
+nav a{display:block;color:var(--ink);text-decoration:none;padding:3px 8px;border-radius:6px}
+nav a:hover{background:var(--soft)}
+main{padding:36px 48px 120px;min-width:0}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px}
+h2{font-size:23px;margin:56px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:17px;margin:28px 0 8px}
+p,li{max-width:860px}
+.lead{font-size:17px;color:var(--ink2);max-width:860px}
+code{font-family:var(--mono);font-size:.87em;background:var(--code);padding:1px 5px;border-radius:4px}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--code);padding:14px 16px;border-radius:8px;overflow:auto;line-height:1.45}
+table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:14px;background:var(--panel)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14px}
+.box h4{margin:0 0 4px;font-size:14.5px}
+.box .sub{color:var(--ink2);font-size:13px}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;margin-right:4px;vertical-align:1px}
+.t-red{background:var(--red-soft);color:var(--red)} .t-amb{background:var(--amber-soft);color:var(--amber)}
+.t-grn{background:var(--green-soft);color:var(--green)} .t-blu{background:var(--acc-soft);color:var(--acc)}
+.callout{border-left:4px solid var(--acc);background:var(--acc-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;max-width:900px}
+.callout.red{border-color:var(--red);background:var(--red-soft)}
+.after{border-left:4px solid var(--green);background:var(--green-soft);padding:10px 14px;border-radius:0 8px 8px 0;margin:10px 0 2px}
+.after h5{margin:0 0 6px;color:var(--green);font-size:14px}
+.after table{margin:6px 0}
+.solved-title{border-top:3px solid var(--green);padding-top:18px;margin-top:48px;color:var(--green)}
+.after-cell{background:var(--green-soft)}
+.callout.amb{border-color:var(--amber);background:var(--amber-soft)}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:14px 0}
+.flow .step{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:13px;max-width:210px}
+.flow .step b{display:block;font-size:13.5px}
+.flow .arr{align-self:center;color:var(--ink2);font-size:18px}
+.flow .step.hot{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.ref{font-family:var(--mono);font-size:12px;color:var(--ink2)}
+.bug{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:10px 0}
+.bug h4{margin:0 0 4px;font-size:15px}
+.bug p{margin:4px 0}
+svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.diagram{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin:14px 0;overflow:auto}
+.muted{color:var(--ink2)}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:24px 18px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <b>Start here</b>
+  <a href="#summary">Short version</a>
+  <a href="#big-picture">The big picture</a>
+  <b>How it's built</b>
+  <a href="#crates">The six building blocks</a>
+  <a href="#startup">What happens at launch</a>
+  <a href="#threads">Threads, jobs and locks</a>
+  <a href="#database">The database</a>
+  <b>Each feature</b>
+  <a href="#scan">Scanning a folder</a>
+  <a href="#duplicates">Finding duplicates</a>
+  <a href="#organise">Organise: plan → apply → undo</a>
+  <a href="#rules">Rules and folder watching</a>
+  <a href="#cleanup">Cleanup, archives, suggestions</a>
+  <a href="#thumbs">Thumbnails</a>
+  <a href="#sharing">Sharing between computers</a>
+  <a href="#commands">Commands and events</a>
+  <b>Open problems</b>
+  <a href="#open">Still open</a>
+  <a href="#fixes">Fix plan and status</a>
+  <b>✅ Solved</b>
+  <a href="#solved">About this area</a>
+  <a href="#bugs-data">Bugs that could lose files</a>
+  <a href="#bugs-win">Windows bugs</a>
+  <a href="#bugs-mac">Mac bugs</a>
+  <a href="#bugs-share">Sharing bugs</a>
+  <a href="#slow">Why Duplicates was slow</a>
+  <a href="#perf-other">Other slow spots</a>
+</nav>
+
+<main>
+<h1>FilePorter backend: how it works</h1>
+<p class="lead">A plain-language guide to everything behind the app window: what each part does, how data moves, where the time goes on the Duplicates screen, and which bugs are most likely behind what you saw on the Windows laptop (and what will hit Mac too).</p>
+<p class="muted">Written 13 Dec 2026 from the <code>production</code> branch (commit <code>c762cee</code>). File references look like <span class="ref">crates/fp-store/src/lib.rs:52</span>. The diagnosis describes the code as it was at that commit. <b>Update:</b> every problem in the original diagnosis is now fixed: bugs D1–D6, W1–W9, M1–M3, S1–S9, the six Duplicates problems and the six other slow spots. They have moved to the <a href="#solved">Solved</a> area, where each has a green <b>✅ After the fix</b> box with what changed and the measured before/after (uncommitted changes, not yet in a release). Items marked <span class="tag t-blu">needs test</span> are read from the code but not reproduced on a machine.</p>
+
+<h2 id="summary">The short version</h2>
+<div class="grid">
+  <div class="box"><h4>One database line for everything</h4><div class="sub">The whole app (screens, scans, duplicates, file moves, sharing, folder watcher) talks to the database through <b>one connection with one lock</b>. Whoever holds it makes everyone else wait. This is the root of most "app feels frozen" moments.</div></div>
+  <div class="box"><h4>Duplicates does heavy work at the wrong time</h4><div class="sub">Hashing reads files one at a time on one thread. Any change (a scan, an applied plan, a new exclusion) throws away the grouped results and rebuilds <b>all</b> of them in one big locked step, the next time you open the tab.</div></div>
+  <div class="box"><h4>Windows paths come back with a <code>\\?\</code> prefix</h4><div class="sub">Rust's "make this path absolute" call returns <code>\\?\C:\Users\…</code> on Windows. FilePorter stores and shows that everywhere. It breaks Show in Explorer, exclusions and Recycle Bin on long paths, and lets files named <code>CON</code> or <code>aux</code> be created that Windows can't delete.</div></div>
+  <div class="box"><h4>A few real data-safety bugs</h4><div class="sub">Moving to another drive can leave a hidden extra copy. A crash during a case-only rename can delete the file. Undo of a deleted folder never finishes in History. The "can undo Trash" flag is backwards on Windows vs Mac.</div></div>
+</div>
+
+<h2 id="big-picture">The big picture</h2>
+<p>FilePorter is a <b>Tauri</b> desktop app. The window is a web page (React, in the separate <code>fileporter-frontend</code> repo). Everything that touches files, the database or the network is Rust code in this repo. The page calls Rust <b>commands</b> (like <code>duplicates_list</code>) and listens for <b>events</b> (like <code>op://progress</code>).</p>
+<div class="diagram">
+<svg viewBox="0 0 1000 430" width="100%" role="img" aria-label="Architecture diagram">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+  <g font-size="13">
+  <rect x="20" y="20" width="960" height="60" rx="10" fill="none" stroke="#2f5fd0" stroke-width="1.5"/>
+  <text x="40" y="45" font-weight="600" fill="currentColor">App window (React/TypeScript, fileporter-frontend)</text>
+  <text x="40" y="66" fill="#888">src/backend/api.ts → invoke("command", req) · listen("event")</text>
+  <line x1="500" y1="80" x2="500" y2="110" stroke="#888" marker-end="url(#a)"/>
+  <rect x="20" y="110" width="960" height="70" rx="10" fill="none" stroke="#888"/>
+  <text x="40" y="135" font-weight="600" fill="currentColor">src-tauri — commands, AppState, JobRegistry, WatchService, events</text>
+  <text x="40" y="157" fill="#888">commands/app.rs · files.rs · organize.rs · assist.rs · sharing.rs   |   services/scan.rs · services/watch.rs   |   blocking() → spawn_blocking</text>
+  <line x1="150" y1="180" x2="150" y2="215" stroke="#888" marker-end="url(#a)"/>
+  <line x1="390" y1="180" x2="390" y2="215" stroke="#888" marker-end="url(#a)"/>
+  <line x1="630" y1="180" x2="630" y2="215" stroke="#888" marker-end="url(#a)"/>
+  <line x1="860" y1="180" x2="860" y2="215" stroke="#888" marker-end="url(#a)"/>
+  <rect x="30" y="215" width="230" height="80" rx="10" fill="none" stroke="#888"/>
+  <text x="45" y="240" font-weight="600" fill="currentColor">fp-fs</text>
+  <text x="45" y="260" fill="#888">scan, hash, move/copy,</text><text x="45" y="278" fill="#888">trash, thumbnails, guard</text>
+  <rect x="275" y="215" width="230" height="80" rx="10" fill="none" stroke="#888"/>
+  <text x="290" y="240" font-weight="600" fill="currentColor">fp-organize</text>
+  <text x="290" y="260" fill="#888">plans, apply, undo, dupes,</text><text x="290" y="278" fill="#888">rules, cleanup, suggestions</text>
+  <rect x="520" y="215" width="230" height="80" rx="10" fill="none" stroke="#888"/>
+  <text x="535" y="240" font-weight="600" fill="currentColor">fp-net</text>
+  <text x="535" y="260" fill="#888">mDNS, pairing, TLS,</text><text x="535" y="278" fill="#888">send/receive, resume</text>
+  <rect x="765" y="215" width="205" height="80" rx="10" fill="none" stroke="#888"/>
+  <text x="780" y="240" font-weight="600" fill="currentColor">fp-core</text>
+  <text x="780" y="260" fill="#888">errors, DTOs, event</text><text x="780" y="278" fill="#888">names, time, text</text>
+  <line x1="390" y1="295" x2="460" y2="335" stroke="#b42318" marker-end="url(#a)"/>
+  <line x1="635" y1="295" x2="540" y2="335" stroke="#b42318" marker-end="url(#a)"/>
+  <line x1="150" y1="180" x2="150" y2="180"/>
+  <path d="M 90 180 C 90 330, 300 360, 330 362" fill="none" stroke="#b42318" marker-end="url(#a)"/>
+  <rect x="330" y="335" width="340" height="75" rx="10" fill="none" stroke="#b42318" stroke-width="2"/>
+  <text x="350" y="360" font-weight="600" fill="#b42318">fp-store — ONE SQLite connection</text>
+  <text x="350" y="381" fill="#888">Store { conn: Mutex&lt;Connection&gt; } · WAL</text>
+  <text x="350" y="399" fill="#888">every reader and writer queues on this lock</text>
+  <text x="700" y="365" fill="#888">fileporter.db in the app data folder</text>
+  <text x="700" y="384" fill="#888">(Roaming AppData on Windows,</text>
+  <text x="700" y="401" fill="#888">~/Library/Application Support on Mac)</text>
+  </g>
+</svg>
+</div>
+<p>About 32,000 lines of Rust. Red arrows: everything ends at the same single database lock.</p>
+
+<h2 id="crates">The six building blocks (crates)</h2>
+<table>
+<tr><th>Crate</th><th>What it's responsible for</th><th>Key files</th></tr>
+<tr><td><b>fp-core</b></td><td>Shared vocabulary: the error type and its user messages, the data shapes sent to the window (DTOs), event names, time formatting (UTC, whole seconds), text helpers like <code>name_key</code> (Unicode NFC + lowercase).</td><td><span class="ref">error.rs · dto/ · events.rs · time.rs · text.rs</span></td></tr>
+<tr><td><b>fp-store</b></td><td>The SQLite database: opening, settings (pragmas), migrations, backups, and every query. One <code>Store</code> object holds one connection behind one mutex.</td><td><span class="ref">lib.rs · migrations/*.sql · scans.rs · files.rs · dupes.rs · ops.rs · transfers.rs</span></td></tr>
+<tr><td><b>fp-fs</b></td><td>Touching the disk: walking folders, hashing, moving/copying safely, Trash, thumbnails, Show in Finder/Explorer, the folder-access guard, OS file attributes (hidden, iCloud/OneDrive placeholders).</td><td><span class="ref">scan.rs · hash.rs · ops.rs · trash.rs · thumbnail.rs · guard.rs · platform.rs · reveal.rs</span></td></tr>
+<tr><td><b>fp-organize</b></td><td>The "brains": turns scan rows into plans (categorize, duplicates, rules, cleanup), applies them with a journal, undoes them, recovers after a crash, groups duplicates, builds suggestions and history.</td><td><span class="ref">plan.rs · apply.rs · undo.rs · recover.rs · duplicates.rs · dupsets.rs · rules.rs · cleanup.rs · file_cleanup.rs · archive.rs · suggest.rs · history.rs · context.rs</span></td></tr>
+<tr><td><b>fp-net</b></td><td>Sharing between computers on the same network: discovery (mDNS), device identity and pairing, encrypted connections (TLS 1.3), the transfer protocol, resume after a drop, keep-awake.</td><td><span class="ref">node.rs (≈3,500 lines) · discovery.rs · identity.rs · tls.rs · wire.rs · paths.rs · awake.rs</span></td></tr>
+<tr><td><b>src-tauri</b></td><td>The glue: app startup, the commands the window calls, background jobs and cancel buttons, the folder watcher, sending events to the window.</td><td><span class="ref">lib.rs · state.rs · jobs.rs · commands/*.rs · services/scan.rs · services/watch.rs</span></td></tr>
+</table>
+
+<h2 id="startup">What happens when the app launches</h2>
+<div class="flow">
+  <div class="step"><b>1. Data folder</b>App data dir (or <code>FILEPORTER_DATA_DIR</code> in debug)</div><div class="arr">→</div>
+  <div class="step"><b>2. Logging</b>Daily <code>fileporter.log</code>; level from <code>FILEPORTER_LOG</code></div><div class="arr">→</div>
+  <div class="step hot"><b>3. Open DB</b>Pragmas, migrations (backup first), <code>compact()</code>; one-off <code>VACUUM</code> on old DBs</div><div class="arr">→</div>
+  <div class="step"><b>4. Clean up after a crash</b>Running scans → failed; interrupted transfers; <code>recover()</code> settles half-done file operations</div><div class="arr">→</div>
+  <div class="step"><b>5. Prune history</b>Only if retention is set</div><div class="arr">→</div>
+  <div class="step hot"><b>6. Start sharing</b><code>block_on(Node::start)</code> — waits for network setup before the window appears</div><div class="arr">→</div>
+  <div class="step"><b>7. Start watcher</b>Watches granted folders if "Watch folders" is on</div>
+</div>
+<p class="ref">src-tauri/src/lib.rs:211-249 · src-tauri/src/state.rs:32-78</p>
+<div class="callout amb"><b>Two launch risks.</b> (1) If opening the database fails (for example a DB from a newer app version), <code>.expect()</code> crashes the app with no message. (2) There is <b>no single-instance lock</b>. On Windows you can start the app twice; the second copy runs crash recovery against the first copy's in-progress file moves and starts a second watcher and network listener. See <a href="#bugs-win">W8</a>.</div>
+
+<h2 id="threads">Threads, jobs and locks</h2>
+<p>Work happens in four kinds of places:</p>
+<table>
+<tr><th>Where</th><th>Used for</th></tr>
+<tr><td><b>Async runtime (tokio)</b></td><td>Every command starts here. Sharing (fp-net) lives here entirely: accept loop, one task per connection, heartbeats, send tasks.</td></tr>
+<tr><td><b><code>blocking()</code> → spawn_blocking pool</b></td><td>Every command that touches the DB or disk wraps its work in <code>blocking(...)</code> (<span class="ref">commands/mod.rs:15-23</span>). Long jobs (scan, find duplicates, apply, undo) are also spawn_blocking tasks registered in the <b>JobRegistry</b> with a cancel token.</td></tr>
+<tr><td><b>Plain threads</b></td><td>The scan walker thread; the folder watcher's on-change rescans (one per folder) and its 30-second daily clock; mDNS discovery; Windows keep-awake.</td></tr>
+<tr><td><b>Child processes</b></td><td>macOS <code>qlmanage</code> for PDF/Office/video thumbnails; <code>explorer</code>/<code>open -R</code> for Show in folder.</td></tr>
+</table>
+<h3>The locks that matter</h3>
+<table>
+<tr><th>Lock</th><th>Protects</th><th>Who waits on it</th></tr>
+<tr><td><b><code>Store.conn: Mutex&lt;Connection&gt;</code></b> <span class="tag t-red">bottleneck</span></td><td>The only database connection</td><td><b>Everything.</b> Every screen query, scan batch insert, hash write, duplicate rebuild, apply/undo journal row, watcher "folder changed" write, and every transfer state change.</td></tr>
+<tr><td><code>dupsets::BUILD: Mutex&lt;()&gt;</code></td><td>Only one duplicate-group rebuild at a time</td><td>Two Duplicates page loads that both find the groups stale</td></tr>
+<tr><td><code>JobRegistry</code> map</td><td>Running jobs and their cancel tokens</td><td>Short holds only</td></tr>
+<tr><td>fp-net <code>Inner</code> mutexes</td><td>Peers, pairings, approvals, running transfers</td><td>Short holds; never held across network waits</td></tr>
+</table>
+<div class="callout red"><b>Why one lock hurts.</b> The DB is in WAL mode, which normally lets readers keep reading while a writer writes. The code comment even says so (<span class="ref">fp-store/src/lib.rs:151</span>). But because there is only <b>one connection behind one mutex</b>, a reader can't even start until the writer finishes. So when a scan finishes (deleting the old scan's rows, possibly 500,000), or the duplicate groups rebuild, or <code>compact()</code> runs, <b>every screen freezes</b> until it's done.</div>
+
+<h2 id="database">The database</h2>
+<p>SQLite file <code>fileporter.db</code>. Settings: WAL journal, <code>synchronous=NORMAL</code>, 8 MB journal limit, temp tables in memory, 5 s busy timeout, incremental auto-vacuum, foreign keys on. Schema changes are 11 numbered SQL scripts tracked with <code>PRAGMA user_version</code>; before upgrading, a copy is saved as <code>fileporter.db.pre-N.bak</code> (newest 2 kept). <code>compact()</code> (vacuum + truncate the WAL) runs on every open and after big deletes, <b>holding the lock</b>.</p>
+<table>
+<tr><th>Area</th><th>Tables</th><th>Notes</th></tr>
+<tr><td>Folders &amp; scans</td><td><code>granted_folders</code>, <code>scans</code>, <code>files</code></td><td><code>files</code> is the big one: one row per file per scan, <code>rel_path</code> with <code>/</code> separators, size, times (UTC strings), kind, hidden/symlink/placeholder flags, <code>partial_hash</code>, <code>content_hash</code>, <code>name_key</code>, <code>removed_at</code>. Only the latest completed scan per folder is kept.</td></tr>
+<tr><td>Duplicates</td><td><code>dup_sets</code>, <code>dup_groups</code>, <code>dup_members</code>, <code>dup_kept</code>, <code>dup_checks</code>, <code>dup_folder_sets</code>, <code>dup_folder_members</code></td><td>A cached, pre-sorted copy of the groups so the screen can page through them. Rebuilt in full whenever its fingerprint changes.</td></tr>
+<tr><td>Organise</td><td><code>plans</code>, <code>operations</code>, <code>journal</code></td><td>A plan is stored as <b>one JSON blob</b> with every action. Each applied file action gets a journal row (pending → done/failed/skipped/undone) so crashes can be recovered and actions undone.</td></tr>
+<tr><td>Rules</td><td><code>rules</code>, <code>rule_suggestions</code>, <code>suggestion_dismissals</code></td><td>Conditions, action and trigger stored as JSON.</td></tr>
+<tr><td>Sharing</td><td><code>devices</code>, <code>transfers</code>, <code>transfer_items</code>, <code>transfer_resume</code>, <code>transfer_resume_done</code></td><td>Trusted devices, history, and resume checkpoints.</td></tr>
+<tr><td>Settings</td><td><code>settings</code></td><td>Key → JSON value.</td></tr>
+</table>
+
+<h2 id="scan">Scanning a folder</h2>
+<div class="flow">
+  <div class="step"><b>files_scan</b>Command starts a job, returns an operation id</div><div class="arr">→</div>
+  <div class="step"><b>Walker thread</b><code>walkdir</code>, no symlink following, depth ≤ 64. Skips hidden items, Mac package folders, non-UTF-8 names. iCloud/OneDrive online-only files kept as placeholders.</div><div class="arr">→</div>
+  <div class="step"><b>Batches of 5,000</b>Channel holds max 2 batches</div><div class="arr">→</div>
+  <div class="step"><b>Writer</b><code>files_insert</code> per batch (takes the DB lock)</div><div class="arr">→</div>
+  <div class="step hot"><b>scan_complete</b>One transaction: copy old hashes for unchanged files, <b>delete the previous scan</b> (cascade-deletes all its file rows), then <code>compact()</code></div><div class="arr">→</div>
+  <div class="step"><b>scan://completed</b>Event to the window</div>
+</div>
+<p class="ref">src-tauri/src/services/scan.rs:36-168 · crates/fp-fs/src/scan.rs · crates/fp-store/src/scans.rs:68-108</p>
+<p>Measured on a Mac with warm disk cache: 100,000 files in 2.7 s, 500,000 in 23 s (<span class="ref">docs/PERFORMANCE.md</span>). <b>Windows was never measured</b>; Defender scans every file open, so expect it to be several times slower. Every rescan re-inserts every row (no incremental update), and the final step holds the DB lock while it deletes the old rows, so the window stalls at the very end of each scan.</p>
+
+<h2 id="duplicates">Finding duplicates (the slow tab)</h2>
+<p>Two separate stages: <b>checking</b> (reading file contents to compute hashes) and <b>grouping/showing</b> (building and paging through groups).</p>
+<h3>Stage 1 — Check for duplicates (<code>duplicates_find</code> job)</h3>
+<div class="flow">
+  <div class="step"><b>Same sizes</b><code>dup_sizes_in</code>: sizes shared by 2+ files</div><div class="arr">→</div>
+  <div class="step"><b>Chunks of ~2,000</b>candidate files</div><div class="arr">→</div>
+  <div class="step"><b>Stat each file</b><code>fresh()</code>: has it changed since the scan?</div><div class="arr">→</div>
+  <div class="step hot"><b>Partial hash</b>First 64 KB of each candidate, <b>one file at a time</b></div><div class="arr">→</div>
+  <div class="step hot"><b>Full BLAKE3</b>Only where partial hashes match; 256 KB buffer, <b>one file at a time</b></div><div class="arr">→</div>
+  <div class="step"><b>Save hashes</b>One transaction per chunk</div><div class="arr">→</div>
+  <div class="step"><b>Mark checked</b><code>dupes_checked_at</code> on the scan</div>
+</div>
+<p class="ref">crates/fp-organize/src/duplicates.rs · crates/fp-fs/src/hash.rs</p>
+<p>Good: hashes are reused from the previous scan for files with the same path, size and modified time. Bad: all reading is <b>sequential on one thread</b>. An SSD can serve many reads at once; on Windows each open is also scanned by Defender, so one-at-a-time is the worst case.</p>
+
+<h3>Stage 2 — Show groups (<code>duplicates_list</code>, every page)</h3>
+<div class="flow">
+  <div class="step hot"><b>ensure_groups</b>Compare fingerprint (version + each scan's check time + exclusions). If different or marked stale → <b>full rebuild</b></div><div class="arr">→</div>
+  <div class="step hot"><b>build_groups</b>Load <b>all</b> duplicate rows into memory, classify project/dependency context, then delete and reinsert every group in <b>one transaction holding the DB lock</b></div><div class="arr">→</div>
+  <div class="step"><b>Summary</b>Totals, context counts</div><div class="arr">→</div>
+  <div class="step"><b>50 groups</b><code>dup_group_rows</code></div><div class="arr">→</div>
+  <div class="step hot"><b>2 queries per group</b><code>dup_group_members</code>: keeper, then the rest → ~100 lock grabs per page</div>
+</div>
+<p class="ref">crates/fp-organize/src/dupsets.rs · crates/fp-store/src/dupes.rs · src-tauri/src/commands/organize.rs</p>
+<p>The window (<span class="ref">fileporter-frontend/src/pages/LiveDuplicates.tsx</span>) calls <code>scansLatest</code> + <code>settingsGet</code>, then <code>duplicatesList</code> (50 groups). If the scan hasn't been checked, it immediately starts <code>duplicatesFind</code>. Every visible file then asks for a thumbnail (3 at a time). "Load more" fetches the next 50.</p>
+<p>See <a href="#slow">Why Duplicates is slow</a> for the full diagnosis.</p>
+
+<h2 id="organise">Organise: plan → apply → journal → undo</h2>
+<p>Every change FilePorter makes to files goes through the same safe path. Nothing moves until you approve a preview.</p>
+<div class="flow">
+  <div class="step"><b>1. Preview</b>Categorize / duplicates / rules / cleanup builds a <b>plan</b>: list of moves, renames, copies, trashes with absolute paths. Name clashes resolved (keep both → "name (2).ext"). Stored as one JSON blob, expires in 30 min (24 h for rule suggestions).</div><div class="arr">→</div>
+  <div class="step"><b>2. Check ready</b>Every folder still granted; every file still the same size and modified time; destinations inside a granted folder. Any drift → "plan is stale", nothing changes.</div><div class="arr">→</div>
+  <div class="step"><b>3. Apply</b>Watcher paused. For each item: write journal row "pending" → do it → mark "done/failed/skipped". Cancel checked between items.</div><div class="arr">→</div>
+  <div class="step"><b>4. Sync records</b>Update scan rows to match; mark duplicate groups stale.</div><div class="arr">→</div>
+  <div class="step"><b>5. Undo (later)</b>Checks every file is still where FilePorter put it, then reverses newest-first, restores from Trash, removes folders FilePorter created.</div>
+</div>
+<h3>How a file is moved (<span class="ref">crates/fp-fs/src/ops.rs</span>)</h3>
+<ul>
+  <li><b>Same drive:</b> make a hard link at the destination, then delete the original. Instant, keeps all metadata. If the delete fails, the link is removed again.</li>
+  <li><b>Different drive:</b> copy to <code>dest.fporter-tmp</code>, set modified time, fsync, check size, put in place without overwriting, then delete the original. <b>Only the bytes and modified time are kept</b> (see <a href="#bugs-data">D2</a>, <a href="#bugs-win">W6</a>).</li>
+  <li><b>FAT/exFAT/network drives</b> (no hard links): plain rename.</li>
+  <li><b>Trash:</b> Mac uses <code>NSFileManager</code>, which returns where the file went in the Trash, so undo can restore it. Windows/Linux use the <code>trash</code> crate, which returns nothing, so <b>Trash can't be undone on Windows</b>.</li>
+</ul>
+<h3>Crash recovery (<span class="ref">crates/fp-organize/src/recover.rs</span>)</h3>
+<p>At launch, any operation still marked "running" is settled by looking at each pending journal row: if the source is gone and the destination exists, it's done; if both exist and are the same file (a hard link that didn't finish), the destination link is removed. This last rule is the one that can delete a file after a case-only rename (<a href="#bugs-data">D1</a>).</p>
+
+<h2 id="rules">Rules and folder watching</h2>
+<p><b>Rules</b> = conditions (name contains/starts with, extension, older than N days, larger than, kind; match all or any) + an action (move or copy to a folder, or rename with a pattern like <code>{date} {name}</code>) + a trigger (manual, on change, or daily at HH:MM). Triggered rules never change files on their own; they store a suggestion plan you approve.</p>
+<h3>The watcher (<span class="ref">src-tauri/src/services/watch.rs</span>)</h3>
+<div class="flow">
+  <div class="step"><b>OS events</b>FSEvents (Mac) / ReadDirectoryChangesW (Windows), recursive on each granted folder</div><div class="arr">→</div>
+  <div class="step"><b>Debounce 2 s</b></div><div class="arr">→</div>
+  <div class="step"><b>Every batch</b>DB write <code>scans_mark_changed</code> + <code>folder://changed</code> event + read rules</div><div class="arr">→</div>
+  <div class="step hot"><b>If an on-change rule exists</b><b>Full rescan</b> of the whole folder, then preview rules. Re-runs while busy, 10 s cooldown.</div>
+</div>
+<p>Paused during apply/undo plus 5 s after; events in that window are dropped. The daily clock checks every 30 s and rescans <b>every</b> granted folder when a daily rule is due; it remembers "already ran today" only in memory, so <b>daily rules re-run on every app start</b>.</p>
+<div class="callout amb">A busy Downloads folder (browser writing a download) with one on-change rule = a full rescan about every 10–12 seconds, each one deleting and reinserting every row and invalidating the duplicate results.</div>
+
+<h2 id="cleanup">Cleanup, archives and suggestions</h2>
+<ul>
+  <li><b>Categorize</b> sorts by an extension table (plus your overrides) into Documents/Images/Videos/Audio/Archives/Code/Other, or Year/Month folders. Code projects and dependency folders are skipped. It makes two passes over all files and checks for <code>.git</code> on disk per folder.</li>
+  <li><b>Regenerable folders</b> (node_modules, build output, etc.) load the whole file tree into memory; the preview recomputes it all again.</li>
+  <li><b>Archive</b> writes a zip to a temp file, hashes each entry, reads the zip back to verify, then hashes each original again before trashing it. Safe, but reads the data three times. Undo of an archive is refused on Windows.</li>
+  <li><b>Suggestions</b> (large, temporary, duplicates, old files) are paged SQL. Once you dismiss anything, every candidate row gets a BLAKE3 computed in SQL to filter it.</li>
+</ul>
+
+<h2 id="thumbs">Thumbnails</h2>
+<p><code>files_thumbnail</code> → look up the file (DB lock) → images (PNG/JPEG/GIF/WebP ≤ 20 MB) are decoded and shrunk to 512 px and returned as a base64 PNG. On Mac, PDFs/Office/HEIC/video spawn <code>qlmanage</code> (up to 8 s each). Windows returns nothing for those. <b>There is no cache</b>: every scroll back re-decodes. The window keeps only the last 60 and fetches 3 at a time (<span class="ref">fileporter-frontend/src/lib/categoryFiles.ts:69-96</span>).</p>
+
+<h2 id="sharing">Sharing between computers (fp-net)</h2>
+<h3>Finding each other</h3>
+<p>mDNS service <code>_fileporter._tcp.local.</code> advertising device id, name, OS and protocol version. TCP port 47800 (falls back to a random port if busy), IPv4 only. You can also add a device by IP.</p>
+<h3>Identity and pairing</h3>
+<ul>
+  <li>Each device makes a key pair and self-signed certificate on first run. The device id = first 16 bytes of BLAKE3(certificate). The private key lives in the Mac Keychain / Windows Credential Manager (release builds) or a file.</li>
+  <li>Pairing: both sides open a TLS 1.3 connection that accepts any certificate, then derive the same <b>6-digit code</b> from the TLS session. Both users confirm the code → each stores the other's device id as trusted. After that, transfers are only accepted from trusted ids.</li>
+</ul>
+<h3>Sending</h3>
+<div class="flow">
+  <div class="step"><b>Offer</b>One message listing every file (paths with <code>/</code>), max 8 MB</div><div class="arr">→</div>
+  <div class="step"><b>Approval card</b>Receiver validates names, checks free space, asks user (10 min timeout)</div><div class="arr">→</div>
+  <div class="step"><b>Conflicts</b>One question per existing file (keep both / skip / replace, apply to all)</div><div class="arr">→</div>
+  <div class="step"><b>Stream</b>256 KB chunks, BLAKE3 per file. Written to <code>name.fporter-part</code>, checkpoint every 64 MB</div><div class="arr">→</div>
+  <div class="step"><b>Commit</b>Hash checked, batches of 256 files/64 MB flushed to disk and renamed into place</div>
+</div>
+<p><b>Resume:</b> if the connection drops, the sender retries with back-off (1 s → 30 s, for 10 min). The receiver truncates the part file to the last checkpoint and re-hashes it; the sender checks its file didn't change and continues from there. Partial files are kept 7 days. Heartbeat every 5 s; 20 s of silence = dropped.</p>
+
+<h2 id="commands">Commands and events</h2>
+<table>
+<tr><th>Group</th><th>Commands</th></tr>
+<tr><td>App</td><td>app_ping, platform_capabilities, settings_get, settings_set, operation_cancel</td></tr>
+<tr><td>Files</td><td>folders_grant, folders_list, folders_revoke, files_scan, files_cancel, scans_latest, files_list, files_get_metadata, files_thumbnail, files_reveal</td></tr>
+<tr><td>Organise</td><td>categories_summary, overview_summary, categorize_preview, operation_apply, operation_apply_selected, history_list, operation_detail, plan_actions, operation_undo, history_prune</td></tr>
+<tr><td>Duplicates</td><td>duplicates_find, duplicates_list, duplicates_preview, duplicates_keep_group, duplicates_unkeep_group, regenerable_folders_list/preview, folder_duplicates_list/preview</td></tr>
+<tr><td>Rules</td><td>rules_list, rules_save, rules_delete, rules_preview, rules_reorder, rules_suggestions</td></tr>
+<tr><td>Assist</td><td>suggestions_list, suggestions_dismiss, suggestions_restore, cleanup_preview, transfer_items, transfer_item_thumbnail, history_item_thumbnail</td></tr>
+<tr><td>Sharing</td><td>device_self, devices_discover_start/stop, devices_list, devices_add_manual, devices_forget, pair_request, pair_respond, pair_cancel, transfer_pick_items, transfer_send, transfer_accept, transfer_decline, transfer_cancel, transfer_resume, transfer_retry, transfer_resolve_conflict, transfers_list</td></tr>
+</table>
+<p><b>Events:</b> scan://progress, scan://completed, op://progress, op://completed, folder://changed, rule://suggested, device://found|updated|lost, pair://incoming|result, transfer://incoming|state|progress|conflict.</p>
+
+<!-- ================= PROBLEMS ================= -->
+<h2 id="open">Still open</h2>
+<p>Everything in the original diagnosis has been fixed (see <a href="#solved">Solved</a>). These are what's left, including limits found while fixing:</p>
+<div class="bug"><h4><span class="tag t-amb">O1</span> Windows code compiles, but hasn't run on Windows yet</h4>
+<p><b>Compile-checked on 13 Dec 2026:</b> the whole workspace, every <code>#[cfg(windows)]</code> block included, now passes <code>cargo check</code> and <code>cargo clippy -D warnings</code> for <code>x86_64-pc-windows-msvc</code>. That found and fixed one warning. Repeat it with <span class="ref">scripts/check-windows.sh</span>. The C parts of a few dependencies are stubbed, since a check doesn't link.</p>
+<p><b>Not yet run on a Windows machine:</b> <code>\\?\</code> path handling against real drives and network shares, the single-instance lock, the Roaming → Local database move, CopyFileExW metadata copy, error codes 5/32/33, installer firewall rules (NSIS/MSI/MSIX), adapter filtering, and the 255 UTF-16 name limit.</p>
+<p><b>Next:</b> on the Windows laptop, scan, check duplicates, organise and undo, and send files both ways.</p></div>
+<div class="bug"><h4><span class="tag t-amb">O2</span> Mac → Windows transfers are slow (~20 Mbps reported)</h4>
+<p>The transfer code reaches 373 MB/s for big files on one Mac, so the network path, receiver disk flushes inside the network loop, a single TCP connection, and per-file Windows overhead were the suspects. Full analysis and fix plan: <b>docs/transfer-speed-report.html</b>.</p>
+<div class="after"><h5>✅ Partly fixed 18 Dec</h5><p>Two of the five identified causes are fixed: address/adapter ranking (S2, cause 1) and the receiver's per-batch flush/place/db-write now running on a background task instead of stalling the network read loop (cause 2). Dual MB/s + Mbps display also landed. <b>Still open:</b> parallel connections (cause 3, needs a protocol version bump), small-file packing and per-file Windows overhead beyond the already-batched DB writes (cause 4/5), and the per-file mid-large-file checkpoint flush (still inline). Nothing here has been measured on a real Wi-Fi/Windows machine, only via loopback tests. See <b>docs/transfer-speed-report.html</b> for the detail.</p></div></div>
+<div class="bug"><h4><span class="tag t-amb">O3</span> Smaller limits found while fixing</h4>
+<ul>
+<li>D2: Undo doesn't delete a copy left behind after a failed cross-drive move (History shows its location).</li>
+<li>W1: paths over 260 characters keep the <code>\\?\</code> prefix (by design), so the Recycle Bin behaves as before for those.</li>
+<li>W9: Windows watcher overflow isn't signalled by the notify library; USB "safely remove" can still be blocked by the watcher.</li>
+<li>Case-only renames of <b>folders</b> still report a clash (no data loss).</li>
+<li>A suggestion's reason text (<span class="ref">suggest.rs:68</span>) still shows a UTC date.</li>
+<li>Rescanning a big folder is ~17% slower to insert (wider indexes). Rare category tabs sorted by size or date take up to ~11 ms.</li>
+</ul></div>
+<h2 id="fixes">Fix plan, in order</h2>
+<table>
+<tr><th>#</th><th>Change</th><th>Fixes</th><th>Size</th><th>Status</th></tr>
+<tr><td>1</td><td>Three one-line fixes: <code>trash_undo</code> → Mac; <code>reversed.push</code> in folder undo; map Windows error 32/33 to "file in use"</td><td>W2, D3, W3</td><td>Small</td><td>✅ Done</td></tr>
+<tr><td>2</td><td>Switch to <code>dunce::canonicalize</code> + migrate stored folder paths; reject reserved names</td><td>W1, W4, S-names</td><td>Small–medium</td><td>✅ Done</td></tr>
+<tr><td>3</td><td>Safe case-only rename + recovery guard; clean up copy when cross-drive delete fails</td><td>D1, D2, W5</td><td>Medium</td><td>✅ Done</td></tr>
+<tr><td>4</td><td>Read-connection pool next to the single writer</td><td>Freezes everywhere, Duplicates #3</td><td>Medium</td><td>✅ Done</td></tr>
+<tr><td>5</td><td>Duplicates: rebuild groups in the job not the page; incremental rebuild after apply; one query for page members</td><td>Duplicates #1, #4</td><td>Medium</td><td>✅ Done</td></tr>
+<tr><td>6</td><td>Parallel hashing (4–8 threads)</td><td>Duplicates #2</td><td>Small–medium</td><td>✅ Done</td></tr>
+<tr><td>7</td><td>Single-instance plugin; graceful shutdown; key/cert match check</td><td>W8, S7, M1</td><td>Small</td><td>✅ Done</td></tr>
+<tr><td>8</td><td>Watcher: rescan only changed paths, ignore temp downloads; persist daily-rule last run</td><td>Duplicates #5, rules</td><td>Medium</td><td>✅ Done</td></tr>
+<tr><td>9</td><td>Sharing: re-check size before sending; better address choice; firewall rule in installer</td><td>S1, S2, S3</td><td>Medium</td><td>✅ Done</td></tr>
+<tr><td>10</td><td>Measure on the Windows laptop: scan, check duplicates, open tab — with timings in the log</td><td>Confirms the above</td><td>Small</td><td>⏳ needs the Windows laptop</td></tr>
+</table>
+<p class="muted">Generated from a code read of the production branch on 13 Dec 2026. Line numbers may shift as code changes.</p>
+<h2 id="solved" class="solved-title">✅ Solved problems</h2>
+<p>Problems that have been fixed are moved here with their original diagnosis unchanged. Under each one, a green <b>After the fix</b> box says what changed and what was measured. The fixes are in the working copy (uncommitted) and not yet in a release.</p>
+<h2 id="bugs-data"><span class="tag t-grn">Solved</span> Bugs that can lose or misplace files (all platforms)</h2>
+<div class="bug"><h4><span class="tag t-red">D1</span> Crash during a case-only rename can delete the file <span class="tag t-blu">needs test</span></h4>
+<p>The planner treats <code>report.txt → Report.txt</code> as "not a clash". But on Windows and default Mac disks the two names are the same file, so the move function says "destination exists" and apply renames it to <code>Report (2).txt</code> instead. If the app crashes while that row is pending, recovery sees "source exists, destination exists, same file" and runs <code>remove_file(destination)</code> — which is the only copy.</p>
+<p class="ref">plan.rs:313-316 · fp-fs/ops.rs:52-54 · recover.rs:59-61</p>
+<p><b>Fix:</b> handle case-only renames explicitly (rename via a temp name); in recovery, never delete when source and destination differ only by case.</p><div class="after"><h5>✅ After the fix</h5><p>Moving a file onto a name that differs only by case (or Unicode form) is now recognised as the same file: same device and inode (Windows: volume serial and file index). The app renames it through a hidden temp name (<code>.&lt;name&gt;.fporter-case</code>), then to the new name, overwriting nothing. Recovery never deletes when source and destination are case variants. It reads the exact spelling from the folder listing, and finishes a rename left at the temp name. Two genuinely separate hard links still count as a clash. <b>Tests:</b> renames both ways, a simulated crash between the two renames, and recovery before and after the rename (<span class="ref">crates/fp-organize/tests/case_rename.rs</span>).</p></div></div>
+<div class="bug"><h4><span class="tag t-red">D2</span> Moving to another drive can leave a hidden extra copy</h4>
+<p>Cross-drive move = copy, then delete the original. If the delete fails (file open in Word/Excel, read-only, antivirus holding it), the copy stays at the destination but the journal records "failed" with no destination. History and Undo don't know the copy exists, so the user ends up with two copies and no record. Very common on Windows (file locks, moving C: → D:).</p>
+<p class="ref">fp-fs/ops.rs:65-68, 75-78 · apply.rs:382-386 · recover.rs:63</p>
+<p><b>Fix:</b> if the delete fails, remove the copy and report "file in use"; or record it as a copy so undo can remove it.</p><div class="after"><h5>✅ After the fix</h5><p>If the original can't be deleted after a cross-drive copy, the copy is removed and the real error comes back ("file in use" when that's the cause). If the copy can't be removed either, History records the failure <b>with the copy's location</b>: "A copy was left at the destination". On Mac/Linux, recovery removes an interrupted copy only when it matches size, time and BLAKE3 hash. <b>Still open:</b> Undo won't delete that leftover copy, because the row is Failed. <b>Tests:</b> undeletable source (chmod 555), and double failure reporting the copy.</p></div></div>
+<div class="bug"><h4><span class="tag t-red">D3</span> Undo of a deleted folder never finishes in History</h4>
+<p>When undo restores a folder from Trash, it forgets to mark the original journal row as undone (the other branches all call <code>reversed.push</code>). The folder comes back, but History still says "completed" and claims a file "has been moved, changed or replaced since". Affects dependency-folder cleanup and folder duplicates.</p>
+<p class="ref">undo.rs:347-354 (compare 340-346)</p>
+<p><b>Fix:</b> one line — add <code>reversed.push(r.seq)</code>.</p><div class="after"><h5>✅ After the fix</h5><p>Restoring a folder from the Trash now marks the original row undone, so History shows the operation <b>Undone</b>. Checking it again says "This was already undone." <b>Test:</b> trash a folder, undo, check History and every journal row.</p></div></div>
+<div class="bug"><h4><span class="tag t-amb">D4</span> File list goes wrong after Replace</h4>
+<p>After a "replace" move, updating the scan row hits the unique (scan, path) index because the replaced file's row still holds that path. The error is only logged, then a stale row is revived. You can see a ghost file at the old path and wrong size/hash at the new path until the next scan — which can also make duplicates show wrong groups.</p>
+<p class="ref">fp-store/files.rs:341-362 · apply.rs:486, 534-536, 612-620</p><div class="after"><h5>✅ After the fix</h5><p>The replaced file's row is "parked" in the same transaction: marked removed under a path that can't clash. The moved file's row then takes the destination path. Undoing a Replace brings the parked row back with its old size and hash. Moves and copies between two scanned folders are now recorded too (copies used to be dropped), and the replaced file's duplicate group is rebuilt with the source's. <b>Test:</b> exactly one row at the destination; duplicate groups match a full rebuild; undo restores the old row.</p></div></div>
+<div class="bug"><h4><span class="tag t-amb">D5</span> Cross-drive copies drop metadata</h4>
+<p>Only bytes and modified time are copied. Lost: Windows hidden/read-only attributes, alternate data streams (including the "downloaded from the internet" security mark), permissions; on Mac, Finder tags, other extended attributes, creation date, and the executable bit (scripts stop running).</p>
+<p class="ref">fp-fs/ops.rs:116-145</p><div class="after"><h5>✅ After the fix</h5><p>Cross-drive copies now keep: permissions and the executable bit; on Mac, all extended attributes (Finder tags, quarantine, where-from, resource fork) and the creation date; on Windows, alternate data streams, including Zone.Identifier, and the hidden/system/read-only attributes. Windows does this through <code>CopyFileExW</code>, and the creation date is set afterwards. The atomic temp-file write and size check are kept. <b>Test:</b> exec bit 0751, an xattr, modified and creation dates survive a copy-move on Mac. Windows part not yet run on Windows.</p></div></div>
+<div class="bug"><h4><span class="tag t-amb">D6</span> Online-only files get downloaded by mistake</h4>
+<p>iCloud/OneDrive placeholders are excluded from archive and suggestions, but categorize, rules and duplicates moves still include them. Moving one to another drive or a Copy rule forces the whole file to download.</p>
+<p class="ref">rules.rs:286 · plan.rs:688</p><div class="after"><h5>✅ After the fix</h5><p>Plans now skip online-only files that would be <b>copied, or moved to another drive</b>: categorize and rules, plus duplicates, which already excluded them. Renames and same-drive moves are still allowed, since they don't download. The preview says how many were left out ("N online-only files left out"). <b>Test:</b> a Copy rule leaves the placeholder out; rename and same-drive move keep it.</p></div></div>
+
+<h2 id="bugs-win"><span class="tag t-grn">Solved</span> Windows bugs (most likely behind what you saw)</h2>
+<div class="bug"><h4><span class="tag t-red">W1</span> <code>\\?\</code> paths everywhere</h4>
+<p>On Windows, <code>std::fs::canonicalize</code> returns <code>\\?\C:\Users\you\Downloads</code>. FilePorter stores this as the granted folder path and builds every plan path from it. Consequences:</p>
+<ul>
+<li>Users see <code>\\?\C:\…</code> in folder lists, previews, History and suggestions.</li>
+<li><b>Show in Explorer</b> opens the wrong place: <code>explorer /select,\\?\C:\…</code> isn't understood (<span class="ref">fp-fs/reveal.rs:20-25</span>).</li>
+<li><b>Exclusions</b> for a folder that doesn't exist yet are rejected as "outside the granted folder", and absolute exclusions may never match (<span class="ref">commands/app.rs:107-109 · context.rs:461, 495-498</span>).</li>
+<li>Sending to the <b>Recycle Bin</b> can fail for paths over 260 characters (the trash crate strips the prefix).</li>
+</ul>
+<p><b>Fix:</b> use the <code>dunce</code> crate (already in Cargo.lock) — <code>dunce::canonicalize</code> returns normal <code>C:\…</code> paths when safe. One change at each canonicalize call, plus a one-time migration of stored folder paths.</p><div class="after"><h5>✅ After the fix</h5><p>Every path is now resolved through <code>fp_fs::paths::canonicalize</code>, which uses <code>dunce</code> and returns plain <code>C:\…</code> paths. "Is this inside the granted folder" ignores the <code>\\?\</code> prefix, slash direction and letter case. Exclusions for folders that don't exist yet are resolved from the nearest existing parent. Migration 0013 removes the prefix once from saved folders, history, transfers, rules, settings and plans. <b>Still open:</b> paths over 260 characters keep the prefix (by design, so Windows can open them), so the Recycle Bin behaves as before for those. <b>Tests:</b> strip and keep cases, end-to-end migration, Windows containment.</p></div></div>
+<div class="bug"><h4><span class="tag t-red">W2</span> "Can undo Trash" is backwards</h4>
+<p><code>trash_undo: matches!(os, Os::Windows)</code> — the app tells the window Windows can undo Trash, and Mac can't. It's the opposite: only Mac records where the file went. On Windows, the UI promises an undo that then says "restore by hand"; on Mac, a working feature is hidden.</p>
+<p class="ref">src-tauri/src/platform.rs:28-29 vs crates/fp-fs/src/trash.rs:28-55</p>
+<p><b>Fix:</b> one line — <code>matches!(os, Os::Macos)</code>.</p><div class="after"><h5>✅ After the fix</h5><p>Now <code>matches!(os, Os::Macos)</code>: Mac shows a working Trash undo, and Windows no longer promises one. Fixture and unit test updated.</p></div></div>
+<div class="bug"><h4><span class="tag t-red">W3</span> "Something went wrong" when a file is open</h4>
+<p>Windows won't move or delete a file that another program has open (sharing violation, error 32). That error isn't mapped, so it shows as a generic internal error, and History says "couldn't be changed". Very common: open Excel/Word/PDF files, OneDrive syncing, antivirus scanning.</p>
+<p class="ref">crates/fp-core/src/error.rs:180-202</p>
+<p><b>Fix:</b> map raw OS errors 32 and 33 to a "file is open in another app — close it and try again" error, and retry briefly.</p><div class="after"><h5>✅ After the fix</h5><p>Windows errors 32/33 (and EBUSY/ETXTBSY on Mac/Linux) now map to <code>E_FILE_IN_USE</code>: "This file is open in another app — close it and try again." Rename, delete and copy retry 3 times over ~300 ms first. Sending a file another app holds open gets the same message (see S6).</p></div></div>
+<div class="bug"><h4><span class="tag t-amb">W4</span> Windows reserved names can be created</h4>
+<p>Rule folder names, rename patterns, archive names and received files aren't checked for <code>CON, PRN, AUX, NUL, COM1–9, LPT1–9</code> or names ending in a dot or space. Because paths start with <code>\\?\</code>, Windows creates them literally — and then Explorer can't open or delete them. A Mac sending a file named <code>aux.c</code> or <code>nul</code> triggers this.</p>
+<p class="ref">rules.rs:34-43, 203-206 · file_cleanup.rs:58-63 · fp-net/paths.rs:13-41</p><div class="after"><h5>✅ After the fix</h5><p>New <code>fp_core::names</code>: CON, PRN, AUX, NUL, COM1–9, LPT1–9 (any case, with or without an extension), trailing dots and spaces, and <code>&lt;&gt;:"/\|?*</code> are blocked when a rule or archive name is saved ("Check the folder names…"), and cleaned when a name is generated (<code>aux.c</code> → <code>aux_.c</code>). Received files are cleaned the same way (see S4). <b>Tests</b> for every reserved form.</p></div></div>
+<div class="bug"><h4><span class="tag t-amb">W5</span> Case-only renames produce "name (2)"</h4>
+<p>See D1. Even without a crash, renaming <code>photo.JPG</code> to <code>photo.jpg</code> via a rule gives <code>photo (2).jpg</code>.</p><div class="after"><h5>✅ After the fix</h5><p>Fixed with D1: a rule renaming <code>photo.JPG</code> to <code>photo.jpg</code> now gives <code>photo.jpg</code>, under both Keep both and Replace, and nothing is trashed.</p></div></div>
+<div class="bug"><h4><span class="tag t-amb">W6</span> Mark-of-the-Web removed on drive-to-drive moves</h4>
+<p>See D5. A downloaded <code>.exe</code> moved from C: to D: loses its "downloaded from the internet" mark, so Windows won't warn before running it.</p><div class="after"><h5>✅ After the fix</h5><p>Fixed with D5: the <code>Zone.Identifier</code> stream is copied by <code>CopyFileExW</code>, so a downloaded .exe moved C: → D: keeps its warning. Not yet run on Windows.</p></div></div>
+<div class="bug"><h4><span class="tag t-amb">W7</span> Some drives can't be granted</h4>
+<p><code>canonicalize</code> fails on some RAM disks, virtual drives and network/cloud mounts. The folder can't be added and the error is generic. <span class="tag t-blu">needs test</span></p><div class="after"><h5>✅ After the fix</h5><p>If canonicalize fails but the folder exists, and has no <code>..</code> and no link or junction anywhere in its path, the plain absolute path is used. Otherwise a specific error: "doesn't exist / drive disconnected", the usual permission message, or a hint about network/cloud/virtual drives. <b>Tests</b> with a simulated failing canonicalize.</p></div></div>
+<div class="bug"><h4><span class="tag t-amb">W8</span> Two copies of the app can run</h4>
+<p>No single-instance lock. Double-clicking the icon while the app is open starts a second process. It runs crash recovery on the first copy's in-progress operation, starts a second watcher (double rescans) and a second network listener.</p>
+<p class="ref">state.rs:52 · recover.rs:24 · lib.rs (no tauri-plugin-single-instance)</p>
+<p><b>Fix:</b> add <code>tauri-plugin-single-instance</code>; focus the existing window instead.</p><div class="after"><h5>✅ After the fix</h5><p>Built in, no new crate. At launch the app locks <code>fileporter.lock</code> before anything else starts, and listens on a local port with a secret token. A second copy tells the first to show its window, then exits. A stale port file is handled. Recovery, the watcher and the network listener can no longer run twice. <b>4 unit tests.</b> Not yet run on Windows.</p></div></div>
+<div class="bug"><h4><span class="tag t-amb">W9</span> Other Windows notes</h4>
+<ul>
+<li>Folders named <code>*.app</code>, <code>*.bundle</code>, <code>*.pages</code> etc. are skipped on Windows too (Mac package rule applied everywhere) (<span class="ref">fp-fs/scan.rs:95</span>).</li>
+<li>Big bursts of changes can overflow Windows' change buffer; the error is only logged and changes are missed. A watched USB drive can block "safely remove".</li>
+<li>FAT/exFAT drives store local times; a daylight-saving change between preview and apply makes every file look modified → plan stale.</li>
+<li>The database lives in Roaming AppData; roaming profiles may sync a live DB.</li>
+<li>Date folders use local time, but rename <code>{date}</code> and archive names use UTC — near midnight they disagree (all OSes).</li>
+</ul><div class="after"><h5>✅ After the fix</h5><ul><li><b>Package folders:</b> <code>.app</code>, <code>.pages</code> and similar folders are skipped only on Mac.</li>
+<li><b>Watcher overflow:</b> the watcher now handles "rescan needed" and watcher errors by marking the folder stale and rescanning. <b>Still open on Windows:</b> the file-watching library (notify 8.2) gives no signal when Windows' change buffer overflows. It only logs that, so a dropped folder stays unwatched until the next refresh.</li>
+<li><b>USB "safely remove":</b> <b>still open</b>; it needs drive-removal notifications.</li>
+<li><b>FAT/exFAT daylight saving:</b> a time difference of exactly 1 hour, or of 2 s or less, with the same size counts as unchanged (apply and undo). <b>Test.</b></li>
+<li><b>Database location:</b> the database now lives in Local AppData on Windows, moved once from Roaming with its backups and identity files. Pairings are kept.</li>
+<li><b>Dates:</b> rename <code>{date}</code> and archive names now use local time, like date folders.</li></ul></div></div>
+
+<h2 id="bugs-mac"><span class="tag t-grn">Solved</span> Mac bugs</h2>
+<div class="bug"><h4><span class="tag t-red">M1</span> Keychain "Deny" can break pairing and then crash the app on every launch <span class="tag t-blu">needs test</span></h4>
+<p>The app is ad-hoc signed, so after an update macOS may ask again for Keychain access. If the user clicks Deny, FilePorter silently makes a <b>new identity</b> (all pairings lost) and overwrites the certificate file. Next launch the Keychain works again and returns the <b>old key</b> with the <b>new certificate</b>; TLS setup rejects the mismatch and <code>.expect()</code> panics during startup — every launch, until the certificate file is deleted by hand.</p>
+<p class="ref">fp-net/identity.rs:52-93, 103-113 · fp-net/tls.rs:126, 133</p>
+<p><b>Fix:</b> check key and certificate match; if not, regenerate cleanly instead of panicking; never fall back silently on a Keychain denial.</p><div class="after"><h5>✅ After the fix</h5><p>On startup the key is checked against the certificate. If they don't match, a new identity is made and the old certificate is kept as a backup, with no panic. If the Keychain refuses while a certificate exists, nothing is created or overwritten, and sharing shows "FilePorter needs Keychain access to keep your pairings…". The panic paths in TLS setup are gone. <b>Tests</b> with a fake Keychain for Deny and mismatch.</p></div></div>
+<div class="bug"><h4><span class="tag t-amb">M2</span> Mac also has: D1–D6, the single DB lock, case-only renames, Trash undo hidden (W2)</h4>
+<p>Mac disks are case-insensitive by default too, so D1/W5 apply. Unicode: Mac file names often arrive in decomposed form (NFD); sharing doesn't normalise names, so a Mac→Windows transfer can create a visually identical second "Résumé.pdf" next to an existing one.</p><div class="after"><h5>✅ After the fix</h5><p>All items listed here are fixed: D1–D6, the database lock (see Solved → Duplicates #3), case-only renames (D1/W5) and Trash undo (W2). Received names are now normalised to NFC, and existing files are matched by NFC for conflicts, so a Mac → Windows "Résumé.pdf" no longer creates a look-alike second file. <b>Test</b> end to end with an NFD name.</p></div></div>
+<div class="bug"><h4><span class="tag t-amb">M3</span> No local-network permission text</h4>
+<p>No <code>NSLocalNetworkUsageDescription</code> was found in the app's Info.plist. On recent macOS, discovery can be silently blocked without it. <span class="tag t-blu">needs test</span></p><div class="after"><h5>✅ After the fix</h5><p>New <span class="ref">src-tauri/Info.plist</span> (merged by Tauri) with <code>NSLocalNetworkUsageDescription</code> and <code>NSBonjourServices = _fileporter._tcp</code>, so macOS asks the user instead of silently blocking discovery.</p></div></div>
+
+<h2 id="bugs-share"><span class="tag t-grn">Solved</span> Sharing bugs</h2>
+<table>
+<tr><th>#</th><th>Problem</th><th>Where</th><th>✅ After the fix</th></tr>
+<tr><td>S1</td><td><b>A file that grows while sending kills the whole transfer</b> with "The other computer runs a different version of FilePorter". Logs, downloads in progress, auto-saving documents.</td><td class="ref">node.rs:1949, 2793-2796</td><td class="after-cell">The size is checked again just before sending, and exactly the announced length is sent. A file that changed fails on its own ("changed while it was being sent"); the connection and other files carry on. Tested with a growing log.</td></tr>
+<tr><td>S2</td><td><b>Windows picks the wrong network address.</b> With Hyper-V/WSL/VPN adapters, the advertised address is chosen from an unordered set of private IPs, so the other computer may store an unreachable one → "Couldn't reach…".</td><td class="ref">discovery.rs:83-92, 132</td><td class="after-cell">The default-route address is found (a UDP connect that sends nothing). Addresses are ranked 192.168 &gt; 10 &gt; 172.16; Hyper-V/WSL/VM/Docker/VPN adapters are skipped. All good addresses are advertised best first, and the other side tries each in turn and remembers the one that worked.</td></tr>
+<tr><td>S3</td><td><b>Windows firewall silently blocks everything.</b> No installer firewall rule; on a "Public" network or after dismissing the prompt, nothing is found and no error is shown.</td><td class="ref">tauri.conf.json · discovery.rs</td><td class="after-cell">NSIS, MSI and MSIX installers now add an inbound rule (Private + Domain networks), and remove it on uninstall. After 45 s with no computer found, Windows shows a "Windows Firewall may be blocking FilePorter" banner. Installer hooks not yet run on Windows.</td></tr>
+<tr><td>S4</td><td>Names 243–255 chars fail when <code>.fporter-part</code> is added, aborting the whole transfer; long Chinese/Japanese names are rejected by a byte limit; names that differ only in case reject the whole offer.</td><td class="ref">paths.rs:34, 44-48 · node.rs:2755, 3455</td><td class="after-cell">Partial files use a short name (<code>.fp-&lt;hash&gt;.fporter-part</code>). Long names are shortened, keeping the extension (255 UTF-16 units on Windows, 255 bytes elsewhere), instead of being refused. Case or character collisions become "name (2)" instead of rejecting the offer.</td></tr>
+<tr><td>S5</td><td>Folders with ~60k–100k files exceed the 8 MB offer message → "connection lost".</td><td class="ref">wire.rs:34 · node.rs:64, 1837</td><td class="after-cell">Large offers are sent in parts and joined back (up to 200k files, 128 MB). Protocol is now version 3; an older peer gets "update FilePorter on …, or send fewer files at a time". Tested with 120k files.</td></tr>
+<tr><td>S6</td><td>A source file locked by another app is reported as "didn't arrive intact". No retry when antivirus briefly holds the new file during rename.</td><td class="ref">node.rs:1954-1959, 2623-2626</td><td class="after-cell">A source file that can't be read fails on its own with "open in another app" / "moved or deleted" / "couldn't be read", not "didn't arrive intact". The receiver retries the final rename for ~1 s.</td></tr>
+<tr><td>S7</td><td>Quitting isn't graceful: <code>Node::shutdown()</code> is never called, so other computers keep showing this one until timeout, and resume restarts from the last 64 MB checkpoint.</td><td class="ref">src-tauri/src/lib.rs</td><td class="after-cell">Quitting now sends the network goodbye and saves the exact resume position (max 1.5 s). Tested: after quitting, resume continues from the real byte, not the last 64 MB checkpoint.</td></tr>
+<tr><td>S8</td><td>"Computer went to sleep" is probably never detected on Windows; shows as connection lost instead.</td><td class="ref">node.rs:1452-1459</td><td class="after-cell">Sleep detection compares both clocks and uses whichever jumped further, so it works on Windows and Mac. It's checked again when the connection drops, so the sleep message wins.</td></tr>
+<tr><td>S9</td><td>DB and file calls run directly on async threads; one DB insert per file sent. Slow for 10k+ small files; stalls if a scan holds the DB lock.</td><td class="ref">node.rs:1535-1554, 2337-2347, 2637</td><td class="after-cell">File placement, history rows and resume notes now run once per batch (256 files / 64 MB) on blocking threads. Sent-file rows are written in transactions of 5,000. A few per-transfer state writes still run directly (a handful per transfer, not per file).</td></tr>
+</table>
+
+<h2 id="slow"><span class="tag t-grn">Solved</span> Why the Duplicates tab is slow</h2>
+<p>Ranked by how much each one likely contributes. On Windows, items 1–3 are all multiplied by Defender scanning every file open and slower NTFS metadata calls.</p>
+
+<div class="bug"><h4><span class="tag t-red">1 · biggest</span> The whole duplicate list is rebuilt from scratch, inside the page load, holding the DB lock</h4>
+<p>Opening the tab calls <code>ensure_groups</code>. If anything changed since last time — a rescan (manual, or the watcher's), an applied plan (<span class="ref">apply.rs:541</span> marks groups stale), a new exclusion — <code>build_groups</code> loads <b>every</b> hashed duplicate row into memory, re-classifies each one, then deletes and reinserts every group and member row in one transaction. With 30,000+ groups that's hundreds of thousands of rows, and <b>every other screen waits</b> because it holds the only DB lock. You see "Loading duplicates…" for a long time, and other tabs freeze too.</p>
+<p class="ref">crates/fp-organize/src/dupsets.rs (ensure_groups, build_groups) · crates/fp-store/src/dupes.rs (dup_file_rows, dup_set_replace_groups)</p>
+<p><b>Fix:</b> rebuild right after a check/apply in the background job (not on page open); update only the groups touched by an apply instead of all; write in batches so the lock is released between them.</p>
+<div class="after"><h5>✅ After the fix</h5>
+<p><b>What changed:</b> the app now remembers which duplicate groups an organise, trash or undo touched. On the next visit it rebuilds only those groups and re-ranks the list in one short transaction, instead of rebuilding all 32,000. More than 5,000 changed groups, an exclusion change, or a change to a project file (package.json, Cargo.toml, .git…) still triggers a full rebuild, because those can affect every group. A full rebuild reads through the read-only connections and holds the writer only for the final swap. Tests check that the partial update gives exactly the same groups as a full rebuild.</p>
+<table><tr><th>Step</th><th>Before</th><th>After</th></tr>
+<tr><td>Open the tab when groups need building (build + page 1)</td><td>3,219.5 ms</td><td><b>1,403.5 ms</b> (2.3× faster)</td></tr>
+<tr><td>Next page after trashing 20 duplicates</td><td>6,555.7 ms</td><td><b>357.9 ms</b> (18× faster)</td></tr>
+<tr><td>Next page after undoing that</td><td>8,191.5 ms</td><td><b>358.0 ms</b> (23× faster)</td></tr></table>
+<p class="small">Measured on this Mac with a copy of your real database (194,096 files, 32,618 duplicate groups), release build, same benchmark for both (<code>src-tauri/src/services/dupfix_bench.rs</code>).</p></div></div>
+
+<div class="bug"><h4><span class="tag t-red">2</span> Hashing reads one file at a time</h4>
+<p>Both the 64 KB partial hash and the full BLAKE3 run sequentially on a single thread, with an extra stat per candidate. Modern SSDs are 4–8× faster with several reads in flight. On Windows, Defender adds a per-open delay that parallelism would hide.</p>
+<p class="ref">crates/fp-organize/src/duplicates.rs (check loop) · crates/fp-fs/src/hash.rs (hash_file)</p>
+<p><b>Fix:</b> hash each chunk with a small thread pool (e.g. 4–8 workers via rayon), keep DB writes on one thread.</p>
+<div class="after"><h5>✅ After the fix</h5>
+<p><b>What changed:</b> each chunk of ~2,000 files is hashed by min(cores, 8) worker threads (at least 2). Workers check that the file hasn't changed, reuse known hashes and hash the first 64 KB; only files whose first 64 KB match get a full hash, also in parallel. Each worker reuses one 1 MiB buffer. Empty files are never opened. Database writes stay on one thread, one write per chunk. Cancelling stops workers mid-file, and every hash finished so far is still saved.</p>
+<p><b>The "0 of X files" counter:</b> it used to move only at the end of each size group, so it sat at 0 for minutes. Now each file counts as soon as its result is known, and the bar sends an update every 100 ms. It only goes up, and it ends exactly at X of X.</p>
+<table><tr><th>Measured (Mac, 170 files, 171 MB, warm disk cache)</th><th>Before (1 thread)</th><th>After</th></tr>
+<tr><td>Check for duplicates</td><td>1.53–1.77 s</td><td><b>0.32–0.44 s</b> (~4× faster)</td></tr></table>
+<p class="small">On Windows the gain should be larger: Defender's delay on each file open now overlaps across workers. Not yet measured on Windows.</p></div></div>
+
+<div class="bug"><h4><span class="tag t-red">3</span> One database lock for the whole app</h4>
+<p>While hashing writes chunk results, while a scan inserts or finishes, while the watcher marks a folder changed, while a transfer records progress — the Duplicates page queries wait in line. WAL mode could let reads run alongside writes, but only with separate connections.</p>
+<p class="ref">crates/fp-store/src/lib.rs:51-54, 212-216</p>
+<p><b>Fix:</b> keep one writer connection, add a small pool (2–4) of read-only connections for screen queries. This is the single biggest win for "the whole app feels stuck".</p>
+<div class="after"><h5>✅ After the fix</h5>
+<p><b>What changed:</b> one writer connection plus 3 read-only connections. 68 read-only database functions now use the read connections. Two stay on the writer on purpose: "is a scan already running?" and crash reconcile. With WAL, a reader sees every committed write and doesn't wait for a writer that's in the middle of a write. In-memory test databases still use one connection.</p>
+<table><tr><th>While a 200,000-file scan is writing</th><th>Before</th><th>After</th></tr>
+<tr><td>Duplicates page 1: typical wait</td><td>224.1 ms</td><td><b>13.5 ms</b> (17× faster)</td></tr>
+<tr><td>Duplicates page 1: worst wait</td><td>2,254.0 ms</td><td><b>24.9 ms</b> (90× faster)</td></tr>
+<tr><td>Files list page 1: typical / worst</td><td>not measured (old benchmark crashed here)</td><td><b>6.4 ms / 229.7 ms</b></td></tr>
+<tr><td>Files list page 1 during a full duplicate rebuild: typical / worst</td><td>not measured</td><td><b>5.7 ms / 9.7 ms</b></td></tr></table>
+<p class="small">Measured on this Mac with a copy of your real database (194,096 files, 32,618 duplicate groups), release build, same benchmark for both (<code>src-tauri/src/services/dupfix_bench.rs</code>).</p></div></div>
+
+<div class="bug"><h4><span class="tag t-amb">4</span> About 100 small queries per page</h4>
+<p>Each page loads 50 groups, then runs 2 queries per group for its members (keeper first, then the rest). Each query grabs and releases the lock, so any background writer can slip in between and stretch the page out. Measured 32–48 ms per page on an idle Mac; under load it's much worse.</p>
+<p class="ref">crates/fp-store/src/dupes.rs (dup_group_members) · src-tauri/src/commands/organize.rs (page_with)</p>
+<p><b>Fix:</b> fetch all members for the page's 50 groups in one query (<code>WHERE group_id IN (…)</code>), split in Rust.</p>
+<div class="after"><h5>✅ After the fix</h5>
+<p><b>What changed:</b> a page now loads the files of all its 50 groups in two queries, using a window function that caps each group's files, instead of ~100 small queries. It runs on a read connection. Ties are always broken the same way (file id, then folder), so the keeper and order are stable.</p>
+<table><tr><th>Step</th><th>Before</th><th>After</th></tr>
+<tr><td>Page 1 (groups already built)</td><td>50.7 ms</td><td><b>12.1 ms</b> (4× faster)</td></tr>
+<tr><td>Page 300 (deep in the list)</td><td>85.5 ms</td><td><b>23.1 ms</b> (3.7× faster)</td></tr></table>
+<p class="small">Measured on this Mac with a copy of your real database (194,096 files, 32,618 duplicate groups), release build, same benchmark for both (<code>src-tauri/src/services/dupfix_bench.rs</code>).</p></div></div>
+
+<div class="bug"><h4><span class="tag t-amb">5</span> The folder watcher keeps invalidating results</h4>
+<p>Every 2 s of activity in a watched folder writes to the DB and sends an event. With any on-change rule enabled, each burst causes a <b>full rescan</b> (10 s cooldown). A new scan means the duplicate fingerprint changes, so the next visit to the tab does a full rebuild (item 1) — or worse, the scan has new file ids and the tab says it needs checking again.</p>
+<p class="ref">src-tauri/src/services/watch.rs:112-209</p>
+<p><b>Fix:</b> only rescan the paths that changed; carry the duplicate check over when hashes are unchanged; skip temp files like <code>.crdownload</code>/<code>.part</code>.</p>
+<div class="after"><h5>✅ After the fix</h5>
+<ul>
+<li><b>Temporary files are ignored:</b> partial downloads (<code>.crdownload .part .partial .download .tmp</code>), the app's own <code>.fporter-part/.fporter-tmp</code>, <code>.DS_Store</code>, <code>Thumbs.db</code>, <code>desktop.ini</code>, and Office/LibreOffice lock files (<code>~$…</code>, <code>.~lock.…</code>). A browser download no longer triggers a rescan.</li>
+<li><b>Duplicate results survive a rescan:</b> if the folder had been checked before, the rescan starts a new check in the background by itself. When you open the tab, you see that check running, or its finished results, not "needs checking".</li>
+<li><b>Leaving the tab no longer loses a running check:</b> a running check is kept per folder in the backend. Coming back shows its live progress, and clicking Check again joins it instead of starting a second check (new command <code>duplicates_check_status</code>).</li>
+<li><b>Hidden-files setting:</b> watcher rescans now keep the folder's last hidden-files setting instead of always turning it off.</li>
+<li>After an organise or undo, only the groups whose files changed are updated (see item 1), so the next visit doesn't do a full rebuild.</li>
+</ul></div></div>
+
+<div class="bug"><h4><span class="tag t-amb">6</span> Thumbnails compete for the same lock and CPU</h4>
+<p>Each visible file asks for a thumbnail. Each request does a DB lookup (lock), re-checks the folder path, decodes the full image and re-encodes a PNG, with no cache. 50 groups × 2–5 files = 100–250 requests per page, 3 at a time, on the same blocking pool the duplicate work uses. On Mac, PDFs and videos spawn <code>qlmanage</code> processes.</p>
+<p class="ref">src-tauri/src/commands/files.rs:218-236 · crates/fp-fs/src/thumbnail.rs</p>
+<p><b>Fix:</b> small on-disk thumbnail cache keyed by path+size+mtime; lazy-load only what's on screen; skip thumbnails while a check or rebuild is running.</p>
+<div class="after"><h5>✅ After the fix</h5>
+<p><b>What changed:</b> thumbnails are now cached on disk in the system cache folder (<code>~/Library/Caches/…/thumbnails</code>, <code>%LOCALAPPDATA%\…\thumbnails</code>). The cache key covers the path, size and modified time, so a changed file gets a fresh thumbnail. Writes are atomic, and "no preview" results are cached too. Old entries are pruned in the background above 4,000 entries or 200 MB. The path safety checks still run on every request. The window's in-memory cache went from 60 to 300 entries, and each duplicate group now asks for one thumbnail instead of one per copy.</p>
+<table><tr><th>Measured (40 photos 4000×3000, debug build)</th><th>Before</th><th>After</th></tr>
+<tr><td>Thumbnail, first time</td><td>1,270 ms</td><td>1,329 ms (made once, then saved)</td></tr>
+<tr><td>Thumbnail, every later time</td><td>1,270 ms</td><td><b>0.1–0.3 ms</b></td></tr>
+<tr><td>Thumbnail requests per duplicate group of 4</td><td>4</td><td><b>1</b></td></tr></table></div></div>
+
+<div class="callout"><b>Result, now that all six are fixed:</b> pages load in 12–23 ms; the tab stays responsive during a scan (worst wait 25 ms instead of 2.3 s); trashing or undoing and coming back takes ~0.36 s instead of 6.5–8 s; checking a folder is ~4× faster with a counter that moves file by file; a running check survives leaving the tab; thumbnails already made appear instantly. <b>Windows was not measured</b>; the next step is to time the same steps on the Windows laptop.</div>
+<div class="callout" style="opacity:.75"><b>Original prediction, for comparison: what you'd feel after fixing 1, 3 and 4:</b> the tab opens in well under a second once checked, other tabs don't freeze during a check, and "Load more" is instant. Fixing 2 makes the first check of a big folder several times faster, especially on Windows.</div>
+
+<h2 id="perf-other"><span class="tag t-grn">Solved</span> Other slow spots</h2>
+<ul>
+<li><b>Each applied file costs 3–5 separate DB commits</b> (journal begin, journal end, scan row updates) with no batching (<span class="ref">ops.rs:383-420 · apply.rs:459-545</span>).</li>
+<li><b>History and Overview check files on disk</b>: for each listed operation, a full undo check (stat up to 500 files each). Overview does this on every open (<span class="ref">history.rs:30-41 · organize.rs:113-123</span>).</li>
+<li><b>Plans are one JSON blob</b>; every "show more actions" page reloads and parses the whole plan (tens of MB for 100k files). The plans table is never cleaned of applied/expired rows (<span class="ref">plan.rs:752 · ops.rs:234-240</span>).</li>
+<li><b>Undo and archive progress events aren't throttled</b> — one event per file floods the window (<span class="ref">undo.rs:324-335 · file_cleanup.rs:417-424</span>).</li>
+<li><b>Startup blocks</b> on network setup and DB work before the window shows (<span class="ref">lib.rs:199, 236</span>).</li>
+<li>Watcher rescans always use "hidden files off", silently replacing a scan you made with hidden files on (<span class="ref">services/scan.rs:204</span>).</li>
+</ul>
+<div class="after"><h5>✅ After the fix — all six spots above</h5>
+<table><tr><th>Spot</th><th>What changed</th><th>Before</th><th>After</th></tr>
+<tr><td>DB commits per applied file</td><td>Journal rows are written in blocks of 8–256 before their files are touched, so crash recovery still works. Results are saved together every 100 ms. A file's Trash location is saved immediately, so Undo always finds it.</td><td>~4 commits per file (20k for 5,000 files); apply 2.8 s, undo 2.9–3.0 s</td><td>a few dozen commits in total; apply <b>2.2 s</b>, undo <b>2.2–2.3 s</b> (5,000 files, debug build)</td></tr>
+<tr><td>History and Overview stat files on disk</td><td>The list does only a quick database check. The full on-disk check runs when you open an operation or press Undo. If Undo is refused, that row shows the reason instead of the Undo button. The Overview's lifetime totals are kept in memory until the history changes.</td><td>up to 500 stats per listed operation; totals ~145 ms on every Overview open</td><td><b>no disk access</b> for the list; totals instant until something changes</td></tr>
+<tr><td>Plan pages re-parse the whole plan</td><td>The last 2 parsed plans are kept in memory. Every plan write invalidates them, so they're never stale. Old plans are deleted, applied plans are cut down to what Undo needs, and the space is given back at startup.</td><td>50 "show more" pages: 1.63 s</td><td><b>34 ms</b></td></tr>
+<tr><td>Undo/archive progress floods the window</td><td>Limited to one update every 100 ms. The first and last are always sent.</td><td>5,001 events</td><td><b>~25 events</b></td></tr>
+<tr><td>Startup blocks on DB work</td><td>Opening the database runs only the schema updates. Compacting, history pruning and old-scan cleanup run on a background thread 2 s after the window opens.</td><td>compact on every open, before the window</td><td>not on the startup path</td></tr>
+<tr><td>Watcher turns hidden files off</td><td>Rescans reuse the folder's last hidden-files setting.</td><td>always off</td><td>kept</td></tr>
+</table>
+<p><b>Also fixed in the database:</b></p>
+<ul>
+<li><b>End of every scan:</b> the new scan now replaces the old one in one short step. The old scan's 200k rows are then deleted in the background, 2,500 at a time, with other writes let in between. Wait before "scan complete": 2.7–2.9 s → <b>~1.05 s</b>. Longest any other write has to wait: 2.7–2.9 s → <b>0.18–0.4 s</b>. A crash mid-delete is cleaned up on the next start. Readers never see a half-deleted scan.</li>
+<li><b>Indexes (migration 0012):</b> the four main file indexes were redesigned. They cover only current files and hold the columns that the lists, counts and duplicate checks need. There are as many indexes as before. Fixed planner statistics keep query plans the same on every computer. On your real database (194k files):
+<table><tr><th>Query</th><th>Before</th><th>After</th></tr>
+<tr><td>Files sorted by size, page 1</td><td>63–67 ms</td><td><b>0.07 ms</b></td></tr>
+<tr><td>Files sorted by date, page 1</td><td>202–223 ms</td><td><b>0.1 ms</b></td></tr>
+<tr><td>Category tab (common category) by date</td><td>150 ms</td><td><b>0.12 ms</b></td></tr>
+<tr><td>Search result count</td><td>211 ms</td><td><b>16 ms</b></td></tr>
+<tr><td>Duplicate check: find same-size files</td><td>216–250 ms</td><td><b>14 ms</b></td></tr>
+<tr><td>Duplicates page / totals</td><td>6.1 ms / 52 ms</td><td><b>0.04 ms / 10.5 ms</b></td></tr></table>
+Trade-offs: re-inserting 200k rows on a rescan is ~17% slower (4.0 → 4.7 s), because the indexes are wider. Rare categories sorted by size or date take up to ~11 ms (was ~0.1 ms). Upgrading an existing database runs the migration once, about 1.2 s for 194k files.</li>
+<li><b>Connection settings:</b> 32 MB cache for the writer, 8 MB for each reader, and a 256 MB memory map. Read-heavy queries got ~30% faster, and whole-scan reads during duplicate checks got about 2× faster (185 → 85 ms).</li>
+</ul></div>
+
+</main>
+</div>
+</body>
+</html>
