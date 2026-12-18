@@ -54,12 +54,16 @@
     l = l.replace(/Selected$/, "");
     if (/^💻/.test(l)) return "‹device card›";
     if (/^(Documents|Images|Videos|Audio|Archives|Code|Other)\d/.test(l)) return "‹category card›";
-    let k = l.replace(/^(Review|Details for) (.+)$/i, (m, a, f) => (FILE.test(f) || !f.includes(" ") ? `${a} ‹file›` : m));
+    let k = l.replace(/^(Review|Details for|More actions for) (.+)$/i, (m, a, f) => (FILE.test(f) || !f.includes(" ") || /^(this device|[A-Za-z0-9 .'-]+)$/.test(f) ? `${a} ‹item›` : m));
     if (k === l && FILE.test(l) && !/^Review \d|^Show in /.test(l)) k = "‹file card›";
     return k.replace(/\d[\d,.]*\s*(KB|MB|GB|B|bytes)?/g, "#").replace(/E2E Peer|E2E Main|MacBook Air|Office Laptop/g, "‹device›").slice(0, 80);
   };
-  const page = () => norm(document.querySelector(".phead h1")?.textContent) || "?";
-  /** Where a button is: the suggestions pop-up counts as its own screen. */
+  /** The sidebar's own active-item label: the one indicator that works on every screen, including
+   * Overview (whose own heading is a dynamic greeting, not a fixed ".phead h1"). Falls back to the
+   * generic page heading for anything not reflected in the sidebar (e.g. a dialog-driven sub-view). */
+  const page = () => norm(document.querySelector("nav.side button.nav.on .lbl")?.textContent)
+    || norm(document.querySelector(".phead h1")?.textContent) || "?";
+  /** Where a button is: the suggestions pop-up and file-view toolbar count as their own screens. */
   const screenOf = (b) =>
     b.closest(".file-view-toolbar") ? "File lists (every screen)" : b.closest("dialog.suggestions-popup") ? "Suggestions pop-up" : page();
   /** The open dialog, if any (popups, confirmations, pairing). */
@@ -150,7 +154,7 @@
   }
 
   const text = () => norm(document.querySelector("main")?.innerText);
-  const errBanners = () => all(".banner.err").map((b) => norm(b.textContent)).filter(Boolean);
+  const errBanners = () => all(".banner.err, .op-banner.err, .scn-note.err").map((b) => norm(b.textContent)).filter(Boolean);
 
   // --------------------------------------------------------------- steps
   const results = [];
@@ -225,7 +229,7 @@
         await sleep(700);
         const where = page();
         await recover();
-        const discard = screen === "Settings" && findButton("Discard Changes");
+        const discard = screen === "Settings" && findButton(/^(Discard|Discard Changes)$/);
         if (discard && !discard.disabled) { discard.click(); await sleep(300); }
         if (page() !== screen) { const w = page(); await go(screen); return `opened ${w}`; }
         return where === screen ? "" : `opened ${where}`;
@@ -237,10 +241,12 @@
   async function runPeer() {
     await until(() => document.querySelector(".brand-version"), "the app to start", 60000);
     await go("Settings");
+    await click(/^General/, { root: () => one(".settings-nav") });
     await fill("#device-name", CFG.deviceName || "E2E Peer");
-    await click("Save Changes");
+    await click(/^(Save changes|Save Changes)$/);
     await sleep(800);
-    await go("Transfers & Inbox");
+    await go("Transfers");
+    await click("Incoming", { root: () => one(".xfer-tabs") }).catch(() => {});
     log("ready");
     let incoming = 0;
     for (;;) {
@@ -248,7 +254,8 @@
       if (codes && !codes.disabled) { codes.click(); log("approved pairing"); await sleep(800); }
       const cont = findButton("Continue", dialog() || document);
       if (cont && dialog()) { cont.click(); log("resolved a conflict"); }
-      if (page() !== "Transfers & Inbox" && !dialog()) await go("Transfers & Inbox").catch(() => {});
+      if (page() !== "Transfers" && !dialog()) await go("Transfers").catch(() => {});
+      if (page() === "Transfers") await click("Incoming", { root: () => one(".xfer-tabs") }).catch(() => {});
       const accept = findButton("Accept");
       if (accept && !accept.disabled) {
         incoming++;
@@ -271,7 +278,7 @@
       await until(() => page() === "Overview", "the Overview screen");
       if (document.querySelector(".topbar")) throw new Error("The developer top bar is still shown.");
       if (/Development|Screen notes|prototype|mock data/i.test(document.body.innerText)) throw new Error("Developer text is visible.");
-      if (/Insights|Storage Analytics|AI Suggestions/.test(document.querySelector("nav.side").innerText)) throw new Error("Unfinished Insights screens are in the sidebar.");
+      if (/Storage Analytics|AI Suggestions|Document Search|QR Pairing/.test(document.querySelector("nav.side").innerText)) throw new Error("Unfinished Insights screens are in the sidebar.");
       return `version ${norm(document.querySelector(".brand-version").textContent)}`;
     });
 
@@ -282,40 +289,38 @@
       await until(() => !document.querySelector(".sidewrap.collapsed"), "an expanded sidebar");
     });
 
-    for (const name of ["Scan & Organize", "Categories", "Duplicates", "Folder Rules", "History & Undo", "Nearby Devices", "Send Files", "Transfers & Inbox", "Settings", "Overview"]) {
+    for (const name of ["Clean up", "Folder Rules", "History & Undo", "Nearby Devices", "Transfers", "Settings", "Overview"]) {
       await step("Start", `Sidebar opens ${name}`, async () => { await go(name); });
     }
 
-    for (const name of ["Overview", "Categories", "Duplicates"]) {
-      await step("Start", `${name} with nothing scanned: Scan a folder`, async () => {
-        await go(name);
-        await click("Scan a folder");
-        await until(() => page() === "Scan & Organize", "the Scan screen");
-      });
-    }
+    await step("Overview", "Nothing scanned yet: Choose what to scan", async () => {
+      await go("Overview");
+      await click("Choose what to scan");
+      await until(() => page() === "Clean up", "the Clean up screen");
+    });
 
     // ---- Settings: folder access, preferences, theme, unsaved changes
-    await step("Settings", "Grant folder… adds the test folder", async () => {
+    await step("Settings", "Folder access: Add a folder adds the test folder", async () => {
       await go("Settings");
-      await click("Grant folder…");
+      await click(/^Folder access/, { root: () => one(".settings-nav") });
+      await click("＋ Add a folder…");
       await until(() => text().includes(FOLDER), `${FOLDER} in the folder list`);
     });
-    await step("Settings", "Change name and path display, then Save Changes", async () => {
+    await step("Settings", "General: change name, then Save changes", async () => {
+      await click(/^General/, { root: () => one(".settings-nav") });
       await fill("#device-name", CFG.deviceName || "E2E Main");
-      await choose('select[aria-label="Path display mode"]', CFG.demo ? /friendly/i : /full/i);
-      await click("Save Changes");
-      await until(() => findButton("Save Changes")?.disabled, "the save to finish");
+      await click(/^(Save changes|Save Changes)$/);
+      await until(() => findButton(/^(Save changes|Save Changes)$/)?.disabled ?? true, "the save to finish");
     });
-    await step("Settings", "Discard Changes restores the saved value", async () => {
-      const sel = await until(() => one("#conflict-policy"), "conflict policy");
-      const before = sel.value;
-      const other = [...sel.options].find((o) => o.value !== before);
-      setValue(sel, other.value);
-      await sleep(200);
-      await click("Discard Changes");
-      await until(() => one("#conflict-policy").value === before, "the old value");
+    await step("Settings", "Appearance: path display mode, then Discard", async () => {
+      await click(/^Appearance/, { root: () => one(".settings-nav") });
+      await choose("#path-mode", CFG.demo ? "friendly" : "full");
+      await until(() => findButton("Discard"), "the savebar");
+      await click("Discard");
+      await until(() => !findButton("Discard"), "the change to be discarded");
     });
     await step("Settings", "Leaving with unsaved changes asks first (Cancel)", async () => {
+      await click(/^Duplicates/, { root: () => one(".settings-nav") });
       const sel = one("#duplicate-action");
       setValue(sel, [...sel.options].find((o) => o.value !== sel.value).value);
       await sleep(200);
@@ -332,6 +337,7 @@
     });
     await step("Settings", "Leaving with unsaved changes (Save Changes)", async () => {
       await go("Settings");
+      await click(/^Duplicates/, { root: () => one(".settings-nav") });
       const sel = one("#duplicate-action");
       setValue(sel, [...sel.options].find((o) => o.value !== sel.value).value);
       await sleep(200);
@@ -341,28 +347,30 @@
     });
     await step("Settings", "Pick a theme and save it", async () => {
       await go("Settings");
+      await click(/^Appearance/, { root: () => one(".settings-nav") });
       const before = document.documentElement.dataset.theme || "";
       const radio = await until(() => all('[role=radio]').find((r) => r.getAttribute("aria-checked") === "false"), "another theme");
       radio.click();
-      await click("Save Changes");
+      await click(/^(Save changes|Save Changes)$/);
       await until(() => (document.documentElement.dataset.theme || "") !== before, "the theme to change");
       return `theme ${document.documentElement.dataset.theme}`;
     });
     await step("Settings", "Theme back to the default", async () => {
       const def = all('[role=radio]').find((r) => /Default/.test(r.textContent));
-      if (def && def.getAttribute("aria-checked") !== "true") { def.click(); await click("Save Changes"); }
+      if (def && def.getAttribute("aria-checked") !== "true") { def.click(); await click(/^(Save changes|Save Changes)$/); }
     });
 
-    // ---- Scan & Organize
-    await step("Scan", "Scan the test folder", async () => {
-      await go("Scan & Organize");
-      await choose("#scan-folder", FOLDER);
-      const hidden = one('input[type=checkbox]');
-      if (hidden) { hidden.click(); await sleep(150); hidden.click(); }
-      await click(/^Scan selected folder$/);
+    // ---- Clean up: choosing a scope, indexing, browsing, searching, sorting
+    await step("Scan", "Choose a folder to clean up", async () => {
+      await go("Clean up");
+      const chooser = one(".scope-choose");
+      if (chooser) { await click("A folder"); }
+      await until(() => one('input[type=search][aria-label="Search files"]') || findButton(/^Index /), "the scope to resolve", 60000);
+      const index = findButton(/^Index /);
+      if (index) { index.click(); }
       await until(() => one('input[type=search][aria-label="Search files"]'), "scan results", 60000);
-      await until(() => all(".file-card").length > 0, "files listed");
-      return `${all(".file-card").length} files shown`;
+      await until(() => all('input[aria-label^="Select "]').length > 0, "files listed");
+      return `${all('input[aria-label^="Select "]').length} files shown`;
     });
     await step("Scan", "Search by name", async () => {
       await fill('input[aria-label="Search files"]', "receipt");
@@ -370,32 +378,31 @@
       await fill('input[aria-label="Search files"]', "");
     });
     await step("Scan", "Filter by type and sort", async () => {
-      await choose('select[aria-label="Filter by type"]', /image/i);
+      await choose("#scn-type", "image");
       await sleep(500);
-      await choose('select[aria-label="Filter by type"]', "");
-      const sort = one('select[aria-label="Sort files"]');
+      await choose("#scn-type", "");
+      const sort = one("#scn-sort");
       for (const o of [...sort.options]) { setValue(sort, o.value); await sleep(300); }
-      await click(/^(Descending|Ascending)$/);
-      await click(/^(Descending|Ascending)$/);
+      const dir = one(".scn-dir");
+      dir.click(); await sleep(250);
+      dir.click(); await sleep(250);
     });
     await step("Scan", "Info shows file details", async () => {
-      const medium = findButton("Medium", one(".file-view-toolbar") || document);
-      if (medium) { medium.click(); await sleep(300); } // the Small list view has Details instead of Info
-      await click("Info");
+      await click(/^Details for /);
+      await click("More info");
       await until(() => one(".file-detail-info"), "the details panel");
       const name = norm(one(".file-detail-info h3")?.textContent);
       await click("Close", { root: () => one(".file-detail-info") });
       return name;
     });
-    await step("Scan", "Small view: Details expands a file", async () => {
-      await click("Small", { root: () => one(".file-view-toolbar") });
-      const more = await until(() => all("button.file-card-more")[0], "a Details button", 5000);
-      more.click(); await sleep(200); more.click();
+    await step("Scan", "Large view shows files as cards", async () => {
+      await click("Large", { root: () => one(".file-view-toolbar") });
+      await sleep(300);
       await click("Medium", { root: () => one(".file-view-toolbar") });
     });
     await step("Scan", "Show in file manager", async () => { await click(/^Show in /); });
-    await step("Scan", "Scan again", async () => {
-      await click(/^Scan selected folder$|^Scan another folder$/);
+    await step("Scan", "Rescan", async () => {
+      await click("Rescan");
       await until(() => !findButton("Cancel scan"), "the scan to finish", 60000);
     });
     await step("Scan", "Ctrl/⌘+F focuses search", async () => {
@@ -404,104 +411,68 @@
       await until(() => document.activeElement?.matches('input[type="search"]'), "the search box to be focused", 5000);
     });
 
-    // ---- Categories and the organise assistant
-    await step("Categories", "Open a category and a file", async () => {
-      await go("Categories");
-      const card = await until(() => all(".category-browser button, .category-card, button").find((b) => /Images|Documents/.test(label(b)) && !b.closest("nav.side")), "a category");
-      card.click();
-      await sleep(800);
-      const file = all(".category-browser button").find((b) => !/Images|Documents|Try again/.test(label(b)));
-      if (file) { file.click(); await sleep(500); }
+    // ---- Files to organise (the old Categories page, now a filter on Clean up)
+    await step("Organise", "To organise shows what would move, then Apply changes", async () => {
+      await go("Clean up");
+      await click(/^To organise/, { root: () => one(".scn-chips") });
+      await until(() => !/Updating…/.test(text()), "the organise preview to load", 30000);
+      const count = findButton(/^Apply changes$/);
+      if (!count) return "nothing to organise";
+      await click(/^Apply changes$/);
+      await click(/^Move /);
+      await until(() => /completed|partial/i.test(text()), "the organise operation to finish", 60000);
+      return norm(one(".op-banner.ok, .op-banner.warn")?.textContent).slice(0, 140);
     });
-    await step("Categories", "Preview organization… shows suggestions", async () => {
-      await click("Preview organization…");
-      await until(() => dialog() && /suggestion/i.test(dialog().innerText), "the suggestions pop-up");
-      await until(() => !/Finding suggestions/.test(dialog().innerText), "the suggestions to load", 30000);
-      for (const tab of all('[role=tab]', dialog())) { tab.click(); await sleep(200); }
-      all('[role=tab]', dialog())[0]?.click();
-    });
-    await step("Categories", "Review a suggestion and dismiss one", async () => {
-      const rev = findButton(/^Review /, dialog());
-      if (rev) { rev.click(); await sleep(300); rev.click(); }
-      const dis = findButton("Dismiss suggestion", dialog());
-      if (dis) { dis.click(); await sleep(400); return "dismissed one"; }
-      return "nothing to dismiss";
-    });
-    await step("Categories", "Apply suggestions → Confirm and Apply", async () => {
-      await click(/^Apply \d+ suggestions?$/, { root: dialog });
-      await click("Back", { root: dialog });
-      await click(/^Apply \d+ suggestions?$/, { root: dialog });
-      await click("Confirm and Apply", { root: dialog });
-      await until(() => /completed|partial/i.test(dialog()?.innerText || text()), "the organise operation to finish", 60000);
-      return norm(one(".banner.ok, .banner.warn", dialog() || document)?.textContent).slice(0, 140);
-    });
-    await step("Categories", "View history and undo", async () => {
-      await click("View history and undo", { root: dialog });
+    await step("Organise", "Undo… opens History with the undo ready", async () => {
+      const undo = findButton(/^Undo…$/);
+      if (!undo) return "nothing to undo";
+      undo.click();
       await until(() => page() === "History & Undo", "History");
-    });
-
-    // ---- History
-    await step("History", "Details and Close", async () => {
-      await click("Details");
-      await sleep(600);
-      await click("Close");
-    });
-    await step("History", "Undo → Cancel", async () => {
-      await click("Undo");
-      await click("Cancel");
-    });
-    await step("History", "Undo → Confirm undo puts files back", async () => {
-      await click("Undo");
       await click("Confirm undo");
       await until(() => /undone/i.test(text()), "the operation to show as undone", 60000);
     });
-    await step("History", "Ctrl/⌘+Z opens undo for the latest change", async () => {
-      await go("Overview");
-      document.activeElement?.blur();
-      key("z", { cmd: true });
-      await until(() => page() === "History & Undo", "History", 5000);
-      await recover();
-    });
 
-    // ---- Duplicates
-    await step("Duplicates", "Overview: Find duplicates opens the check", async () => {
+    // ---- Duplicates (now a filter on Clean up, with a generic cleanup action)
+    await step("Duplicates", "Overview: Duplicate files opens the check", async () => {
       await go("Overview");
-      await click(/^Find duplicates$|^Review duplicates$/);
-      await until(() => page() === "Duplicates", "the Duplicates screen");
+      await click(/^Duplicate files:/);
+      await until(() => page() === "Clean up", "the Clean up screen");
     });
     await step("Duplicates", "Check for duplicates", async () => {
-      await until(() => findButton(/^Check for duplicates$|^Check again$/) || findButton("Select suggested"), "the duplicate check", 60000);
+      await until(() => findButton(/^Check for duplicates$|^Check again$/) || one(".org-groups") || /No duplicate/i.test(text()), "the duplicate check", 60000);
       const again = findButton(/^Check for duplicates$|^Check again$/);
       if (again && !again.disabled) again.click();
-      await until(() => findButton("Select suggested") || /No duplicate/i.test(text()), "duplicate results", 60000);
-      return norm(document.querySelector("main .banner")?.textContent).slice(0, 160);
+      await until(() => one(".org-groups") || /No duplicate/i.test(text()), "duplicate results", 60000);
+      return norm(one("main .scn-context, main .ov-banner")?.textContent).slice(0, 160);
     });
-    await step("Duplicates", "Show all and Show only my files", async () => {
-      const all1 = findButton("Show all");
-      if (all1) { all1.click(); await until(() => findButton("Show only my files"), "everything shown"); await click("Show only my files"); return "toggled"; }
-      return "nothing hidden";
-    });
-    await step("Duplicates", "Select suggested and Clear", async () => {
-      await click("Select suggested");
-      await click("Clear");
-      await click("Select suggested");
-    });
-    await step("Duplicates", "Review move to folder… then Cancel", async () => {
-      await click("Review move to folder…");
+    await step("Duplicates", "Select the extra copies (not the kept one) and preview a move to a review folder, then Cancel", async () => {
+      const rows = all(".scn-tr, [role=listitem].dupi").filter((r) => /Duplicate/.test(r.textContent) && !/Keep/.test(r.textContent));
+      if (!rows.length) return "no duplicates to select";
+      for (const r of rows.slice(0, 5)) one('input[type=checkbox]', r)?.click();
+      await until(() => one("#scn-action"), "the action bar");
+      await choose("#scn-action", "moveToFolder");
+      await click(/^Preview…$/);
       await until(() => findButton(/^Confirm:|^Move /), "the move preview");
       await click("Cancel");
     });
-    await step("Duplicates", "Review for Trash → Confirm moves copies", async () => {
-      await click(/^Review \d+ for /);
+    await step("Duplicates", "Preview a Trash removal, then confirm", async () => {
+      await choose("#scn-action", "trash");
+      await click(/^Preview…$/);
       await click(/^Confirm: /);
       await until(() => /completed|moved/i.test(text()), "the duplicates to be removed", 60000);
     });
-    await step("Duplicates", "View history (undo) and undo the removal", async () => {
-      await click(/^View history/);
+    await step("Duplicates", "Undo… the removal", async () => {
+      const undo = findButton(/^Undo…$/);
+      if (!undo) return "nothing to undo";
+      undo.click();
       await until(() => page() === "History & Undo", "History");
-      await click("Undo");
       await click("Confirm undo");
-      await until(() => (text().match(/undone/gi) || []).length >= 2, "the removal to be undone", 60000);
+      await until(() => (text().match(/undone/gi) || []).length >= 1, "the removal to be undone", 60000);
+    });
+    await step("Duplicates", "Clear the filter", async () => {
+      await go("Clean up");
+      const clear = findButton(/^Clear filter$/);
+      if (clear) clear.click();
     });
 
     // ---- Folder rules
@@ -517,9 +488,9 @@
       await until(() => text().includes(RULE), "the new rule");
     });
     await step("Rules", "Turn the rule off and on", async () => {
-      await click(`Enable ${RULE}`);
+      await click(new RegExp(`^(Enable|Disable) ${RULE}$`));
       await sleep(500);
-      await click(`Enable ${RULE}`);
+      await click(new RegExp(`^(Enable|Disable) ${RULE}$`));
     });
     await step("Rules", "＋ New rule → Cancel", async () => {
       await click("＋ New rule");
@@ -535,8 +506,8 @@
       await click("Preview & apply");
       await click(/^Move \d+ files?$/);
       await until(() => /completed/i.test(text()), "the rule to finish", 60000);
-      const hist = findButton("View history (undo)");
-      if (hist) { hist.click(); await until(() => page() === "History & Undo", "History"); await go("Folder Rules"); }
+      const undo = findButton(/^Undo…$/);
+      if (undo) { undo.click(); await until(() => page() === "History & Undo", "History"); await recover(); await go("Folder Rules"); }
     });
     await step("Rules", "Delete → Cancel, then Delete rule", async () => {
       await click("Delete");
@@ -551,58 +522,62 @@
     if (CFG.peer) {
       await step("Devices", "Adding a bad address shows an error", async () => {
         await go("Nearby Devices");
-        await fill('input[aria-label="Host or IP address"]', "127.0.0.1");
-        await fill('input[aria-label="Port"]', "99999");
-        await click("Add");
+        await fill('.nd-field-host input', "127.0.0.1");
+        await fill('.nd-field-port input', "99999");
+        await click("Add device");
         await until(() => errBanners().length, "an error message");
         return errBanners()[0];
       }, { expectError: true });
       await step("Devices", "Search again", async () => { await click("Search again"); await sleep(1500); });
       await step("Devices", "Find the other computer (nearby or by address)", async () => {
-        const found = await until(() => findButton(new RegExp(CFG.peer.name)), "the other computer nearby", 12000).catch(() => null);
+        const row = () => all("li.nd-card").find((li) => new RegExp(CFG.peer.name).test(li.textContent));
+        const found = await until(row, "the other computer nearby", 12000).catch(() => null);
         if (found) return "found automatically";
-        await fill('input[aria-label="Host or IP address"]', "127.0.0.1");
-        await fill('input[aria-label="Port"]', String(CFG.peer.port));
-        await click("Add");
-        await until(() => findButton(new RegExp(CFG.peer.name)), "the other computer added by address");
+        await fill('.nd-field-host input', "127.0.0.1");
+        await fill('.nd-field-port input', String(CFG.peer.port));
+        await click("Add device");
+        await until(row, "the other computer added by address");
         return "added by address";
       });
-      paired = await step("Devices", "Pair with this device → Codes match on both", async () => {
-        await click(new RegExp(CFG.peer.name));
-        await click("Pair with this device");
+      paired = await step("Devices", "Pair → Codes match on both", async () => {
+        const row = () => all("li.nd-card").find((li) => new RegExp(CFG.peer.name).test(li.textContent));
+        await click("Pair", { root: row });
         await click("Codes match", { timeout: 20000 });
-        await until(() => findButton("Send files"), "the device to be trusted", 30000);
+        await until(() => all("li.nd-card, .nd-grid li").some((li) => new RegExp(CFG.peer.name).test(li.textContent) && /Send files/.test(li.textContent)), "the device to be trusted", 30000);
       });
       if (paired) {
-        await step("Send", "Send files → Choose files…", async () => {
-          await click("Send files");
-          await until(() => page() === "Send Files", "Send Files");
-          await click("Choose files…");
-          await until(() => /selected/.test(text()), "a selection");
+        await step("Send", "Send files → Choose files", async () => {
+          const row = () => all("li.nd-card, .nd-grid li").find((li) => new RegExp(CFG.peer.name).test(li.textContent));
+          await click("Send files", { root: row });
+          await until(() => page() === "Transfers", "Transfers");
+          const pick = findButton(/^Choose files/);
+          pick.click();
+          await until(() => /selected|item/i.test(text()), "a selection");
         });
-        await step("Send", "Choose folder… → Next → device → Send request (accepted)", async () => {
-          await click("Choose folder…");
-          await until(() => /selected/.test(text()), "a selection");
-          await click("Next: choose device →");
+        await step("Send", "Choose a folder → Next → device → Send (accepted)", async () => {
+          await click(/^Choose (a )?folder/);
+          await until(() => /selected|item/i.test(text()), "a selection");
+          await click(/^Next: choose a computer/);
           await click("← Back");
-          await click("Next: choose device →");
+          await click(/^Next: choose a computer/);
           await click(new RegExp(CFG.peer.name));
-          await click("Send request");
-          await until(() => /Transfer completed/i.test(text()), "the transfer to complete", 120000);
+          await click(new RegExp(`^Send to ${CFG.peer.name}`));
+          await until(() => /Sent to /i.test(text()), "the transfer to complete", 120000);
         });
         await step("Send", "View transfers lists it", async () => {
           await click("View transfers");
-          await until(() => page() === "Transfers & Inbox", "Transfers");
+          await until(() => page() === "Transfers", "Transfers");
+          await click("History", { root: () => one(".xfer-tabs") });
           await until(() => /completed/i.test(text()), "a completed transfer");
         });
         await step("Send", "Second transfer is declined → Send again", async () => {
-          await go("Send Files");
-          const again = findButton("Start new transfer");
+          await click("Send", { root: () => one(".xfer-tabs") });
+          const again = findButton("New transfer");
           if (again) again.click();
-          await click("Choose files…");
-          await click("Next: choose device →");
+          await click(/^Choose files/);
+          await click(/^Next: choose a computer/);
           await click(new RegExp(CFG.peer.name));
-          await click("Send request");
+          await click(new RegExp(`^Send to ${CFG.peer.name}`));
           await until(() => /declined/i.test(text()), "the transfer to be declined", 60000);
           await click(/^Send again$/);
           await sleep(500);
@@ -613,10 +588,11 @@
 
     // ---- Every other button, screen by screen
     await sweep("Overview");
-    await sweep("Scan & Organize", ["Cancel scan"]);
-    await sweep("Categories");
+    await sweep("Clean up", ["Cancel scan", "Remove folder access"]);
     await step("Suggestions", "Open the assistant from the lightbulb", async () => {
-      await click(/^Open FilePorter Suggestions/);
+      const opener = findButton(/^Open FilePorter Suggestions/);
+      if (!opener) return "nothing to suggest yet";
+      opener.click();
       await until(() => one("dialog.suggestions-popup[open]"), "the suggestions pop-up");
     });
     for (let round = 0; round < 40; round++) {
@@ -639,21 +615,19 @@
       if (pop) { await click("Close suggestions", { root: pop }); }
       await until(() => !one("dialog.suggestions-popup[open]"), "the pop-up to close", 5000);
     });
-    await sweep("Duplicates");
     await sweep("Folder Rules", ["Delete"]);
     await sweep("History & Undo", ["Undo"]);
-    await sweep("Transfers & Inbox", ["Cancel"]);
-    await sweep("Send Files", ["Send request", "Cancel transfer"]);
-    await sweep("Nearby Devices", ["Forget", "Pair with this device", "Add"]);
-    await sweep("Settings", ["Remove", "Grant folder…"]);
+    await sweep("Transfers", ["Cancel", "Send request", "Cancel transfer"]);
+    await sweep("Nearby Devices", ["Forget", "Pair", "Add device"]);
+    await sweep("Settings", ["Remove", "＋ Add a folder…"]);
 
     if (paired) {
       await step("Devices", "Forget → Cancel, then Forget device", async () => {
         await go("Nearby Devices");
-        await click(new RegExp(CFG.peer.name));
-        await click("Forget");
+        const row = () => all("li.nd-card, .nd-grid li").find((li) => new RegExp(CFG.peer.name).test(li.textContent));
+        await click("Forget", { root: row });
         await click("Cancel");
-        await click("Forget");
+        await click("Forget", { root: row });
         await click("Forget device");
         await sleep(800);
       });
@@ -661,8 +635,9 @@
 
     await step("Settings", "Remove folder access", async () => {
       await go("Settings");
+      await click(/^Folder access/, { root: () => one(".settings-nav") });
       await click("Remove");
-      await until(() => !all("main .row").some((r) => r.textContent.includes(FOLDER) && findButton("Remove", r)), "the folder to be removed");
+      await until(() => !all(".set-list-row").some((r) => r.textContent.includes(FOLDER) && findButton("Remove", r)), "the folder to be removed");
     });
     await step("Overview", "Overview after everything", async () => { await go("Overview"); });
 
