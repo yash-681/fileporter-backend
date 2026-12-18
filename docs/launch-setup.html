@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FilePorter: how the launch setup works</title>
+<style>
+  :root { --paper: #f5f3ee; --card: #fffdf8; --ink: #1c1b18; --muted: #6b675e; --rule: #ddd7ca; --red: #b8142c; --green: #1f7a45;
+    --serif: "Iowan Old Style", Charter, Georgia, serif; --sans: -apple-system, "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, Menlo, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 var(--sans); }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 28px; }
+  header { padding: 64px 0 28px; border-bottom: 1px solid var(--ink); }
+  .kicker { font: 600 13px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--red); }
+  h1 { font: 600 48px/1.1 var(--serif); margin: 10px 0 14px; }
+  h2 { font: 600 30px/1.2 var(--serif); margin: 0 0 14px; }
+  h3 { font: 600 20px/1.3 var(--serif); margin: 22px 0 6px; }
+  .lede { font-size: 20px; color: #3b3832; max-width: 46em; margin: 0; }
+  section { padding: 44px 0; border-bottom: 1px solid var(--rule); }
+  p { margin: 0 0 12px; }
+  code { font: 14px var(--mono); background: #ece7dc; padding: 2px 6px; border-radius: 4px; }
+  a { color: var(--red); }
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin: 26px 0 8px; }
+  .flow div { background: var(--card); border: 1px solid var(--rule); padding: 16px 14px; position: relative; font-size: 15px; }
+  .flow div + div { border-left: 0; }
+  .flow div:not(:last-child)::after { content: "→"; position: absolute; right: -12px; top: 50%; transform: translateY(-50%); background: var(--paper); color: var(--red); font-weight: 700; z-index: 1; padding: 2px 0; }
+  .flow b { display: block; font: 600 17px var(--serif); margin-bottom: 4px; }
+  .pieces { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+  .piece { background: var(--card); border: 1px solid var(--rule); border-top: 3px solid var(--ink); padding: 18px 20px; }
+  .piece h3 { margin-top: 0; }
+  .piece .where { font: 13px var(--mono); color: var(--muted); }
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 14px 0 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 0 0 18px 52px; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 700 15px/34px var(--sans); text-align: center; }
+  ol.steps > li.done::before { content: "✓"; background: var(--green); }
+  ol.steps > li.you::before { background: var(--red); }
+  .tag { display: inline-block; font: 700 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; margin-left: 6px; vertical-align: 2px; }
+  .tag.done { background: #dcefe3; color: var(--green); }
+  .tag.you { background: #f6dde1; color: var(--red); }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font: 600 13px var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .note { background: var(--card); border-left: 4px solid var(--red); padding: 12px 16px; margin: 14px 0; }
+  .cmd { background: var(--ink); color: var(--paper); font: 14px/1.7 var(--mono); padding: 14px 18px; border-radius: 8px; overflow-x: auto; margin: 10px 0; white-space: pre; }
+  footer { padding: 30px 0 60px; color: var(--muted); font-size: 14px; }
+  @media (max-width: 760px) { .flow, .pieces { grid-template-columns: 1fr; } .flow div + div { border-left: 1px solid var(--rule); border-top: 0; } .flow div::after { display: none; } h1 { font-size: 36px; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="kicker">FilePorter · launch setup</div>
+    <h1>How everything fits together, from code to a user’s laptop.</h1>
+    <p class="lede">You don’t run any servers. FilePorter works entirely on each user’s laptop, so the only things online are a website and the installer files. Everything below is free.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section>
+  <h2>The whole thing in one line</h2>
+  <div class="flow">
+    <div><b>You</b>change code and push it to GitHub</div>
+    <div><b>GitHub Actions</b>builds and tests the Mac and Windows installers</div>
+    <div><b>GitHub Releases</b>hosts the installer files for download</div>
+    <div><b>Cloudflare Workers</b>hosts the website, counts downloads, logs visits</div>
+    <div><b>The user</b>downloads, installs on two laptops, connects and sends</div>
+  </div>
+  <p>The website and the app are <b>not connected while the app runs</b>. The website is a shop window. Its Download buttons are plain links to the installer files on GitHub. Once installed, two copies of FilePorter find each other on the same Wi-Fi and talk directly; nothing goes through the internet or through you.</p>
+</section>
+
+<section>
+  <h2>The five pieces</h2>
+  <div class="pieces">
+    <div class="piece">
+      <h3>1 · The app’s code</h3>
+      <div class="where">github.com/yash-681/fileporter-backend<br>github.com/yash-681/fileporter-frontend</div>
+      <p>The Rust/Tauri app and its screens. The <code>production</code> branch in each repo is the version users get.</p>
+    </div>
+    <div class="piece">
+      <h3>2 · The installer builder</h3>
+      <div class="where">fileporter-backend/.github/workflows/release.yml</div>
+      <p>A GitHub Actions workflow. It builds the Mac and Windows installers, runs the click-through test on both, and when you push a version tag, publishes them as a Release.</p>
+    </div>
+    <div class="piece">
+      <h3>3 · The downloads</h3>
+      <div class="where">github.com/yash-681/fileporter-backend/releases</div>
+      <p>Each Release holds three files with fixed names: <code>FilePorter-mac.dmg</code>, <code>FilePorter-windows-setup.exe</code>, <code>FilePorter-windows.msi</code>. The “latest” link always points at the newest one.</p>
+    </div>
+    <div class="piece">
+      <h3>4 · The website</h3>
+      <div class="where">github.com/yash-681/fileporter-website (private)<br>~/Downloads/fileporter-website on your Mac</div>
+      <p>One HTML page, its images and <code>worker.js</code>. Live at <a href="https://fileporter-website.yashwantsinghrandhir.workers.dev">fileporter-website.yashwantsinghrandhir.workers.dev</a>. Cloudflare builds every push to <code>main</code>.</p>
+    </div>
+    <div class="piece">
+      <h3>5 · The launch video</h3>
+      <div class="where">YouTube, embedded in the website</div>
+      <p>You upload the video to YouTube and paste its ID into the website. Until then, the site shows the poster image with “Launch video coming soon”.</p>
+    </div>
+    <div class="piece">
+      <h3>Not needed</h3>
+      <div class="where">servers · database · accounts · signing</div>
+      <p>No backend to host, no user accounts to manage. Code signing is skipped for now; the site tells users how to get past the one-time warning.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>One-time setup</h2>
+  <ol class="steps">
+    <li class="done"><b>Website prepared</b> <span class="tag done">Done</span><br>The video is now a YouTube embed, the download buttons link to GitHub Releases, and there are instructions for the first-open warning.</li>
+    <li class="done"><b>Website repository on GitHub</b> <span class="tag done">Done</span><br><code>yash-681/fileporter-website</code>, private. The 70 MB video file and the video-maker page stay on your Mac only.</li>
+    <li class="done"><b>Installer publishing</b> <span class="tag done">Done</span><br>The workflow now publishes a GitHub Release when a version tag is pushed. The first one, <code>v0.1.0</code>, has been pushed.</li>
+    <li class="done"><b>Cloudflare account and deploy</b> <span class="tag done">Done</span><br>The site runs as the Worker <code>fileporter-website</code>, connected to the GitHub repo (build command empty, deploy command <code>npx wrangler deploy</code>). Free address: <a href="https://fileporter-website.yashwantsinghrandhir.workers.dev">https://fileporter-website.yashwantsinghrandhir.workers.dev</a></li>
+    <li class="done"><b>Analytics Engine</b> <span class="tag done">Done</span><br>Turned on; page views and downloads are stored in the <code>fileporter_events</code> dataset, and automatic deploys from GitHub work.</li>
+    <li class="done"><b>Add the YouTube video</b> <span class="tag done">Done</span> Video <a href="https://youtu.be/2u4I_lQa0w8">youtu.be/2u4I_lQa0w8</a> is embedded.<br><br>Upload the video to YouTube (Public or Unlisted, but not Private, or the embed won’t play). Copy the ID from its link: in <code>youtube.com/watch?v=<b>AbC123xyz</b></code> it’s <code>AbC123xyz</code>. In <code>index.html</code>, near the bottom, set <code>var YOUTUBE_ID = "AbC123xyz";</code>, then commit and push (see “Updating the website”).</li>
+    <li><b>Optional: your own domain</b><br>Buy one (for example from Cloudflare Registrar, around $10–15 a year). In the Worker’s <b>Settings → Domains &amp; Routes → Add → Custom domain</b>. Cloudflare connects it for you.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>What a user does</h2>
+  <ol class="steps">
+    <li>Opens your website and watches the video.</li>
+    <li>Clicks <b>Download for Mac</b> or <b>Download for Windows</b>. The site already highlights the button for their computer. The file downloads straight from GitHub.</li>
+    <li><b>Mac:</b> opens the .dmg and drags FilePorter into Applications. The first time, macOS says it can’t check the app: they click Done, then <b>System Settings → Privacy &amp; Security → Open Anyway</b>.<br><b>Windows:</b> runs the setup .exe. If a blue SmartScreen box appears: <b>More info → Run anyway</b>.</li>
+    <li>Installs FilePorter on the second laptop the same way.</li>
+    <li>Both laptops on the same Wi-Fi, connects them once by checking the code, and sends files. No internet, no account, no size limit.</li>
+  </ol>
+  <div class="note">The first-open warning appears because the app isn’t code-signed. It’s a one-time click, and the website explains it next to each download button and in the FAQ. Signing can be added later (Apple Developer, $99/year; a Windows certificate), with no other changes needed.</div>
+</section>
+
+<section>
+  <h2>Day-to-day tasks</h2>
+
+  <h3>Releasing a new version of the app</h3>
+  <p>1. Raise the version in <code>fileporter-backend/src-tauri/tauri.conf.json</code> (for example <code>"version": "0.2.0"</code>), commit and push to <code>production</code>.<br>2. Tag it and push the tag:</p>
+  <div class="cmd">cd ~/Downloads/fileporter-backend
+git tag -a v0.2.0 -m "FilePorter 0.2.0"
+git push origin v0.2.0</div>
+  <p>3. In about 20 minutes, GitHub has built and tested both installers and published the Release. <b>The website needs no change</b>: its buttons always download the latest Release. If the tests fail, no Release is published; check the <b>Actions</b> tab on GitHub.<br>4. Optionally, update the version line in the website’s Download section.</p>
+
+  <h3>Updating the website</h3>
+  <p>Edit <code>~/Downloads/fileporter-website/index.html</code>, then:</p>
+  <div class="cmd">cd ~/Downloads/fileporter-website
+git add -A
+git commit -m "Update the website"
+git push</div>
+  <p>Cloudflare picks it up and the change is live in about a minute. Each push also gets its own preview link in the Cloudflare dashboard.</p>
+
+  <h3>Changing the video</h3>
+  <p>Upload the new video to YouTube, put its ID in <code>YOUTUBE_ID</code>, and push the website. To re-make the video itself, the renderer is kept on your Mac in <code>~/Downloads/fileporter-website/video/</code> (not published).</p>
+</section>
+
+<section>
+  <h2>Installing without security warnings</h2>
+  <p>FilePorter isn’t signed by Apple or Microsoft yet, so downloading the files directly shows a warning the first time. Two free ways around that are set up:</p>
+  <table>
+    <tr><th>Way</th><th>Status</th><th>How it works</th></tr>
+    <tr><td><b>One-line install command</b> (Mac and Windows)</td><td><span class="tag done">Live</span></td><td>Shown first on the website’s download section. Mac: <code>curl -fsSL https://fileporter-website.yashwantsinghrandhir.workers.dev/install.sh | sh</code> in Terminal. Windows: <code>irm https://fileporter-website.yashwantsinghrandhir.workers.dev/install.ps1 | iex</code> in PowerShell. Each one downloads the same GitHub release, checks its SHA-256 against GitHub, installs it and opens it. Files fetched this way aren’t marked as “from the internet”, so no warning appears. The scripts are <code>install.sh</code> and <code>install.ps1</code> in the website repo.</td></tr>
+    <tr><td><b>Microsoft Store</b> (Windows)</td><td><span class="tag you">You</span></td><td>Free for individual developers. Microsoft signs the app, so there’s no warning at all and people install with one click. Every release build makes the Store package automatically (<code>FilePorter-windows-store.msix</code>).</td></tr>
+    <tr><td>Apple Developer Program (Mac)</td><td>Later</td><td>$99 a year, the only way to remove the Mac warning for normal downloads. Planned if FilePorter takes off.</td></tr>
+  </table>
+  <h3>Putting FilePorter on the Microsoft Store</h3>
+  <ol class="steps">
+    <li class="you"><b>Create a free developer account.</b> Go to <a href="https://storedeveloper.microsoft.com">storedeveloper.microsoft.com</a>, click <b>Get started for free</b>, choose <b>Individual</b> and sign in with your personal Microsoft account.</li>
+    <li class="you"><b>Reserve the name.</b> In Partner Center: <b>Apps and games → New product → MSIX or PWA app</b>, and reserve <b>FilePorter</b>.</li>
+    <li class="you"><b>Copy the identity.</b> Open the product, then <b>Product management → Product identity</b>. Copy three values: <i>Package/Identity/Name</i>, <i>Package/Identity/Publisher</i> (starts with <code>CN=</code>) and <i>Package/Properties/PublisherDisplayName</i>. These aren’t secret; send them to me, or add them yourself on GitHub under <b>fileporter-backend → Settings → Secrets and variables → Actions → Variables</b> as <code>MSIX_IDENTITY_NAME</code>, <code>MSIX_PUBLISHER</code> and <code>MSIX_PUBLISHER_NAME</code>.</li>
+    <li><b>Build the package.</b> Push a new version tag (for example <code>v0.1.1</code>). Then download <b>microsoft-store-package</b> from that run’s page under the repo’s <b>Actions</b> tab.</li>
+    <li class="you"><b>Create the submission.</b>
+      <ul>
+        <li>Pricing: Free.</li>
+        <li>Category: Utilities &amp; tools.</li>
+        <li>Answer the age-rating questions.</li>
+        <li>Upload the <code>.msix</code> under <b>Packages</b>.</li>
+        <li>Store listing: the short description, plus the screenshots from the website’s <code>assets/v-*.jpg</code>.</li>
+        <li>If asked why the app needs <i>runFullTrust</i>, answer: “Desktop app that reads and moves files the user chooses and transfers them to the user’s own computers on the local network.”</li>
+        <li>A privacy policy link is needed. The site’s privacy notice is still a placeholder, so publish it first.</li>
+      </ul>
+    </li>
+    <li><b>Wait for review</b> (usually 1–3 days). When it’s live, send me the Store link. I’ll make the website’s Windows button open the Store.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Analytics and logs</h2>
+  <table>
+    <tr><th>What</th><th>Where</th><th>What you get</th></tr>
+    <tr><td><b>Full dashboard</b></td><td><a href="https://fileporter-website.yashwantsinghrandhir.workers.dev/stats">fileporter-website.yashwantsinghrandhir.workers.dev/stats</a></td><td>Visitors, page views, downloads (button vs install command), countries, cities, sources, devices, time on page, scroll depth, busiest hours, response times and live activity. Stored in the D1 database <code>fileporter-analytics</code>, no IP addresses kept.</td></tr>
+    <tr><td><b>Download counts</b></td><td><a href="https://fileporter-website.yashwantsinghrandhir.workers.dev/stats">fileporter-website.yashwantsinghrandhir.workers.dev/stats</a></td><td>Total, Mac and Windows downloads, per file and per version, counted by GitHub. Refreshed every 10 minutes.</td></tr>
+    <tr><td><b>Live logs and traces</b></td><td>Cloudflare → Workers &amp; Pages → fileporter-website → <b>Observability</b></td><td>Every request at 100%: page views, download clicks, country, device (Mac, Windows, phone, bot), referrer, response time. Traces for each request.</td></tr>
+    <tr><td><b>Traffic overview</b></td><td>Same Worker → <b>Metrics</b></td><td>Requests, errors and response times over time.</td></tr>
+    <tr><td><b>Analytics Engine</b> (after you enable it)</td><td>Cloudflare SQL API, dataset <code>fileporter_events</code></td><td>Page views and downloads you can group by day, country, device or referrer. Example query in the website repo’s README.</td></tr>
+  </table>
+  <p>How downloads are tracked: the website’s buttons go to <code>/download/mac</code>, <code>/download/windows</code> and <code>/download/windows-msi</code>. The Worker logs the click and redirects to the file on the latest GitHub Release, so the visitor doesn’t notice anything.</p>
+</section>
+
+<section>
+  <h2>If something goes wrong</h2>
+  <table>
+    <tr><th>What you see</th><th>Why</th><th>Fix</th></tr>
+    <tr><td>Download button gives “Not Found”</td><td>No Release has been published yet, or the last one failed</td><td>Check <b>Actions</b> and <b>Releases</b> on the fileporter-backend repo; push the tag again after fixing</td></tr>
+    <tr><td>Website didn’t update</td><td>The automatic build failed (for example, Analytics Engine isn’t enabled yet)</td><td>Cloudflare → fileporter-website → <b>Deployments</b> / <b>Builds</b> shows each push and its error</td></tr>
+    <tr><td>Video area shows “coming soon”</td><td><code>YOUTUBE_ID</code> is empty</td><td>Paste the ID and push</td></tr>
+    <tr><td>Video says it’s unavailable</td><td>The YouTube video is Private, or embedding is turned off</td><td>Set it to Public or Unlisted and allow embedding in YouTube Studio</td></tr>
+    <tr><td>Mac says the app is damaged</td><td>Downloaded with some browsers’ quarantine flag on an unsigned app</td><td>Use Open Anyway as above; if it persists, run <code>xattr -dr com.apple.quarantine /Applications/FilePorter.app</code></td></tr>
+    <tr><td>Two laptops don’t see each other</td><td>Not on the same network, or guest Wi-Fi blocks devices from talking</td><td>Join the same main Wi-Fi; allow FilePorter if the firewall asks</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Still open before a public launch</h2>
+  <table>
+    <tr><th>Item</th><th>Where</th></tr>
+    <tr><td>Contact email (currently <code>hello@example.com</code>)</td><td>Website footer</td></tr>
+    <tr><td>Privacy notice and licence pages (links are empty; drafts in <code>docs/legal</code> need a lawyer’s review)</td><td>Website footer</td></tr>
+    <tr><td>Price: the FAQ says “free”</td><td>Website FAQ</td></tr>
+    <tr><td>YouTube video ID</td><td><code>index.html</code>, <code>YOUTUBE_ID</code></td></tr>
+    <tr><td>Intel Mac build (only Apple silicon is built now)</td><td>Release workflow, later</td></tr>
+  </table>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">FilePorter launch setup · written for version 0.1.0</div>
+</footer>
+</body>
+</html>
