@@ -339,7 +339,7 @@ svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 <li>W1: paths over 260 characters keep the <code>\\?\</code> prefix (by design), so the Recycle Bin behaves as before for those.</li>
 <li>W9: Windows watcher overflow isn't signalled by the notify library; USB "safely remove" can still be blocked by the watcher.</li>
 <li>Case-only renames of <b>folders</b> still report a clash (no data loss).</li>
-<li>A suggestion's reason text (<span class="ref">suggest.rs:68</span>) still shows a UTC date.</li>
+<li><span class="tag t-grn">Fixed 18 Dec</span> A suggestion's reason text (<span class="ref">suggest.rs</span>) used to show a UTC date; it now reuses the organise-by-date feature's existing <code>plan::local_date</code> helper, same as everywhere else dates are shown in the local time zone.</li>
 <li>Rescanning a big folder is ~17% slower to insert (wider indexes). Rare category tabs sorted by size or date take up to ~11 ms.</li>
 </ul></div>
 <h2 id="fixes">Fix plan, in order</h2>

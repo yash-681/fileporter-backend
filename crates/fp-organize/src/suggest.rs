@@ -72,9 +72,9 @@ fn reason(kind: SuggestionKind, r: &SuggestionRow, days: u32) -> String {
             (Some(k), None) => format!("Identical copy of “{k}”"),
             _ => "Identical copy of another file".into(),
         },
-        SuggestionKind::Old => match r.modified_at.as_deref() {
-            Some(m) if m.len() >= 10 => format!("Not changed since {}", &m[..10]),
-            _ => format!("Not changed in over {days} days"),
+        SuggestionKind::Old => match r.modified_at.as_deref().and_then(crate::plan::local_date) {
+            Some(d) => format!("Not changed since {d}"),
+            None => format!("Not changed in over {days} days"),
         },
     }
 }
@@ -312,7 +312,9 @@ pub fn restore(
 
 #[cfg(test)]
 mod tests {
-    use super::human_bytes;
+    use super::{human_bytes, reason};
+    use fp_core::dto::SuggestionKind;
+    use fp_store::suggestions::SuggestionRow;
 
     #[test]
     fn bytes() {
@@ -320,5 +322,42 @@ mod tests {
         assert_eq!(human_bytes(1_234_567), "1.2 MB");
         assert_eq!(human_bytes(530_000_000), "530 MB");
         assert_eq!(human_bytes(2_000_000_000_000_000), "2000 TB");
+    }
+
+    fn row(modified_at: Option<&str>) -> SuggestionRow {
+        SuggestionRow {
+            suggestion_id: "s1".into(),
+            file_id: "f1".into(),
+            name: "old.txt".into(),
+            rel_path: "old.txt".into(),
+            root: "/root".into(),
+            size: 10,
+            modified_at: modified_at.map(str::to_owned),
+            extension: None,
+            keep_id: None,
+            keep_name: None,
+            copies: None,
+        }
+    }
+
+    #[test]
+    fn old_reason_uses_the_local_calendar_date_not_the_utc_one() {
+        // Just after midnight UTC on 1 Jan is still 31 Dec in a negative
+        // offset; a bare UTC slice (the old behaviour) would wrongly say
+        // "since 2026-01-01" in that timezone.
+        let r = row(Some("2026-01-01T02:00:00Z"));
+        let local = crate::plan::local_date("2026-01-01T02:00:00Z").unwrap();
+        assert_eq!(
+            reason(SuggestionKind::Old, &r, 180),
+            format!("Not changed since {local}")
+        );
+    }
+
+    #[test]
+    fn old_reason_falls_back_without_a_modified_time() {
+        assert_eq!(
+            reason(SuggestionKind::Old, &row(None), 180),
+            "Not changed in over 180 days"
+        );
     }
 }
