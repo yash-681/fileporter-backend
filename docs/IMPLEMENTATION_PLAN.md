@@ -6,6 +6,31 @@ The docx calls the product **FileFlow** and the prototype calls it **FilePorter*
 
 ---
 
+## 0. Status (18 Dec 2026)
+
+This is the **day-1 proposal**, written 12 Dec before a line of code existed. It's kept as-is below for the historical record of what was planned and why — command names, the data model and the technical-decision table have since evolved in the real code, sometimes a lot (e.g. Duplicates is now a filter on a unified "Clean up" screen, not its own `duplicates_*` command family as §4 proposed). **For the current, accurate state of the backend, use these instead of this document:**
+
+- `docs/contracts/commands.md` + `docs/contracts/CHANGELOG.md` — the real, living command list and contract version (now `0.15.0`, not the "first pass" in §4 below).
+- `docs/mole-integration.html` — the implementation-status tracker, including the 16 Dec frontend/backend handoff backlog (B-1…B-20) and what's still open.
+- `docs/backend-architecture.html` — known bugs/perf issues found after the fact and their fix status.
+
+**Milestones 0–8** (§8 below) are all done: contracts, foundation, scan, plan/apply/journal + undo, duplicates/categories, rules, discovery/pairing, the transfer engine, and cross-platform hardening (Unicode NFC/NFD, `\\?\` long paths, reserved names, case-only renames, single-instance lock, etc. — see `docs/backend-architecture.html` for the full bug list and fixes). Windows-specific code is compile-checked on every change (`scripts/check-windows.sh`, cross-compiled from macOS) but, absent real Windows hardware in this environment, has not been run there; that's flagged everywhere it matters rather than silently assumed.
+
+**Milestone 9 (P1, "after P0 only")** is partial: resumable transfers and folder monitoring shipped already (ahead of this plan's original "later" framing). Still not built, and why:
+- **Storage Analytics / computer-wide disk stats (B-5):** intentionally locked for the next release by product decision, independent of backend readiness — see `docs/frontend/handoff-2026-12-16.md`.
+- **Persistent cross-folder index (B-6)** and **computer-wide Opportunities (B-12, which depends on B-6):** genuinely not started — a background indexing subsystem (incremental watcher-driven updates, reconciliation after missed events, `scope: allFolders` on every read command) is a real multi-week feature, not a small gap; deferred rather than rushed.
+- PDF/PPT text extraction, "similar files", QR pairing: not started, not currently requested by the frontend backlog either.
+
+**§11 "Decisions needed from you / Developer 2"**, resolved in practice by what was actually built:
+1. Naming: prototype-style `domain_verb` (§4's proposal), not the docx names.
+2. Repo: **not** a monorepo — three separate repos (`fileporter-backend`, `fileporter-frontend`, `fileporter-website`).
+3. Default duplicate action: neither is hardcoded — the user picks Trash or "move to review folder" per action, each time.
+4. Distribution: direct download (GitHub Releases), not sandboxed/Mac App Store. Not code-signed yet (planned if the app gains traction); a Microsoft Store listing is in progress for Windows. See `docs/launch-setup.html`.
+5. Path display mode default: **Friendly**.
+6. Undo window: **indefinite** — undo stays offered as long as the affected files are still exactly where the operation left them (same size + mtime), with no time-based expiry.
+
+---
+
 ## 1. What we're building
 
 A local-first desktop app for **macOS and Windows** that does two things:
