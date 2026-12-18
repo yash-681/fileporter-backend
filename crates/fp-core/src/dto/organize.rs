@@ -805,6 +805,16 @@ pub struct OperationSummary {
     pub undo_unavailable_reason: Option<String>,
     /// One-line user-facing summary, e.g. "12 moved to Trash. 2 skipped.".
     pub detail: String,
+    /// Total bytes moved, renamed, copied or trashed by this operation,
+    /// excluding anything since undone. `None` only for an operation pruned
+    /// before this field existed.
+    ///
+    /// This is not a claim that disk space was freed — a Trash move doesn't
+    /// establish that. It does not reconcile with
+    /// [`crate::dto::LifetimeTotals::bytes_freed`], which stays `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub bytes_affected: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -349,6 +349,11 @@ fn preview_apply_history_undo_round_trip() {
     let row = &page.items[0];
     assert_eq!((row.item_count, row.succeeded, row.undoable), (3, 3, true));
     assert_eq!(row.detail, "3 files moved into category folders.");
+    assert_eq!(
+        row.bytes_affected,
+        Some(10),
+        "deck(4) + img(3) + mp3(3); the already-sorted pdf isn't moved"
+    );
     let det = history::detail(&fx.store, &detail_req("op-1")).unwrap();
     assert_eq!(det.items.len(), 3);
     assert!(det.items.iter().all(|i| i.outcome == ItemOutcome::Done));
@@ -379,6 +384,11 @@ fn preview_apply_history_undo_round_trip() {
         .find(|o| o.operation_id == "op-1")
         .unwrap();
     assert_eq!(orig.status, OperationStatus::Undone);
+    assert_eq!(
+        orig.bytes_affected,
+        Some(0),
+        "fully undone: no done rows remain"
+    );
     assert_eq!(
         undo::check(&fx.store, "op-1").unwrap_err().code,
         ErrorCode::UndoUnavailable

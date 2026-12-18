@@ -40,6 +40,7 @@ Request and response types are in [`/bindings`](../../bindings), and examples fo
 - Add `scans_list`, the latest completed scan of every granted folder, newest first, for Overview's Recent scans (today only the single most recent scan across all folders is available via `scans_latest`).
 - Add `GrantFolderRequest.startPath` (the native picker's initial directory) and `expectPath` (nothing is granted if the user picks a different folder; `GrantFolderResponse` gains `mismatch` and `path` to report it).
 - Add `pathPrefix` (subfolder scope) to `files_list`, `categorize_preview`/`categorize_count`, and `categories_summary` (now `CategoriesSummaryRequest`, replacing its plain `ScanRef`). Not yet on `duplicates_list` or `suggestions_list`.
+- Add `OperationSummary.bytesAffected` to `history_list` and `operation_detail`: total bytes moved, renamed, copied or trashed by the operation, excluding anything since undone (same row-set as the existing, unexposed `JournalCounts.doneRows` — replace/archive rows included). `None` only for an operation pruned before this field existed. This is **not** a claim that disk space was freed — it does not reconcile with `LifetimeTotals.bytesFreed`, which stays `null` per the 0.14.0 decision above. The optional `history_stats({from, bucket})` time-bucketed rollup discussed alongside this ticket is not implemented.
 
 ## Changed in 0.14.0
 

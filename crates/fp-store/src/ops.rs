@@ -182,6 +182,9 @@ struct PrunedTotals {
     counts: JournalCounts,
     duplicates_removed: u32,
     files_organised: u32,
+    /// Snapshot of [`journal_bytes_for`] taken just before pruning deletes
+    /// the journal. `None` for operations pruned before this field existed.
+    bytes_affected: Option<u64>,
 }
 
 /// A trash row that made room for a Replace: the change just before it put
@@ -244,6 +247,22 @@ fn journal_counts_for(conn: &rusqlite::Connection, op: &str) -> StoreResult<Jour
             })
         },
     )?)
+}
+
+/// Total `size_bytes` of rows still `status = 'done'` (same rows
+/// [`JournalCounts::done_rows`] counts, including replace/archive rows):
+/// what an operation moved, renamed, copied or trashed, less anything
+/// already undone. Not a claim that disk space was freed — a Trash move
+/// doesn't establish that (see `LifetimeTotals.bytesFreed`).
+fn journal_bytes_for(conn: &rusqlite::Connection, op: &str) -> StoreResult<u64> {
+    Ok(conn
+        .query_row(
+            "SELECT COALESCE(SUM(size_bytes), 0) FROM journal
+          WHERE operation_id = ?1 AND status = 'done'",
+            params![op],
+            |r| r.get::<_, i64>(0),
+        )?
+        .max(0) as u64)
 }
 
 /// `%` and `_` match themselves in a LIKE with `ESCAPE '\\'`.
@@ -741,6 +760,15 @@ impl Store {
         journal_counts_for(&self.read(), op)
     }
 
+    /// See [`journal_bytes_for`]. `None` only for an operation pruned
+    /// before this field existed.
+    pub fn journal_bytes(&self, op: &str) -> StoreResult<Option<u64>> {
+        if let Some(t) = self.pruned_totals(op)? {
+            return Ok(t.bytes_affected);
+        }
+        Ok(Some(journal_bytes_for(&self.read(), op)?))
+    }
+
     fn pruned_totals(&self, op: &str) -> StoreResult<Option<PrunedTotals>> {
         let raw: Option<String> = self
             .read()
@@ -805,6 +833,7 @@ impl Store {
         for id in &ids {
             let mut counts = journal_counts_for(&tx, id)?;
             counts.done_rows = 0;
+            let bytes_affected = journal_bytes_for(&tx, id)?;
             let (dups, organised): (i64, i64) =
                 tx.query_row(&lifetime_sql("o.id = ?1"), params![id], |r| {
                     Ok((r.get(0)?, r.get(1)?))
@@ -813,6 +842,7 @@ impl Store {
                 counts,
                 duplicates_removed: dups.clamp(0, u32::MAX as i64) as u32,
                 files_organised: organised.clamp(0, u32::MAX as i64) as u32,
+                bytes_affected: Some(bytes_affected),
             };
             tx.execute(
                 "UPDATE operations SET pruned_at = ?2, pruned_totals = ?3 WHERE id = ?1",
@@ -1179,6 +1209,16 @@ mod tests {
             (counts.items, counts.succeeded, counts.done_rows),
             (2, 2, 3)
         );
+        assert_eq!(
+            s.journal_bytes("op-old").unwrap(),
+            Some(37),
+            "sum of all done rows' bytes, replace/trash included"
+        );
+        assert_eq!(
+            s.journal_bytes("op-dup").unwrap(),
+            Some(100),
+            "undone rows are excluded"
+        );
 
         assert_eq!(s.history_prune("2026-01-15T00:00:00Z").unwrap(), 1);
         assert!(s.operation_pruned("op-old").unwrap());
@@ -1186,6 +1226,11 @@ mod tests {
         assert!(s.journal_rows("op-old").unwrap().is_empty());
         let kept = s.journal_counts("op-old").unwrap();
         assert_eq!((kept.items, kept.succeeded, kept.done_rows), (2, 2, 0));
+        assert_eq!(
+            s.journal_bytes("op-old").unwrap(),
+            Some(37),
+            "bytes survive pruning via the pruned_totals snapshot"
+        );
         assert_eq!(
             s.lifetime_totals().unwrap(),
             before,
@@ -1210,6 +1255,11 @@ mod tests {
             s.lifetime_totals().unwrap().bytes_freed,
             None,
             "legacy Trash-size estimates are not reported as freed bytes"
+        );
+        assert_eq!(
+            s.journal_bytes("op-old").unwrap(),
+            None,
+            "a legacy pruned_totals blob predating this field has no bytesAffected"
         );
         assert_eq!(s.history_prune("2026-01-15T00:00:00Z").unwrap(), 0);
     }

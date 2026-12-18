@@ -44,6 +44,7 @@ fn summarize(
     verify_files: bool,
 ) -> Result<OperationSummary, AppError> {
     let c = store.journal_counts(&op.id)?;
+    let bytes_affected = store.journal_bytes(&op.id)?;
     let check = if verify_files {
         crate::undo::check(store, &op.id).map(drop)
     } else {
@@ -67,6 +68,7 @@ fn summarize(
         undoable,
         undo_unavailable_reason: reason,
         detail: op.detail,
+        bytes_affected,
     })
 }
 
