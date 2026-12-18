@@ -154,7 +154,7 @@
   }
 
   const text = () => norm(document.querySelector("main")?.innerText);
-  const errBanners = () => all(".banner.err, .op-banner.err, .scn-note.err").map((b) => norm(b.textContent)).filter(Boolean);
+  const errBanners = () => all(".banner.err, .op-banner.err, .scn-note.err, .nd-form-error").map((b) => norm(b.textContent)).filter(Boolean);
 
   // --------------------------------------------------------------- steps
   const results = [];
@@ -400,7 +400,13 @@
       await sleep(300);
       await click("Medium", { root: () => one(".file-view-toolbar") });
     });
-    await step("Scan", "Show in file manager", async () => { await click(/^Show in /); });
+    await step("Scan", "Show in file manager", async () => {
+      // Switching view size above remounted the file list, which collapsed this row's
+      // details panel (the only place the "Show in ..." button lives) back closed.
+      await click(/^Details for /);
+      await click(/^Show in /);
+      await click(/^Details for /);
+    });
     await step("Scan", "Rescan", async () => {
       await click("Rescan");
       await until(() => !findButton("Cancel scan"), "the scan to finish", 60000);
@@ -483,7 +489,7 @@
       await choose("#rule-cond", /name contains/i);
       await fill('input[aria-label="Condition value"]', "receipt");
       await choose("#rule-act", "move");
-      await fill('input[aria-label="Subfolders"]', "Finance / Receipts");
+      await fill('input[aria-label="Folder to move files into"]', "Finance / Receipts");
       await click("Save rule");
       await until(() => text().includes(RULE), "the new rule");
     });
@@ -498,21 +504,27 @@
       await click("Cancel");
     });
     await step("Rules", "Edit → Cancel", async () => {
+      // Edit/Delete… live in the row's "More actions" menu, not as standalone buttons.
+      await click(`More actions for ${RULE}`);
       await click("Edit");
       await until(() => one("#rule-name"), "the editor");
       await click("Cancel");
     });
-    await step("Rules", "Preview & apply moves matching files", async () => {
-      await click("Preview & apply");
-      await click(/^Move \d+ files?$/);
+    await step("Rules", "Run previews and applies matching files", async () => {
+      // There's no combined "Preview & apply" button: Run scans every granted folder and
+      // previews automatically, then the plan card's own button applies it.
+      await click("Run");
+      await click(/^(Confirm: )?Move \d+ files?$/);
       await until(() => /completed/i.test(text()), "the rule to finish", 60000);
       const undo = findButton(/^Undo…$/);
       if (undo) { undo.click(); await until(() => page() === "History & Undo", "History"); await recover(); await go("Folder Rules"); }
     });
     await step("Rules", "Delete → Cancel, then Delete rule", async () => {
-      await click("Delete");
+      await click(`More actions for ${RULE}`);
+      await click("Delete…");
       await click("Cancel");
-      await click("Delete");
+      await click(`More actions for ${RULE}`);
+      await click("Delete…");
       await click("Delete rule");
       await until(() => !text().includes(RULE), "the rule to be gone");
     });

@@ -125,9 +125,21 @@ put("Projects/web/node_modules/left-pad/LICENSE", "MIT License\n".repeat(20));
 put("Projects/web/node_modules/right-pad/LICENSE", "MIT License\n".repeat(20));
 const fileCount = (d) => fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? fileCount(path.join(d, e.name)) : 1), 0);
 const fixtureFiles = fileCount(dirs.files);
+// Best-effort: a hash mismatch (or the folder vanishing, e.g. a concurrent run sharing
+// the same --out path) should show up in the report, never crash the run after a
+// successful click-through just because this integrity check couldn't finish.
 const fixtureHash = () => {
+  if (!fs.existsSync(dirs.files)) return null;
   const h = createHash("sha256");
-  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else h.update(path.relative(dirs.files, p) + ":" + fs.statSync(p).size + "\n"); } };
+  const walk = (d) => {
+    let entries;
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else { try { h.update(path.relative(dirs.files, p) + ":" + fs.statSync(p).size + "\n"); } catch {} }
+    }
+  };
   walk(dirs.files);
   return h.digest("hex").slice(0, 16);
 };
