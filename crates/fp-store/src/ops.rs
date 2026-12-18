@@ -654,8 +654,12 @@ impl Store {
                 stmt.execute(params![op, s])?;
             }
             if let Some((other, seqs)) = undone {
+                // 'failed' too: a failed cross-drive move can leave a
+                // verified copy behind with no original change to reverse;
+                // undo only cleans that up (see `fp_organize::undo`), never
+                // marks any other failed row undone.
                 let mut stmt = tx.prepare_cached(
-                    "UPDATE journal SET status = 'undone' WHERE operation_id = ?1 AND seq = ?2 AND status = 'done'",
+                    "UPDATE journal SET status = 'undone' WHERE operation_id = ?1 AND seq = ?2 AND status IN ('done', 'failed')",
                 )?;
                 for s in seqs {
                     stmt.execute(params![other, s])?;

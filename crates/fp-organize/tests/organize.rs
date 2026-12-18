@@ -2556,6 +2556,123 @@ fn interrupted_archive_is_recovered() {
     assert!(!zip.exists() && fx.exists("a.txt"));
 }
 
+/// A failed cross-drive move (`CopyLeftBehind`): the original is never
+/// removed, so there's nothing to move back, just the stray copy to clean
+/// up. Simulates the finished operation directly (as `interrupted_archive_is_recovered`
+/// does for crash recovery above), since forcing a real cross-device
+/// failure needs an actual filesystem boundary.
+fn leftover_copy_op(fx: &Fixture, op: &str, src: &Path, copy: &Path, size: u64) {
+    fx.store
+        .operation_insert(&OperationRecord {
+            id: op.into(),
+            plan_id: None,
+            kind: OperationKind::Cleanup,
+            title: "Move to another drive".into(),
+            status: OperationStatus::Completed,
+            started_at: fp_core::time::now(),
+            finished_at: Some(fp_core::time::now()),
+            undo_of: None,
+            detail: String::new(),
+        })
+        .unwrap();
+    fx.store
+        .journal_begin(
+            op,
+            &JournalRow {
+                seq: 0,
+                action: ActionKind::Move,
+                src: src.to_string_lossy().into(),
+                dst: Some(copy.to_string_lossy().into()),
+                size,
+                mtime: None,
+                status: ItemOutcome::Failed,
+                error_code: Some("E_FILE_IN_USE".into()),
+            },
+        )
+        .unwrap();
+}
+
+#[test]
+fn undo_removes_a_leftover_copy_from_a_failed_cross_drive_move() {
+    let fx = fixture(&[("a.txt", b"hello")]);
+    let src = fx.root.join("a.txt");
+    let copy = fx.root.join("a (copy).txt");
+    fs::write(&copy, b"hello").unwrap();
+    leftover_copy_op(&fx, "op-1", &src, &copy, 5);
+
+    let det = history::detail(&fx.store, &detail_req("op-1")).unwrap();
+    assert!(
+        det.summary.undoable,
+        "{:?}",
+        det.summary.undo_unavailable_reason
+    );
+
+    let chk = undo::check(&fx.store, "op-1").unwrap();
+    assert_eq!(chk.copies_to_remove.len(), 1);
+    assert!(chk.changes.is_empty() && chk.restores.is_empty() && chk.archives.is_empty());
+
+    let u = fx.run(|env| undo::undo(env, "op-u", &chk, &CancellationToken::new()));
+    assert_eq!(u.status, OperationStatus::Completed, "{u:?}");
+    assert_eq!(u.succeeded, 1);
+    assert!(u.detail.contains("leftover cop"), "{}", u.detail);
+    assert!(!copy.exists(), "the stray copy is removed");
+    assert!(
+        src.exists() && fs::read(&src).unwrap() == b"hello",
+        "the original, which was never actually moved, is untouched"
+    );
+
+    let det = history::detail(&fx.store, &detail_req("op-1")).unwrap();
+    assert_eq!(det.items[0].outcome, ItemOutcome::Undone);
+}
+
+#[test]
+fn undo_leaves_a_leftover_copy_alone_if_the_original_is_gone_by_the_time_it_runs() {
+    let fx = fixture(&[("a.txt", b"hello")]);
+    let src = fx.root.join("a.txt");
+    let copy = fx.root.join("a (copy).txt");
+    fs::write(&copy, b"hello").unwrap();
+    leftover_copy_op(&fx, "op-1", &src, &copy, 5);
+
+    let chk = undo::check(&fx.store, "op-1").unwrap();
+    assert_eq!(
+        chk.copies_to_remove.len(),
+        1,
+        "passes the check before the original goes away"
+    );
+
+    // The original disappears (or could have changed) after the preview but
+    // before the user confirms: undo must never delete the only remaining
+    // copy of the file.
+    fs::remove_file(&src).unwrap();
+    let u = fx.run(|env| undo::undo(env, "op-u", &chk, &CancellationToken::new()));
+    assert_eq!(u.succeeded, 0, "{u:?}");
+    assert_eq!(u.skipped, 1, "{u:?}");
+    assert!(copy.exists(), "the only remaining copy is kept");
+
+    let det = history::detail(&fx.store, &detail_req("op-1")).unwrap();
+    assert_eq!(
+        det.items[0].outcome,
+        ItemOutcome::Failed,
+        "left exactly as it was"
+    );
+}
+
+#[test]
+fn undo_check_refuses_when_the_only_leftover_copy_no_longer_verifies() {
+    let fx = fixture(&[("a.txt", b"hello")]);
+    let src = fx.root.join("a.txt");
+    let copy = fx.root.join("a (copy).txt");
+    fs::write(&copy, b"hello").unwrap();
+    leftover_copy_op(&fx, "op-1", &src, &copy, 5);
+
+    // The original is already gone before anyone even opens History: undo
+    // has nothing safe to do, so it's unavailable, same as an operation
+    // that changed nothing.
+    fs::remove_file(&src).unwrap();
+    let err = undo::check(&fx.store, "op-1").unwrap_err();
+    assert_eq!(err.code, ErrorCode::UndoUnavailable, "{err:?}");
+}
+
 #[test]
 fn large_cleanup_pages_history_and_undoes() {
     let files: Vec<(String, Vec<u8>)> = (0..150)

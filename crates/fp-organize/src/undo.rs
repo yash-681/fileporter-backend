@@ -40,6 +40,10 @@ pub struct UndoCheck {
     pub unrestorable: u32,
     /// Zips written by an archive cleanup (moved to the Trash last).
     pub archives: Vec<JournalRow>,
+    /// Failed moves that left a verified, unchanged copy at the
+    /// destination (the original never left `src`): removed outright, not
+    /// sent to the Trash, since nothing was ever actually moved.
+    pub copies_to_remove: Vec<JournalRow>,
     /// Only some files were chosen (`operation_undo { itemIds }`).
     pub partial: bool,
 }
@@ -69,6 +73,24 @@ fn restorable(rows: &[JournalRow]) -> usize {
         .filter(|r| r.status == ItemOutcome::Done)
         .filter(|r| r.action != ActionKind::Trash || r.dst.is_some())
         .count()
+}
+
+/// Whether `copy` is still exactly the complete, unmodified copy a failed
+/// cross-drive move left behind: `src` (the original, never actually
+/// removed) and `copy` are both still regular files, same size and same
+/// content. The row only records where a copy *was* made; this is checked
+/// fresh, right before anything is deleted, in case either file has since
+/// been touched. Never deletes without this: it must never remove the only
+/// copy of a file.
+fn verified_leftover_copy(src: &Path, copy: &Path) -> bool {
+    let is_file = |p: &Path| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_file());
+    if !is_file(src) || !is_file(copy) {
+        return false;
+    }
+    matches!(
+        (fp_fs::archive::file_hash(src), fp_fs::archive::file_hash(copy)),
+        (Ok(a), Ok(b)) if a == b
+    )
 }
 
 fn unchanged(p: &Path, size: u64, mtime: &Option<String>) -> bool {
@@ -154,6 +176,26 @@ pub fn check_items(
         }
     };
     let partial = chosen.is_some();
+    // A failed move that left a verified copy behind (the original never
+    // actually left `src`): nothing to move back, just a stray copy to
+    // clean up. Checked now, and again right before deletion in `undo`, in
+    // case either file has changed since.
+    let copies_to_remove: Vec<JournalRow> = all
+        .iter()
+        // Only Move/Rename reach `move_file`'s cross-device fallback (Copy
+        // never does, so never leaves an *unwanted* copy; Trash/TrashFolder
+        // never record a destination on failure; Archive always records its
+        // zip's own path on its row regardless of outcome, which is not a
+        // copy of anything and must never be matched here).
+        .filter(|r| {
+            r.status == ItemOutcome::Failed
+                && r.dst.is_some()
+                && matches!(r.action, ActionKind::Move | ActionKind::Rename)
+        })
+        .filter(|r| chosen.as_ref().is_none_or(|c| c.contains(&r.seq)))
+        .filter(|r| verified_leftover_copy(Path::new(&r.src), Path::new(r.dst.as_deref().unwrap())))
+        .cloned()
+        .collect();
     let done: Vec<JournalRow> = all
         .into_iter()
         .filter(|r| r.status == ItemOutcome::Done)
@@ -174,7 +216,11 @@ pub fn check_items(
             if unrestorable == 1 { "it" } else { "them" }
         )));
     }
-    if changes.is_empty() && restores.is_empty() && archives.is_empty() {
+    if changes.is_empty()
+        && restores.is_empty()
+        && archives.is_empty()
+        && copies_to_remove.is_empty()
+    {
         return Err(unavailable(if unrestorable > 0 {
             format!(
                 "{} in the Trash. Restore {} from there.",
@@ -242,6 +288,7 @@ pub fn check_items(
         unrestorable,
         partial,
         archives,
+        copies_to_remove,
     })
 }
 
@@ -257,7 +304,7 @@ pub fn undo(
         plan_id: None,
         kind: OperationKind::Undo,
         title: if chk.partial {
-            let n = chk.changes.len() + chk.restores.len();
+            let n = chk.changes.len() + chk.restores.len() + chk.copies_to_remove.len();
             format!(
                 "Undo {n} file{}: {}",
                 if n == 1 { "" } else { "s" },
@@ -291,7 +338,9 @@ pub fn undo(
             "",
         );
     }
-    let total = (chk.changes.len() + chk.restores.len() + chk.archives.len()) as u32;
+    let total =
+        (chk.changes.len() + chk.restores.len() + chk.archives.len() + chk.copies_to_remove.len())
+            as u32;
     // The original plan says which scans follow the files back.
     let sp = chk
         .op
@@ -373,7 +422,7 @@ pub fn undo(
         })
         .collect();
     progress(0, true);
-    let cancelled = run_tasks(env, &mut j, &mut seq, &tasks, Some(token), |k, step, j| {
+    let mut cancelled = run_tasks(env, &mut j, &mut seq, &tasks, Some(token), |k, step, j| {
         let (r, dst) = (rows[k], dsts[k].clone());
         let src = PathBuf::from(&r.src);
         if tally(step, &mut c) {
@@ -425,6 +474,33 @@ pub fn undo(
             zip_kept = true;
         }
     }
+    // Leftover copies from a failed cross-drive move: nothing to move
+    // back (the original never left `src`), just the stray copy to
+    // delete, re-verified right before it's removed.
+    let mut copies_removed = 0u32;
+    if !chk.copies_to_remove.is_empty() {
+        let base = (rows.len() + chk.archives.len()) as u32;
+        for (k, r) in chk.copies_to_remove.iter().enumerate() {
+            if token.is_cancelled() {
+                cancelled = true;
+                break;
+            }
+            let src = Path::new(&r.src);
+            if let Some(dst) = r.dst.as_deref().map(Path::new) {
+                if verified_leftover_copy(src, dst) && std::fs::remove_file(dst).is_ok() {
+                    j.undid(r.seq);
+                    j.changed(Change::Removed(dst.to_path_buf()));
+                    c.succeeded += 1;
+                    copies_removed += 1;
+                } else {
+                    c.skipped += 1;
+                }
+            } else {
+                c.skipped += 1;
+            }
+            progress(base + k as u32 + 1, false);
+        }
+    }
     j.flush();
     progress(c.succeeded + c.failed + c.skipped, true);
     // Remove folders FilePorter created (category / date / review) if now
@@ -465,7 +541,7 @@ pub fn undo(
             let _ = env.store.operation_set_status(&chk.op.id, st);
         }
     }
-    let note = if zip_kept {
+    let mut note = if zip_kept {
         " The zip was kept because not every original could be put back.".to_string()
     } else if chk.unrestorable > 0 && status == OperationStatus::Completed {
         format!(
@@ -475,6 +551,12 @@ pub fn undo(
     } else {
         String::new()
     };
+    if copies_removed > 0 {
+        note.push_str(&format!(
+            " Removed {copies_removed} leftover cop{} the failed move left behind.",
+            if copies_removed == 1 { "y" } else { "ies" }
+        ));
+    }
     let folders = !chk.restores.is_empty()
         && chk.changes.is_empty()
         && chk
