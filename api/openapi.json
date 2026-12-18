@@ -475,6 +475,60 @@
         }
       }
     },
+    "/tauri/computer_access_propose": {
+      "post": {
+        "tags": [
+          "Files & scanning"
+        ],
+        "summary": "[Implemented] Computer access propose",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: —. Response: ComputerAccessProposal { locations: ProposedLocation[] } (Home, Desktop, Documents, Downloads, Pictures, Videos, Music, plus Home's other visible top-level folders; excludes anything already granted). Errors: E_INTERNAL. Contract status: ✅\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "computer_access_propose",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": null,
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: see contract. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/computer_access_grant": {
+      "post": {
+        "tags": [
+          "Files & scanning"
+        ],
+        "summary": "[Implemented] Computer access grant",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: ComputerAccessGrantRequest { ids } (ids from computer_access_propose). Response: ComputerAccessGrantResponse { results: ComputerAccessGrantResult[] }, one per id, same order: granted\\. Errors: duplicate\\. Contract status: ✅\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "computer_access_grant",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": null,
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: see contract. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
     "/tauri/files_scan": {
       "post": {
         "tags": [

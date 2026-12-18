@@ -1,9 +1,10 @@
 //! Folder grants, scanning and the file browser.
 
 use fp_core::dto::{
-    CancelRequest, FileDetail, FileItem, FileKind, FileListRequest, GrantFolderRequest,
-    GrantFolderResponse, GrantedFolder, IdRequest, Page, PageRequest, ScanRequest, ScanStarted,
-    ScanSummary,
+    CancelRequest, ComputerAccessGrantOutcome, ComputerAccessGrantRequest,
+    ComputerAccessGrantResponse, ComputerAccessGrantResult, ComputerAccessProposal, FileDetail,
+    FileItem, FileKind, FileListRequest, GrantFolderRequest, GrantFolderResponse, GrantedFolder,
+    IdRequest, Page, PageRequest, ScanRequest, ScanStarted, ScanSummary,
 };
 use fp_core::{ids, AppError, AppResult, ErrorCode};
 use fp_fs::guard::{is_volume_root, GuardError, PathGuard};
@@ -11,6 +12,7 @@ use tauri::{AppHandle, Manager, Runtime, State};
 use tauri_plugin_dialog::DialogExt;
 
 use super::blocking;
+use crate::platform;
 use crate::services::scan::{self as scan_service, root_error, ScanJob};
 use crate::state::AppState;
 
@@ -144,6 +146,157 @@ pub async fn folders_revoke(state: State<'_, AppState>, req: IdRequest) -> AppRe
         }
     })
     .await
+}
+
+/// Standard locations (Home, Desktop, Documents, …) not already granted, so
+/// the UI can offer a batch grant with no native picker (B-2).
+#[tauri::command]
+pub async fn computer_access_propose(
+    state: State<'_, AppState>,
+) -> AppResult<ComputerAccessProposal> {
+    let store = state.store.clone();
+    blocking(move || {
+        let granted: Vec<_> = store.folders_list()?.into_iter().map(|f| f.path).collect();
+        Ok(ComputerAccessProposal {
+            locations: platform::computer_access_propose(&granted),
+        })
+    })
+    .await
+}
+
+/// Grant several standard locations at once, by id from
+/// `computer_access_propose`. Never opens a picker.
+#[tauri::command]
+pub async fn computer_access_grant(
+    state: State<'_, AppState>,
+    req: ComputerAccessGrantRequest,
+) -> AppResult<ComputerAccessGrantResponse> {
+    let store = state.store.clone();
+    let watch = state.watch.clone();
+    blocking(move || {
+        let already: Vec<_> = store.folders_list()?.into_iter().map(|f| f.path).collect();
+        let mut granted_any = false;
+        let results = req
+            .ids
+            .into_iter()
+            .map(|id| {
+                let path = platform::resolve_standard_location(&id);
+                let result = grant_resolved(&store, &already, &id, path);
+                if result.outcome == ComputerAccessGrantOutcome::Granted {
+                    granted_any = true;
+                }
+                result
+            })
+            .collect();
+        if granted_any {
+            watch.refresh();
+        }
+        Ok(ComputerAccessGrantResponse { results })
+    })
+    .await
+}
+
+/// Grant one already-resolved `computer_access_propose` id (`path` from
+/// [`platform::resolve_standard_location`], split out so this part — the
+/// canonicalize/volume-root/store-grant logic — is testable with any path,
+/// not just the real machine's real standard folders). Never opens a
+/// picker; a path that would need one (missing, denied, a whole drive) is
+/// reported back, not treated as a hard error for the rest of the batch.
+fn grant_resolved(
+    store: &fp_store::Store,
+    already_granted: &[std::path::PathBuf],
+    id: &str,
+    path: Option<std::path::PathBuf>,
+) -> ComputerAccessGrantResult {
+    let not_found = || ComputerAccessGrantResult {
+        id: id.to_string(),
+        outcome: ComputerAccessGrantOutcome::Missing,
+        folder: None,
+        message: Some("That location doesn't exist any more.".to_string()),
+    };
+    let Some(path) = path else {
+        return not_found();
+    };
+    let canonical = match fp_fs::paths::canonicalize(&path) {
+        Ok(p) => p,
+        Err(e) => {
+            let err = grant_error(&e);
+            let outcome = if err.code == ErrorCode::PathNotFound {
+                ComputerAccessGrantOutcome::Missing
+            } else {
+                ComputerAccessGrantOutcome::Denied
+            };
+            return ComputerAccessGrantResult {
+                id: id.to_string(),
+                outcome,
+                folder: None,
+                message: Some(err.message),
+            };
+        }
+    };
+    if !canonical.is_dir() {
+        return not_found();
+    }
+    // Already trusted: report it, don't re-probe or re-validate.
+    if already_granted.iter().any(|g| g == &canonical) {
+        let display_name = canonical
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| canonical.to_string_lossy().into_owned());
+        return match store.folder_grant(&canonical, &display_name) {
+            Ok(rec) => ComputerAccessGrantResult {
+                id: id.to_string(),
+                outcome: ComputerAccessGrantOutcome::Duplicate,
+                folder: Some(rec.to_dto()),
+                message: None,
+            },
+            Err(e) => ComputerAccessGrantResult {
+                id: id.to_string(),
+                outcome: ComputerAccessGrantOutcome::Denied,
+                folder: None,
+                message: Some(AppError::from(e).message),
+            },
+        };
+    }
+    if is_volume_root(&canonical) {
+        return ComputerAccessGrantResult {
+            id: id.to_string(),
+            outcome: ComputerAccessGrantOutcome::Denied,
+            folder: None,
+            message: Some("Choose a specific folder rather than a whole drive.".to_string()),
+        };
+    }
+    // A cheap, read-only probe: the same check `computer_access_status`
+    // already uses to detect a macOS TCC block, so a folder the app can't
+    // actually read from is never silently granted.
+    if let Err(e) = std::fs::read_dir(&canonical) {
+        if e.kind() == std::io::ErrorKind::PermissionDenied {
+            return ComputerAccessGrantResult {
+                id: id.to_string(),
+                outcome: ComputerAccessGrantOutcome::Denied,
+                folder: None,
+                message: Some(root_error(&e).message),
+            };
+        }
+    }
+    let display_name = canonical
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| canonical.to_string_lossy().into_owned());
+    match store.folder_grant(&canonical, &display_name) {
+        Ok(rec) => ComputerAccessGrantResult {
+            id: id.to_string(),
+            outcome: ComputerAccessGrantOutcome::Granted,
+            folder: Some(rec.to_dto()),
+            message: None,
+        },
+        Err(e) => ComputerAccessGrantResult {
+            id: id.to_string(),
+            outcome: ComputerAccessGrantOutcome::Denied,
+            folder: None,
+            message: Some(AppError::from(e).message),
+        },
+    }
 }
 
 // ----------------------------------------------------------------- scan
@@ -338,7 +491,78 @@ pub async fn files_reveal(state: State<'_, AppState>, req: IdRequest) -> AppResu
 
 #[cfg(test)]
 mod tests {
-    use super::expect_path_mismatch;
+    use super::{expect_path_mismatch, grant_resolved, ComputerAccessGrantOutcome};
+    use fp_store::Store;
+
+    #[test]
+    fn granting_a_new_folder_succeeds() {
+        let store = Store::open_in_memory().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("Desktop");
+        std::fs::create_dir(&folder).unwrap();
+
+        let result = grant_resolved(&store, &[], "desktop", Some(folder.clone()));
+        assert_eq!(result.outcome, ComputerAccessGrantOutcome::Granted);
+        assert_eq!(result.id, "desktop");
+        let canonical = fp_fs::paths::canonicalize(&folder).unwrap();
+        assert_eq!(result.folder.unwrap().path, canonical.to_string_lossy());
+        assert_eq!(store.folders_list().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn granting_an_already_granted_folder_is_reported_as_duplicate_not_regranted() {
+        let store = Store::open_in_memory().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("Documents");
+        std::fs::create_dir(&folder).unwrap();
+        let canonical = fp_fs::paths::canonicalize(&folder).unwrap();
+
+        let first = grant_resolved(&store, &[], "documents", Some(folder.clone()));
+        assert_eq!(first.outcome, ComputerAccessGrantOutcome::Granted);
+
+        let second = grant_resolved(&store, &[canonical], "documents", Some(folder));
+        assert_eq!(second.outcome, ComputerAccessGrantOutcome::Duplicate);
+        assert_eq!(store.folders_list().unwrap().len(), 1, "no duplicate row");
+    }
+
+    #[test]
+    fn an_unresolved_or_removed_location_is_reported_missing() {
+        let store = Store::open_in_memory().unwrap();
+        let unresolved = grant_resolved(&store, &[], "unknown-id", None);
+        assert_eq!(unresolved.outcome, ComputerAccessGrantOutcome::Missing);
+
+        let dir = tempfile::tempdir().unwrap();
+        let gone = dir.path().join("no-such-folder");
+        let removed = grant_resolved(&store, &[], "videos", Some(gone));
+        assert_eq!(removed.outcome, ComputerAccessGrantOutcome::Missing);
+        assert!(store.folders_list().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_volume_root_is_still_refused() {
+        let store = Store::open_in_memory().unwrap();
+        let result = grant_resolved(&store, &[], "home", Some(std::path::PathBuf::from("/")));
+        assert_eq!(result.outcome, ComputerAccessGrantOutcome::Denied);
+        assert!(store.folders_list().unwrap().is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_without_read_access_is_reported_denied() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let store = Store::open_in_memory().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("Locked");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o000)).unwrap();
+
+        let result = grant_resolved(&store, &[], "desktop", Some(folder.clone()));
+
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(result.outcome, ComputerAccessGrantOutcome::Denied);
+        assert!(store.folders_list().unwrap().is_empty());
+    }
 
     #[test]
     fn no_expectation_never_mismatches() {

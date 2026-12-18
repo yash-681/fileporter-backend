@@ -9,6 +9,7 @@
 - Add `GrantFolderRequest.startPath`/`expectPath` and `GrantFolderResponse.mismatch`/`path`, so the picker can open in a given folder and report (without granting) when the user picks somewhere else.
 - Add `pathPrefix` (subfolder scope) to `files_list`, `categorize_preview`/`categorize_count`, and `categories_summary` (now `CategoriesSummaryRequest { scanId, pathPrefix? }`, replacing its plain `ScanRef`; the wire shape for existing callers is unchanged). Not yet on `duplicates_list` or `suggestions_list`.
 - Add `OperationSummary.bytesAffected` (`history_list`, `operation_detail`): bytes moved, renamed, copied or trashed by the operation, excluding anything since undone. `null` only for an operation pruned before this field existed. Does not reconcile with `LifetimeTotals.bytesFreed`, which stays `null`. The optional `history_stats({from, bucket})` rollup is not implemented.
+- Add `computer_access_propose`/`computer_access_grant` (B-2): batch standard-folder access (Home, Desktop, Documents, Downloads, Pictures, Videos, Music, plus Home's other top-level folders) with no native picker per folder. Ids are resolved fresh, not cached; granting is idempotent (`duplicate`, not a new row) and a volume root or unreadable folder is reported (`denied`), never granted.
 
 ## 0.14.0 — draft
 

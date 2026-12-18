@@ -1,0 +1,63 @@
+{
+  "command": "computer_access_grant",
+  "cases": [
+    {
+      "name": "success",
+      "request": {
+        "ids": ["desktop", "documents", "other:Projects", "videos", "unknown-id", "home"]
+      },
+      "response": {
+        "results": [
+          {
+            "id": "desktop",
+            "outcome": "granted",
+            "folder": {
+              "id": "fld-desktop",
+              "displayName": "Desktop",
+              "path": "/Users/alex/Desktop",
+              "grantedAt": "2026-12-18T09:00:00Z",
+              "available": true
+            }
+          },
+          {
+            "id": "documents",
+            "outcome": "duplicate",
+            "folder": {
+              "id": "fld-documents",
+              "displayName": "Documents",
+              "path": "/Users/alex/Documents",
+              "grantedAt": "2026-12-01T09:00:00Z",
+              "available": true
+            }
+          },
+          {
+            "id": "other:Projects",
+            "outcome": "granted",
+            "folder": {
+              "id": "fld-projects",
+              "displayName": "Projects",
+              "path": "/Users/alex/Projects",
+              "grantedAt": "2026-12-18T09:00:00Z",
+              "available": true
+            }
+          },
+          {
+            "id": "videos",
+            "outcome": "missing",
+            "message": "That location doesn't exist any more."
+          },
+          {
+            "id": "unknown-id",
+            "outcome": "missing",
+            "message": "That location doesn't exist any more."
+          },
+          {
+            "id": "home",
+            "outcome": "denied",
+            "message": "macOS hasn't given FilePorter access to this folder. Allow it in System Settings › Privacy & Security › Files and Folders, then try again."
+          }
+        ]
+      }
+    }
+  ]
+}

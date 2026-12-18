@@ -37,6 +37,8 @@ macro_rules! with_commands {
             files::folders_grant,
             files::folders_list,
             files::folders_revoke,
+            files::computer_access_propose,
+            files::computer_access_grant,
             files::files_scan,
             files::files_cancel,
             files::scans_latest,

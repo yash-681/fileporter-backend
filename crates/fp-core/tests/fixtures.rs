@@ -143,6 +143,11 @@ fn command_fixtures_match_dtos() {
     check_command::<GrantFolderRequest, GrantFolderResponse>("folders_grant", &mut s);
     check_command::<NoArgs, Vec<GrantedFolder>>("folders_list", &mut s);
     check_command::<IdRequest, ()>("folders_revoke", &mut s);
+    check_command::<NoArgs, ComputerAccessProposal>("computer_access_propose", &mut s);
+    check_command::<ComputerAccessGrantRequest, ComputerAccessGrantResponse>(
+        "computer_access_grant",
+        &mut s,
+    );
     check_command::<ScanRequest, ScanStarted>("files_scan", &mut s);
     check_command::<FileListRequest, Page<FileItem>>("files_list", &mut s);
     check_command::<IdRequest, FileDetail>("files_get_metadata", &mut s);

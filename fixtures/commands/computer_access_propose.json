@@ -1,0 +1,22 @@
+{
+  "command": "computer_access_propose",
+  "cases": [
+    {
+      "name": "success",
+      "response": {
+        "locations": [
+          { "id": "desktop", "displayName": "Desktop", "path": "/Users/alex/Desktop" },
+          { "id": "documents", "displayName": "Documents", "path": "/Users/alex/Documents" },
+          { "id": "downloads", "displayName": "Downloads", "path": "/Users/alex/Downloads" },
+          { "id": "other:Projects", "displayName": "Projects", "path": "/Users/alex/Projects" }
+        ]
+      }
+    },
+    {
+      "name": "nothing_left_to_propose",
+      "response": {
+        "locations": []
+      }
+    }
+  ]
+}

@@ -119,3 +119,72 @@ pub enum PrivacySettingsPane {
 pub struct OpenPrivacySettingsRequest {
     pub pane: PrivacySettingsPane,
 }
+
+/// A standard, well-known folder `computer_access_grant` can authorise
+/// without a native picker (B-2). Not already granted.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProposedLocation {
+    /// Stable across calls; pass back in `computer_access_grant`.
+    pub id: String,
+    /// Friendly label, e.g. "Desktop", or the folder's own name for
+    /// `other:*` ids.
+    pub display_name: String,
+    /// Absolute path, for display according to the path display mode.
+    pub path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ComputerAccessProposal {
+    /// Existing standard locations not already granted. Empty once
+    /// everything proposable has been granted.
+    pub locations: Vec<ProposedLocation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ComputerAccessGrantRequest {
+    /// Ids from `computer_access_propose`. An id that doesn't resolve (e.g.
+    /// stale, or the folder was renamed or removed since) is reported
+    /// `missing`, not an error for the whole call.
+    pub ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ComputerAccessGrantOutcome {
+    Granted,
+    /// Already granted; not re-granted or duplicated.
+    Duplicate,
+    Missing,
+    Denied,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ComputerAccessGrantResult {
+    pub id: String,
+    pub outcome: ComputerAccessGrantOutcome,
+    /// Set for `granted` and `duplicate`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub folder: Option<GrantedFolder>,
+    /// Why, for `denied` and `missing`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ComputerAccessGrantResponse {
+    /// Same order and length as the request's `ids`.
+    pub results: Vec<ComputerAccessGrantResult>,
+}
