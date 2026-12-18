@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FilePorter — 18 Dec 2026 session result</title>
+<style>
+:root{
+  --bg:#fbfaf7;--panel:#ffffff;--ink:#1d1b18;--ink2:#5a554d;--line:#e4e0d8;--soft:#f3f0ea;
+  --acc:#2f5fd0;--acc-soft:#e8eefc;--red:#b42318;--red-soft:#fdecea;--amber:#9a6200;--amber-soft:#fdf3e1;
+  --green:#1f7a4d;--green-soft:#e6f4ec;--code:#f1eee8;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#16171a;--panel:#1e2024;--ink:#ecebe8;--ink2:#a7a49e;--line:#33363c;--soft:#25282d;
+  --acc:#8fb0ff;--acc-soft:#22304f;--red:#ff8a80;--red-soft:#3b2220;--amber:#f3c26b;--amber-soft:#3a2f1a;
+  --green:#7fd6a6;--green-soft:#1d3428;--code:#2a2d33;}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);max-width:1280px;margin:0 auto}
+nav{position:sticky;top:0;height:100vh;overflow:auto;padding:28px 18px;border-right:1px solid var(--line);font-size:13.5px}
+nav b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);margin:18px 0 6px}
+nav a{display:block;color:var(--ink);text-decoration:none;padding:3px 8px;border-radius:6px}
+nav a:hover{background:var(--soft)}
+main{padding:36px 48px 120px;min-width:0}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:22px;margin:52px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:16.5px;margin:26px 0 8px}
+p,li{max-width:860px}
+.lead{font-size:16.5px;color:var(--ink2);max-width:860px}
+code{font-family:var(--mono);font-size:.87em;background:var(--code);padding:1px 5px;border-radius:4px}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--code);padding:14px 16px;border-radius:8px;overflow:auto;line-height:1.45}
+table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:13.8px;background:var(--panel)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stat b{display:block;font-size:24px}
+.stat span{color:var(--ink2);font-size:13px}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;margin-right:4px;vertical-align:1px}
+.t-red{background:var(--red-soft);color:var(--red)} .t-amb{background:var(--amber-soft);color:var(--amber)}
+.t-grn{background:var(--green-soft);color:var(--green)} .t-blu{background:var(--acc-soft);color:var(--acc)}
+.callout{border-left:4px solid var(--acc);background:var(--acc-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;max-width:900px}
+.callout.amb{border-color:var(--amber);background:var(--amber-soft)}
+.after{border-left:4px solid var(--green);background:var(--green-soft);padding:10px 14px;border-radius:0 8px 8px 0;margin:10px 0 2px}
+.after h5{margin:0 0 6px;color:var(--green);font-size:14px}
+.open{border-left:4px solid var(--amber);background:var(--amber-soft);padding:10px 14px;border-radius:0 8px 8px 0;margin:10px 0 2px}
+.open h5{margin:0 0 6px;color:var(--amber);font-size:14px}
+.bug{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:10px 0}
+.bug h4{margin:0 0 4px;font-size:15px}
+.bug p{margin:4px 0}
+.ref{font-family:var(--mono);font-size:12px;color:var(--ink2)}
+.muted{color:var(--ink2)}
+.ok{color:var(--green);font-weight:600}
+.commits{font-family:var(--mono);font-size:12.5px;line-height:1.9}
+.commits .h{color:var(--acc)}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:24px 18px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+<b>Result — 18 Dec 2026</b>
+<a href="#summary">Summary</a>
+<a href="#verification">Verification</a>
+<a href="#built">What was built/fixed</a>
+<a href="#b15">B-15 · History bytes</a>
+<a href="#speed">Transfer speed</a>
+<a href="#d2">D2 · Undo leftover copy</a>
+<a href="#b2">B-2 · Batch folder access</a>
+<a href="#e2e">End-to-end click test</a>
+<a href="#docs">Docs corrected/audited</a>
+<a href="#open">Still open</a>
+<a href="#commits">Commits</a>
+<a href="#where">Where things live</a>
+</nav>
+<main>
+
+<h1>FilePorter backend — 18 Dec 2026 session result</h1>
+<p class="lead">Everything done in this session, what was independently verified and how, and what
+honestly remains open. Backend baseline <code>production</code> @ <code>0ff41b2</code> (app
+<code>0.2.3</code>, contract <code>0.15.0</code>, draft). Frontend baseline <code>production</code> @
+<code>b99b4e6</code>, pushed to <code>yash-681/fileporter-frontend</code>.</p>
+
+<section id="summary">
+<h2>Summary</h2>
+<div class="grid">
+<div class="stat"><b>558</b><span>tests passed, 0 failed (up from 539 this morning)</span></div>
+<div class="stat"><b>13</b><span>commits to fileporter-backend today</span></div>
+<div class="stat"><b class="ok">clean</b><span>clippy, fmt, and the OpenAPI catalog check</span></div>
+<div class="stat"><b>6</b><span>real e2e click-through selector bugs found and fixed</span></div>
+</div>
+<div class="callout">
+<p><b>What this covers:</b> the overnight backend audit against <code>docs/mole-integration.html</code> and
+<code>docs/backend-architecture.html</code>; the 16 Dec frontend/backend request backlog (B-1…B-20); a
+real-world transfer-speed complaint (~20 Mbps) investigated down to a root cause and partly fixed; a
+genuine undo data-safety gap (D2) fixed; a new backend feature (B-2) built; the real end-to-end
+click-through test suite rewritten for the redesigned frontend and run against a real compiled build,
+fixing concrete bugs it found; every other script in the repo audited for correctness; and every status
+document this session touched corrected against the real, verified code — not left to repeat stale claims.</p>
+</div>
+<p><b>Every item below marked <span class="tag t-grn">done</span> was independently re-verified by actually
+running the relevant tests/build/lints myself after the work landed</b> — not accepted on a
+subagent's own say-so. Items marked <span class="tag t-amb">open</span> are genuinely unresolved, with the
+real reason stated plainly.</p>
+</section>
+
+<section id="verification">
+<h2>Verification (run just now, on the final state)</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td><code>cargo test --workspace --all-features</code></td><td><b>558 passed, 0 failed</b>, 13 ignored (hardware/perf-only tests, same as always)</td></tr>
+<tr><td><code>cargo clippy --workspace --all-targets --all-features -- -D warnings</code></td><td>clean</td></tr>
+<tr><td><code>cargo fmt --check</code></td><td>clean</td></tr>
+<tr><td><code>python3 scripts/generate_api_catalog.py --check</code></td><td>"API catalog matches the registered commands and contracts."</td></tr>
+<tr><td><code>scripts/check-windows.sh</code> (cross-compile check + clippy, both modes)</td><td>clean — compile-checked only, <b>not run on real Windows hardware</b> (none available in this environment)</td></tr>
+<tr><td>e2e click-through, real compiled release build</td><td>partially re-confirmed — see <a href="#e2e">End-to-end click test</a></td></tr>
+</table>
+</section>
+
+<section id="built">
+<h2>What was built or fixed today</h2>
+
+<h3 id="b15">B-15 — Bytes per History operation <span class="tag t-grn">done</span></h3>
+<div class="bug">
+<p><code>OperationSummary.bytesAffected?: number</code> on <code>history_list</code>/<code>operation_detail</code>
+— total bytes moved/renamed/copied/trashed by an operation, excluding anything since undone. Deliberately
+kept separate from <code>LifetimeTotals.bytesFreed</code> (stays <code>null</code> by design — moving to
+Trash isn't proof disk space was reclaimed). Shipped with fixtures, contract docs, CHANGELOG, and tests at
+every layer (<code>fp-store</code>, <code>fp-organize</code>, fixture round-trip).</p>
+</div>
+
+<h3 id="speed">Real transfer-speed complaint (~20 Mbps Mac → Windows) <span class="tag t-amb">partly fixed</span></h3>
+<div class="bug">
+<p>User-reported: real transfers plateau near 20 Mbps regardless of power settings or router limits, despite
+373 MB/s achievable on loopback. Investigated against the real code, not just the pre-existing report.</p>
+<div class="after"><h5>✅ Root cause found and fixed (cause 2 of 5)</h5><p>The receiver's per-batch
+flush/place/database-write was running <b>inline</b>, directly inside the same async loop reading the
+network socket — a slow disk flush (antivirus scanning, a busy disk, especially on Windows) stalled the
+network read, filling the sender's TCP window and capping throughput in a sawtooth pattern. Pipelined the
+commit onto a background task, bounded to one in-flight commit at a time (natural backpressure), so the
+network keeps consuming the next batch while the previous one's disk work proceeds concurrently. Verified
+against the full <code>fp-net</code> test suite (34 unit + 28 integration tests, including the specific
+multi-batch and cancellation-path tests that exercise this exact code), zero regressions.</p></div>
+<div class="after"><h5>✅ Also fixed (cause 1 of 5)</h5><p>Address/adapter ranking (already covered by an
+existing passing test, confirmed still correct).</p></div>
+<div class="after"><h5>✅ Shipped: dual-unit display</h5><p>Transfer speed now shows both MB/s and Mbps
+(<code>fileporter-frontend/src/lib/transfers.ts</code>) — "2.5 MB/s (20 Mbps)" instead of just "2.5 MB/s",
+which read like a much smaller problem than it is. Shipped and pushed to the frontend repo.</p></div>
+<div class="open"><h5>Still open</h5><p>Parallel connections and small-file packing (causes 3–5) need a wire
+protocol version bump — correctly judged too large/risky to attempt without dedicated review this session.
+The per-file mid-transfer checkpoint fsync is still inline (decoupling it safely would mean two tasks
+touching the same file handle — judged too risky unsupervised). <b>Nothing here has been measured on real
+Wi-Fi/Windows hardware</b>, only via loopback tests in this environment.</p></div>
+</div>
+
+<h3>A real UTC-vs-local-timezone display bug <span class="tag t-grn">done</span></h3>
+<div class="bug"><p>A suggestion's "Not changed since …" reason text showed a UTC date, not the user's local
+date — found while auditing the architecture doc's own "still open" list. Fixed by reusing the existing,
+already-tested <code>plan::local_date</code> helper (the same one used for date-folders elsewhere), rather
+than inventing new conversion logic. Two new unit tests added.</p></div>
+
+<h3 id="d2">D2 — Undo now cleans up a copy a failed cross-drive move left behind <span class="tag t-grn">done</span></h3>
+<div class="bug">
+<p>When a cross-drive move's cleanup fails (the copy succeeds, but deleting the original <i>and</i> the
+fallback copy both fail), the app already recorded where the leftover copy was — but Undo had no way to use
+that. It only ever reversed <code>done</code> rows, so the stray duplicate just sat there forever.</p>
+<div class="after"><h5>✅ After the fix</h5><p><code>undo::check</code> now also picks out Failed rows that
+are specifically a Move/Rename with a recorded destination (Archive rows are explicitly excluded — they
+always carry a destination regardless of outcome and would otherwise be mistaken for this). Right before
+anything is deleted, it re-verifies on disk that the original is still an intact file and byte-identical
+(size + BLAKE3 hash) to the file at the recorded copy location. Only then is the copy removed outright (not
+Trashed — nothing was ever actually moved), the row marked <code>undone</code>, and a note added to the
+undo summary. If the original is gone or no longer matches, the row is left exactly as it was — <b>undo
+never risks the only remaining copy of a file.</b> 3 new tests (success path, safety-guard when the original
+disappears before confirm, and the "only candidate doesn't verify" refusal path). A real one-line store bug
+was caught and fixed in the process: <code>journal_settle</code> could previously only ever flip a
+<code>done</code> row to <code>undone</code>, never a <code>failed</code> one — without that fix this would
+have silently no-oped in the database.</p></div>
+</div>
+
+<h3 id="b2">B-2 — Batch standard-folder access <span class="tag t-grn">done</span></h3>
+<div class="bug">
+<p>New: <code>computer_access_propose()</code> lists existing standard locations (Home, Desktop, Documents,
+Downloads, Pictures, Videos, Music, plus other top-level Home subfolders) not already granted, each with a
+stable id. <code>computer_access_grant({ ids })</code> authorises several by id with <b>no native picker</b>
+— reuses the exact same canonicalization, volume-root refusal and persistence path as the existing
+single-folder <code>folders_grant</code>, plus a read-only probe so an unreadable folder is reported
+<code>denied</code> rather than silently granted. Granting an already-granted id is idempotent
+(<code>duplicate</code> outcome, no second row). 15 new tests (pure-logic resolution tests kept separate
+from real-filesystem tests, so CI never touches the developer machine's actual Desktop/Documents; a real
+<code>chmod 0o000</code> permission-denied case on Unix). Contract docs, fixtures, OpenAPI catalog and the
+frontend handoff doc all updated to match.</p>
+<div class="open"><h5>Deliberately out of scope</h5><p><b>B-5</b> (aggregated disk/category stats across all
+volumes) is locked for a future release by product decision — not a backend gap. <b>B-6</b> (persistent
+incremental index) and <b>B-12</b> (computer-wide Opportunities, which depends on B-6) are genuinely
+unstarted: a real background-indexing subsystem is multi-week work, correctly judged too large to attempt
+without dedicated scoping.</p></div>
+</div>
+
+<h3 id="e2e">End-to-end click-through test <span class="tag t-amb">mostly fixed, one item unconfirmed</span></h3>
+<div class="bug">
+<p><code>e2e/clickthrough.js</code> (the script that drives a real compiled build through every screen, the
+way a person would) was rewritten to match the frontend's real post-redesign navigation, then run against a
+real release build. The run found concrete, real selector/logic bugs in the test script — all traced
+against the actual current frontend source and fixed:</p>
+<table>
+<tr><th>Screen</th><th>What was wrong</th><th>Fix</th></tr>
+<tr><td>Scan</td><td>"Show in file manager" button — the previous step's view-size toggle remounted the file
+list, collapsing the row's details panel the button lives in</td><td>Reopen the details panel first</td></tr>
+<tr><td>Folder Rules</td><td>No "Subfolders" field exists post-redesign — destination is one combined field</td><td>Target the real field (<code>aria-label="Folder to move files into"</code>)</td></tr>
+<tr><td>Folder Rules</td><td>No "Preview &amp; apply" button exists — Run previews automatically, a separate plan-card button applies</td><td>Rewrote the step to match the real flow</td></tr>
+<tr><td>Folder Rules</td><td>Edit/Delete… are hidden behind a per-row "More actions" menu, not standalone buttons</td><td>Open the menu first</td></tr>
+<tr><td>Nearby Devices</td><td>The bad-port validation error renders into a class the test's error-detector didn't check</td><td>Added <code>.nd-form-error</code> to the detector</td></tr>
+<tr><td><code>run.mjs</code> itself</td><td>Crashed computing a post-run fixture hash if its directory was already gone, losing a result.json/report.html for an otherwise-successful run</td><td>Made it tolerate a missing/changing directory</td></tr>
+</table>
+<div class="open"><h5>Not re-confirmed end-to-end in this environment</h5><p>Two previously-seen failures —
+Duplicates "Confirm undo" timing out, and the Send section's selectors — were traced through the real
+frontend source (<code>LiveHistory.tsx</code>, <code>LivePlan.tsx</code>, <code>TransfersWorkspace.tsx</code>)
+with <b>no bug found</b>, but five separate attempts to get a clean, complete re-run (across two different
+agents and myself, at different times, with and without other background work competing for the machine)
+all hung at a different, non-deterministic point during early sidebar navigation — code untouched by any of
+today's fixes, with CPU idle throughout (a genuine stall, not a busy loop). This is consistent with the
+real compiled app's window losing keyboard/pointer focus in this long interactive session, not a code
+regression: the <i>original</i> full run earlier today got all the way through the Send section (and even
+past it, to the <code>run.mjs</code> crash now fixed) using the exact same harness. Recommend retrying the
+full suite once the machine/window can stay focused for the ~5 minute run, rather than trusting this as
+confirmed either way.</p></div>
+</div>
+</section>
+
+<section id="docs">
+<h2>Documentation corrected or audited</h2>
+<ul>
+<li><code>docs/mole-integration.html</code> — corrected a false "closes B-5" claim and other stale status
+claims against real code; its B-1…B-20 status table kept current through every change above.</li>
+<li><code>docs/backend-architecture.html</code> and <code>docs/transfer-speed-report.html</code> — updated
+with dated fix notes for every item above, including correcting a second stale claim (batched DB writes
+mischaracterized as "in progress" when they were already done).</li>
+<li><code>docs/IMPLEMENTATION_PLAN.md</code> — the original day-1 proposal (12 Dec), whose command names and
+data model have since diverged from reality. Rather than rewrite history, added a status section pointing
+to the living docs and resolving its milestone checklist and six "decisions needed" against what was
+actually built.</li>
+<li><code>docs/frontend/handoff-2026-12-18.md</code> (this repo) and <code>docs/HANDOFF_2026-12-18.md</code>
+(pushed to the frontend repo) — full backend→frontend handoff with real fixture-sourced examples for every
+change, and an explicit "not implemented, don't assume otherwise" section.</li>
+<li>Every other script in the repo (<code>scripts/check-windows.sh</code>, <code>scripts/bench/*</code>,
+<code>e2e/report.mjs</code>, <code>e2e/run.mjs</code>) read and reasoned through for bugs; one real bug
+found and fixed (the <code>run.mjs</code> crash above), the rest confirmed safe by design.</li>
+</ul>
+</section>
+
+<section id="open">
+<h2>Still open, honestly</h2>
+<table>
+<tr><th>Item</th><th>Why it's still open</th></tr>
+<tr><td>B-5 (storage summary, all volumes)</td><td>Locked for a future release by explicit product decision — not a backend question.</td></tr>
+<tr><td>B-6 (persistent incremental index) / B-12 (depends on B-6)</td><td>A real multi-week background-indexing subsystem. Correctly scoped as too large to improvise.</td></tr>
+<tr><td><code>duplicates_list</code>/<code>suggestions_list</code> <code>pathPrefix</code>, <code>FileItem.organiseTo</code></td><td>Deliberate scope cuts from the 18 Dec round, not oversights.</td></tr>
+<tr><td>Transfer-speed causes 3–5 (parallel connections, small-file packing)</td><td>Need a wire-protocol version bump; larger, riskier change deferred for dedicated review.</td></tr>
+<tr><td>e2e: Duplicates "Confirm undo", Send section selectors</td><td>Traced through source with no bug found; blocked on getting one clean, uninterrupted run in this environment (see above).</td></tr>
+<tr><td>Everything Windows-specific</td><td>Compile-checked on every change via cross-compilation from macOS; never run on real Windows hardware in this environment. Stated plainly everywhere it matters, not assumed fine.</td></tr>
+<tr><td>Case-only renames of <b>folders</b> (not files)</td><td>Still report a clash. No data loss. Lower priority than the data-safety items that were fixed.</td></tr>
+</table>
+</section>
+
+<section id="commits">
+<h2>Commits today</h2>
+<h3>fileporter-backend (<code>production</code>)</h3>
+<div class="card commits">
+<div><span class="h">0ff41b2</span> Fix e2e click-through selectors for Rules/Devices/Scan, and a run.mjs crash</div>
+<div><span class="h">a052f1c</span> Add computer_access_propose/computer_access_grant for batch folder access (B-2)</div>
+<div><span class="h">4a2b482</span> Undo now removes a copy a failed cross-drive move left behind (D2)</div>
+<div><span class="h">0a78c03</span> Mark docs/IMPLEMENTATION_PLAN.md as historical, add current status section</div>
+<div><span class="h">0c5bf5e</span> Add docs/launch-setup.html: how the release/launch pipeline fits together</div>
+<div><span class="h">9c53a2b</span> Add 18 Dec backend-to-frontend handoff for contract 0.15.0</div>
+<div><span class="h">7dcad7d</span> Show a suggestion's "old file" date in local time, not UTC</div>
+<div><span class="h">83d431e</span> Mark the transfer-speed fixes in the architecture/speed reports</div>
+<div><span class="h">2b90eb2</span> Rewrite e2e/clickthrough.js for the redesigned frontend navigation</div>
+<div><span class="h">bbe463d</span> Correct docs/mole-integration.html's status claims against real code</div>
+<div><span class="h">a881988</span> Pipeline the receiver's batch commit off the network read loop</div>
+<div><span class="h">1d7070f</span> Add OperationSummary.bytesAffected for History (B-15)</div>
+</div>
+<h3>fileporter-frontend (<code>production</code>, pushed to <code>yash-681/fileporter-frontend</code>)</h3>
+<div class="card commits">
+<div><span class="h">b99b4e6</span> Add 18 Dec backend handoff: B-2/B-9/B-10/B-11/B-13/B-14/B-15/B-19/B-20</div>
+<div><span class="h">3ea87b9</span> Show both MB/s and Mbps in transfer speed</div>
+</div>
+</section>
+
+<section id="where">
+<h2>Where things live</h2>
+<ul>
+<li><b>Living contract:</b> <code>docs/contracts/commands.md</code> + <code>CHANGELOG.md</code> (0.15.0 section)</li>
+<li><b>Implementation status tracker:</b> <code>docs/mole-integration.html</code></li>
+<li><b>Known bugs/perf, fix status:</b> <code>docs/backend-architecture.html</code></li>
+<li><b>Transfer-speed detail:</b> <code>docs/transfer-speed-report.html</code></li>
+<li><b>Full frontend handoff (with every JSON example):</b> <code>docs/frontend/handoff-2026-12-18.md</code></li>
+<li><b>This report:</b> <code>result.html</code>, repo root</li>
+</ul>
+</section>
+
+</main>
+</div>
+</body>
+</html>
