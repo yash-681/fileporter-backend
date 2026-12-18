@@ -2828,10 +2828,9 @@ impl Node {
     }
 
     /// Make every file in `batch` durable with one flush, then put each in
-    /// place. A file only ever appears under its real name after it matched
-    /// the sender's hash and reached the disk. With `record`, files put in
-    /// place are noted for resume. The file work runs on a blocking thread,
-    /// and the batch's history rows and resume notes are written in one go.
+    /// place, waiting for it to finish. See [`commit_batch`] for what this
+    /// does; this synchronous wrapper is for the points where nothing else
+    /// is happening concurrently anyway (the last batch of a transfer).
     async fn commit(
         &self,
         batch: &mut Batch,
@@ -2840,87 +2839,46 @@ impl Node {
         record: Option<&str>,
         (tid, dest): (&str, &Path),
     ) {
-        if batch.files.is_empty() {
-            return;
-        }
-        let synced = full_sync(std::mem::take(&mut batch.handles))
-            .await
-            .map_err(|e| e.to_string());
-        batch.bytes = 0;
-        let files: Vec<(Verified, Option<ConflictPolicy>)> = std::mem::take(&mut batch.files)
-            .into_iter()
-            .map(|v| {
-                let c = choices.get(&v.id).copied();
-                (v, c)
-            })
-            .collect();
-        let ids: Vec<u32> = files.iter().map(|(v, _)| v.id).collect();
-        let mut names = std::mem::take(&mut batch.names);
-        let (trash, dest_dir) = (self.0.trash.clone(), dest.to_path_buf());
-        let placed = tokio::task::spawn_blocking(move || {
-            let mut rows = Vec::new();
-            let mut bad = Vec::new();
-            for (v, choice) in files {
-                if let Err(e) = &synced {
-                    tracing::warn!(error = %e, "received files couldn't be flushed to disk");
-                    let _ = std::fs::remove_file(&v.part);
-                    bad.push(v.id);
-                    continue;
-                }
-                match place(&v, choice, &trash, &mut names) {
-                    Ok(final_path) => {
-                        rows.push(fp_store::transfers::TransferItemRow {
-                            item_id: format!("item-{}", v.id),
-                            seq: v.id,
-                            rel_path: local_rel(&final_path, &dest_dir).unwrap_or(v.rel),
-                            size: v.size,
-                            local_path: Some(final_path),
-                            base_dir: Some(dest_dir.clone()),
-                        });
-                    }
-                    Err(e) => {
-                        tracing::warn!(error = %e, "received file couldn't be put in place");
-                        let _ = std::fs::remove_file(&v.part);
-                        bad.push(v.id);
-                    }
-                }
-            }
-            (rows, bad, names)
-        })
+        let taken = std::mem::take(batch);
+        let out = commit_batch(
+            taken,
+            choices.clone(),
+            record.map(str::to_owned),
+            tid.to_string(),
+            dest.to_path_buf(),
+            self.0.trash.clone(),
+            self.0.store.clone(),
+        )
         .await;
-        let (rows, bad) = match placed {
-            Ok((rows, bad, names)) => {
-                batch.names = names;
-                (rows, bad)
-            }
-            Err(e) => {
-                tracing::error!(error = %e, "putting received files in place stopped");
-                (Vec::new(), ids)
-            }
-        };
-        for id in bad {
+        batch.names = out.names;
+        for id in out.bad {
             fails.add(id, Why::NotSaved);
         }
-        let placed_ids: Vec<u32> = rows.iter().map(|r| r.seq).collect();
-        let (store, tid, record) = (
-            self.0.store.clone(),
-            tid.to_string(),
+    }
+
+    /// Start committing `batch` on a background task instead of waiting for
+    /// it, so the caller can keep reading the socket while this batch is
+    /// flushed, placed and recorded. At most one of these should be
+    /// in flight at a time (see [`join_inflight`]): a slow disk then still
+    /// applies backpressure (the next batch waits for this one), but a
+    /// flush or antivirus scan no longer stalls the network connection
+    /// itself the way an inline [`commit`](Self::commit) would.
+    fn spawn_commit(
+        &self,
+        batch: Batch,
+        choices: &HashMap<u32, ConflictPolicy>,
+        record: Option<&str>,
+        (tid, dest): (&str, &Path),
+    ) -> tokio::task::JoinHandle<CommitOutcome> {
+        tokio::spawn(commit_batch(
+            batch,
+            choices.clone(),
             record.map(str::to_owned),
-        );
-        let saved = tokio::task::spawn_blocking(move || {
-            if let Err(e) = store.transfer_items_record_many(&tid, &rows, "done") {
-                tracing::warn!(error = %e, "received files not recorded");
-            }
-            if let Some(tid) = record {
-                if let Err(e) = store.resume_add_done(&tid, &placed_ids) {
-                    tracing::warn!(error = %e, "finished files not recorded for resume");
-                }
-            }
-        })
-        .await;
-        if let Err(e) = saved {
-            tracing::warn!(error = %e, "received files not recorded");
-        }
+            tid.to_string(),
+            dest.to_path_buf(),
+            self.0.trash.clone(),
+            self.0.store.clone(),
+        ))
     }
 
     /// Run a database call on a blocking thread.
@@ -2998,6 +2956,10 @@ impl Node {
         // Verified files waiting for one shared flush to disk before they're
         // put in place (see `commit`).
         let mut batch = Batch::default();
+        // A previous batch committing on a background task (see
+        // `spawn_commit`/`join_inflight`), so the network keeps being read
+        // while it flushes, instead of a slow disk stalling the connection.
+        let mut inflight: Option<tokio::task::JoinHandle<CommitOutcome>> = None;
         // Folders already checked to be inside the chosen folder.
         let mut checked: HashSet<PathBuf> = HashSet::new();
         let name_of = |id: u32| {
@@ -3110,8 +3072,15 @@ impl Node {
                             });
                             batch.keep(c.file);
                             if batch.files.len() >= BATCH_FILES || batch.bytes >= BATCH_BYTES {
-                                self.commit(&mut batch, &choices, &mut fails, record, (tid, dest))
-                                    .await;
+                                // Wait for the previous batch's commit (if
+                                // any) so at most one runs at a time, then
+                                // let this one run in the background: a
+                                // flush or antivirus scan no longer stalls
+                                // this loop's socket reads.
+                                join_inflight(&mut inflight, &mut batch, &mut fails).await;
+                                let taken = std::mem::take(&mut batch);
+                                inflight =
+                                    Some(self.spawn_commit(taken, &choices, record, (tid, dest)));
                             }
                         } else {
                             drop(c.file);
@@ -3152,6 +3121,10 @@ impl Node {
                             discard(&mut cur);
                             return Err(Fail(mismatch(), true));
                         }
+                        // Nothing is reported done until every batch,
+                        // including any still committing in the background,
+                        // has actually reached the disk.
+                        join_inflight(&mut inflight, &mut batch, &mut fails).await;
                         self.commit(&mut batch, &choices, &mut fails, record, (tid, dest))
                             .await;
                         self.set_state(tid, TransferState::Verifying, false, None);
@@ -3192,6 +3165,7 @@ impl Node {
         .await;
         // Files already verified are kept even if the transfer then stopped,
         // as they were before batching.
+        join_inflight(&mut inflight, &mut batch, &mut fails).await;
         self.commit(&mut batch, &choices, &mut fails, record, (tid, dest))
             .await;
         outcome?;
@@ -4087,6 +4061,133 @@ impl Batch {
             self.handles.clear();
         }
         self.handles.push(f);
+    }
+}
+
+/// What committing a [`Batch`] found out: the collision-name registry
+/// (threaded through to the next batch) and which file ids didn't make it.
+struct CommitOutcome {
+    names: ExistingNames,
+    bad: Vec<u32>,
+}
+
+/// Flush `batch`'s files to disk with one shared sync, put each in its
+/// final place, and record them (history rows, and resume notes if
+/// `record` is set) in one database write. A file only ever appears under
+/// its real name after it matched the sender's hash and reached the disk.
+/// Free function (not a method) so it can be awaited inline via
+/// [`Node::commit`] or handed to [`tokio::spawn`] via
+/// [`Node::spawn_commit`] without borrowing `Node`.
+async fn commit_batch(
+    batch: Batch,
+    choices: HashMap<u32, ConflictPolicy>,
+    record: Option<String>,
+    tid: String,
+    dest: PathBuf,
+    trash: Trash,
+    store: Arc<Store>,
+) -> CommitOutcome {
+    let Batch {
+        files,
+        names,
+        handles,
+        ..
+    } = batch;
+    if files.is_empty() {
+        return CommitOutcome {
+            names,
+            bad: Vec::new(),
+        };
+    }
+    let synced = full_sync(handles).await.map_err(|e| e.to_string());
+    let files: Vec<(Verified, Option<ConflictPolicy>)> = files
+        .into_iter()
+        .map(|v| {
+            let c = choices.get(&v.id).copied();
+            (v, c)
+        })
+        .collect();
+    let ids: Vec<u32> = files.iter().map(|(v, _)| v.id).collect();
+    let dest_dir = dest.clone();
+    let placed = tokio::task::spawn_blocking(move || {
+        let mut names = names;
+        let mut rows = Vec::new();
+        let mut bad = Vec::new();
+        for (v, choice) in files {
+            if let Err(e) = &synced {
+                tracing::warn!(error = %e, "received files couldn't be flushed to disk");
+                let _ = std::fs::remove_file(&v.part);
+                bad.push(v.id);
+                continue;
+            }
+            match place(&v, choice, &trash, &mut names) {
+                Ok(final_path) => {
+                    rows.push(fp_store::transfers::TransferItemRow {
+                        item_id: format!("item-{}", v.id),
+                        seq: v.id,
+                        rel_path: local_rel(&final_path, &dest_dir).unwrap_or(v.rel),
+                        size: v.size,
+                        local_path: Some(final_path),
+                        base_dir: Some(dest_dir.clone()),
+                    });
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "received file couldn't be put in place");
+                    let _ = std::fs::remove_file(&v.part);
+                    bad.push(v.id);
+                }
+            }
+        }
+        (rows, bad, names)
+    })
+    .await;
+    let (rows, bad, names) = match placed {
+        Ok((rows, bad, names)) => (rows, bad, names),
+        Err(e) => {
+            tracing::error!(error = %e, "putting received files in place stopped");
+            // The names registry was moved into the panicked task and is
+            // gone with it; the same as the pre-pipelining behaviour.
+            (Vec::new(), ids, ExistingNames::default())
+        }
+    };
+    let placed_ids: Vec<u32> = rows.iter().map(|r| r.seq).collect();
+    let saved = tokio::task::spawn_blocking(move || {
+        if let Err(e) = store.transfer_items_record_many(&tid, &rows, "done") {
+            tracing::warn!(error = %e, "received files not recorded");
+        }
+        if let Some(tid) = record {
+            if let Err(e) = store.resume_add_done(&tid, &placed_ids) {
+                tracing::warn!(error = %e, "finished files not recorded for resume");
+            }
+        }
+    })
+    .await;
+    if let Err(e) = saved {
+        tracing::warn!(error = %e, "received files not recorded");
+    }
+    CommitOutcome { names, bad }
+}
+
+/// Join a background [`Node::spawn_commit`], if one is running, folding its
+/// updated collision-name registry back into `batch` (which by now has
+/// moved on to collecting the next batch) and its failures into `fails`.
+/// Called before a new batch starts its own commit, and before anything
+/// that must see every file as finished (`AllSent`, or this receive loop
+/// ending for any reason) -- so at most one commit is ever in flight.
+async fn join_inflight(
+    inflight: &mut Option<tokio::task::JoinHandle<CommitOutcome>>,
+    batch: &mut Batch,
+    fails: &mut Failures,
+) {
+    let Some(h) = inflight.take() else { return };
+    match h.await {
+        Ok(out) => {
+            batch.names = out.names;
+            for id in out.bad {
+                fails.add(id, Why::NotSaved);
+            }
+        }
+        Err(e) => tracing::error!(error = %e, "a batch commit task panicked"),
     }
 }
 
