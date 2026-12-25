@@ -42,7 +42,15 @@ fn same_scanned_path(canonical: &Path, scanned: &Path) -> bool {
             .is_some_and(|relative| relative.as_os_str().is_empty())
 }
 
+fn bad_ids() -> AppError {
+    AppError::invalid_input("Choose distinct, known storage insight IDs.")
+        .with_details(serde_json::json!({ "field": "ids" }))
+}
+
 pub fn preview(store: &Store, req: &SpaceInsightsPreviewRequest) -> Result<StoredPlan, AppError> {
+    if req.ids.is_empty() {
+        return Err(bad_ids());
+    }
     let locations = catalog().ok_or_else(|| {
         AppError::new(
             ErrorCode::PathNotFound,
@@ -66,10 +74,7 @@ fn preview_catalog(
             .iter()
             .any(|id| !catalog.iter().any(|(known, _)| id == known))
     {
-        return Err(
-            AppError::invalid_input("Choose distinct, known storage insight IDs.")
-                .with_details(serde_json::json!({ "field": "ids" })),
-        );
+        return Err(bad_ids());
     }
     if req.ids.iter().any(|id| !cleanup_ids.contains(&id.as_str())) {
         return Err(AppError::new(

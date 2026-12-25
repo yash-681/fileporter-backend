@@ -358,21 +358,22 @@ mod tests {
         let Some(locations) = catalog() else {
             return;
         };
-        let ids = locations
-            .iter()
-            .map(|location| location.id.clone())
-            .collect::<Vec<_>>();
-        #[cfg(target_os = "macos")]
-        for id in [
-            "xcode-device-support",
-            "xcode-documentation-cache",
-            "simulator-caches",
-        ] {
-            assert!(ids.iter().any(|i| i == id), "missing location {id}");
-        }
-        #[cfg(target_os = "windows")]
-        for id in ["directx-shader-cache", "windows-error-reports"] {
-            assert!(ids.iter().any(|i| i == id), "missing location {id}");
+        let expected: &[&str] = if cfg!(target_os = "macos") {
+            &[
+                "xcode-device-support",
+                "xcode-documentation-cache",
+                "simulator-caches",
+            ]
+        } else if cfg!(target_os = "windows") {
+            &["directx-shader-cache", "windows-error-reports"]
+        } else {
+            &[]
+        };
+        for id in expected {
+            assert!(
+                locations.iter().any(|location| location.id == *id),
+                "missing location {id}"
+            );
         }
     }
 }
