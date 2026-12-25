@@ -127,7 +127,7 @@ The dev UI test covered:
 **Not tested:**
 - Clicking through the real app window. The screens were tested in the browser against a fake backend.
 - Two physical computers.
-- Windows and Linux locally. CI runs on all three after a push.
+- Windows and Linux locally. CI runs on macOS and Windows after a push; Linux is not tested.
 
 ### Performance and footprint
 

@@ -1,9 +1,7 @@
-name: Production build and end-to-end test
+name: Production installers
 
 # Builds the installers for macOS and Windows from the production branches of
-# both repositories, then runs the click-through end-to-end test (e2e/) on
-# each OS against a release build. Reports and installers are uploaded as
-# artifacts. Pushing a version tag (v0.1.0, v0.2.0, ...) also publishes a
+# both repositories and uploads them as artifacts. The tests run in ci.yml. Pushing a version tag (v0.1.0, v0.2.0, ...) also publishes a
 # GitHub Release, once both builds have passed, with the installers under
 # fixed names the website links to:
 #   FilePorter-mac.dmg, FilePorter-windows-setup.exe, FilePorter-windows.msi
@@ -32,10 +30,8 @@ jobs:
         include:
           - os: macos-latest
             label: macOS
-            shots: --no-shots   # CI Macs can't grant screen recording
           - os: windows-latest
             label: Windows
-            shots: ""
     runs-on: ${{ matrix.os }}
     env:
       # secrets.* can't be read directly in a step's `if:`, so surface it
@@ -158,31 +154,6 @@ jobs:
           path: fileporter-backend/dist/FilePorter-windows-store.msix
           if-no-files-found: error
 
-      - name: Release build with test hooks
-        working-directory: fileporter-backend
-        run: cargo build --release -p fileporter --features e2e,custom-protocol
-
-      - name: End-to-end click-through
-        # Informational for now: e2e/clickthrough.js still targets the
-        # pre-redesign navigation (separate Categories/Duplicates/Send Files
-        # screens) and hasn't been updated for the Clean up / Transfers
-        # workspace merge yet, so it fails even on a working build. Tracked
-        # as follow-up work; this step must not block the release meanwhile.
-        continue-on-error: true
-        working-directory: fileporter-backend
-        shell: bash
-        run: |
-          BIN=target/release/fileporter
-          [ "$RUNNER_OS" = "Windows" ] && BIN=target/release/fileporter.exe
-          node e2e/run.mjs --app "$BIN" --out "$RUNNER_TEMP/e2e-${{ matrix.label }}" --label "${{ matrix.label }}" ${{ matrix.shots }}
-
-      - name: Upload test report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-${{ matrix.label }}
-          path: ${{ runner.temp }}/e2e-${{ matrix.label }}
-
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:
@@ -198,7 +169,7 @@ jobs:
             fileporter-backend/target/release/bundle/nsis/*.exe.sig
           if-no-files-found: error
 
-  # Only after both builds (and their end-to-end tests) passed: one complete
+  # Only after both builds passed: one complete
   # release, so the website and installed copies never see half of one.
   publish:
     name: Publish release

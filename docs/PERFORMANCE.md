@@ -20,8 +20,7 @@ FP_BENCH_DUPES=1 scripts/bench/run.sh dupes "$BIN" /tmp/content "" 3
 fresh database: round 1 is a first scan, later rounds rescan the unchanged
 folder. It times the queries the screens run (median of 7) and prints memory
 after each step. `run.sh` adds peak memory and CPU time from `/usr/bin/time -l`.
-CI runs it for 50,000 small files on macOS, Windows and Linux (printed in the
-log, not a pass/fail check).
+It is run by hand; CI no longer runs it.
 
 The trees are synthetic: about 100 files per folder, 3 levels, realistic
 names and extensions, sizes from 0 to 8 MB. The OS file cache is warm (each

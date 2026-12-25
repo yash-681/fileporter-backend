@@ -79,7 +79,7 @@ The prototype hides P1 screens (Storage, AI Suggestions, Document Search, QR Pai
 | Wire messages | Length-prefixed frames, `serde` + `postcard`; raw byte chunks for file data | Small, versioned, easy to fuzz |
 | Errors | `thiserror` in crates → one `AppError { code, message, retryable, details? }` at the command boundary | Matches the contract in the docx |
 | Testing | `cargo test`, `tempfile`, `insta` (fixture snapshots), loopback transfer tests, `cargo-fuzz` for the frame decoder | — |
-| CI | GitHub Actions matrix: macOS + Windows (+ Linux for fast lint/test) | Definition of done requires both OSes |
+| CI | GitHub Actions matrix: macOS + Windows | Definition of done requires both OSes |
 
 ---
 
