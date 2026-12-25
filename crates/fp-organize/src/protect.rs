@@ -56,12 +56,17 @@ fn under(p: &Path, base: &Path) -> bool {
     let ci = cfg!(any(windows, target_os = "macos"));
     let (p, base) = (strip_verbatim(p), strip_verbatim(base));
     let mut a = p.components();
-    base.components().all(|b| a.next().is_some_and(|x| norm_name(x.as_os_str(), ci) == norm_name(b.as_os_str(), ci)))
+    base.components().all(|b| {
+        a.next()
+            .is_some_and(|x| norm_name(x.as_os_str(), ci) == norm_name(b.as_os_str(), ci))
+    })
 }
 
 impl Protected {
     pub fn from_paths(paths: &[PathBuf]) -> Protected {
-        Protected { list: paths.iter().filter(|p| clean(p)).cloned().collect() }
+        Protected {
+            list: paths.iter().filter(|p| clean(p)).cloned().collect(),
+        }
     }
 
     /// Read the list. An error means "do not build or run the plan".
@@ -69,10 +74,17 @@ impl Protected {
         let rows = store.protected_paths_list().map_err(|e| {
             AppError::new(
                 ErrorCode::Internal,
-                format!("Could not read your protected files and folders, so nothing was changed: {e}"),
+                format!(
+                    "Could not read your protected files and folders, so nothing was changed: {e}"
+                ),
             )
         })?;
-        Ok(Protected::from_paths(&rows.into_iter().map(|(p, _)| PathBuf::from(p)).collect::<Vec<_>>()))
+        Ok(Protected::from_paths(
+            &rows
+                .into_iter()
+                .map(|(p, _)| PathBuf::from(p))
+                .collect::<Vec<_>>(),
+        ))
     }
 
     pub fn is_empty(&self) -> bool {
@@ -106,10 +118,16 @@ mod tests {
         let x = p(&["/h/Docs/Taxes", "/h/keep.txt"]);
         assert!(x.blocks_src(Path::new("/h/Docs/Taxes")));
         assert!(x.blocks_src(Path::new("/h/Docs/Taxes/2025/a.pdf")));
-        assert!(x.blocks_src(Path::new("/h/Docs")), "a folder containing a protected item");
+        assert!(
+            x.blocks_src(Path::new("/h/Docs")),
+            "a folder containing a protected item"
+        );
         assert!(x.blocks_src(Path::new("/h/keep.txt")));
         assert!(!x.blocks_src(Path::new("/h/Docs/Other/a.pdf")));
-        assert!(!x.blocks_src(Path::new("/h/Docs/Taxes2/a.pdf")), "a sibling with a longer name");
+        assert!(
+            !x.blocks_src(Path::new("/h/Docs/Taxes2/a.pdf")),
+            "a sibling with a longer name"
+        );
     }
 
     #[test]
@@ -117,7 +135,10 @@ mod tests {
         let x = p(&["/h/Docs/Taxes"]);
         assert!(x.blocks_dst(Path::new("/h/Docs/Taxes/new.pdf")));
         assert!(!x.blocks_dst(Path::new("/h/Docs/new.pdf")));
-        assert!(x.blocks_item(Path::new("/h/a.txt"), Some(Path::new("/h/Docs/Taxes/a.txt"))));
+        assert!(x.blocks_item(
+            Path::new("/h/a.txt"),
+            Some(Path::new("/h/Docs/Taxes/a.txt"))
+        ));
         assert!(!x.blocks_item(Path::new("/h/a.txt"), Some(Path::new("/h/Docs/a.txt"))));
     }
 
@@ -132,8 +153,14 @@ mod tests {
     fn nfc_nfd_names_and_verbatim_prefix() {
         let x = p(&["/h/Caf\u{e9}"]);
         assert!(x.blocks_src(Path::new("/h/Cafe\u{301}/a.txt")));
-        assert_eq!(strip_verbatim(Path::new(r"\\?\C:\a")), PathBuf::from(r"C:\a"));
-        assert_eq!(strip_verbatim(Path::new(r"\\?\UNC\s\x")), PathBuf::from(r"\\s\x"));
+        assert_eq!(
+            strip_verbatim(Path::new(r"\\?\C:\a")),
+            PathBuf::from(r"C:\a")
+        );
+        assert_eq!(
+            strip_verbatim(Path::new(r"\\?\UNC\s\x")),
+            PathBuf::from(r"\\s\x")
+        );
     }
 
     #[cfg(any(windows, target_os = "macos"))]

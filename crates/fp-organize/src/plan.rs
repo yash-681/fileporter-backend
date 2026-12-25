@@ -1068,7 +1068,8 @@ fn categorize_build(
             continue;
         }
         let dst = folder.join(&f.item.name);
-        if b.skip_protected(&src, Some(&dst)) || b.skip_online_only(f, ActionKind::Move, &src, &dst) {
+        if b.skip_protected(&src, Some(&dst)) || b.skip_online_only(f, ActionKind::Move, &src, &dst)
+        {
             continue;
         }
         let e = by_kind.entry(kind).or_default();

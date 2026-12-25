@@ -221,9 +221,7 @@ pub fn trash_override() -> Option<PathBuf> {
 
 fn default_trash() -> Arc<fp_organize::apply::TrashFn<'static>> {
     match trash_override() {
-        Some(dir) => {
-            Arc::new(move |p: &Path| fp_fs::trash::move_to_folder(&dir, p))
-        }
+        Some(dir) => Arc::new(move |p: &Path| fp_fs::trash::move_to_folder(&dir, p)),
         None => Arc::new(fp_fs::trash::move_to_trash),
     }
 }

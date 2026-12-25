@@ -275,7 +275,8 @@ impl Store {
     /// Every remembered app size, by path.
     pub fn app_sizes_all(&self) -> StoreResult<HashMap<String, AppSizeRow>> {
         let conn = self.read();
-        let mut stmt = conn.prepare("SELECT path, bytes, fingerprint, measured_at FROM app_sizes")?;
+        let mut stmt =
+            conn.prepare("SELECT path, bytes, fingerprint, measured_at FROM app_sizes")?;
         let rows = stmt
             .query_map([], |r| {
                 Ok((

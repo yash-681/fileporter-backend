@@ -135,12 +135,14 @@ pub fn check_ready(store: &Store, sp: &StoredPlan, confirm_replace: bool) -> Res
     }
     // Fail closed on the user's protected paths, even ones added after the preview.
     let protected = crate::protect::Protected::load(store)?;
-    if let Some(it) = sp
-        .items
-        .iter()
-        .find(|i| i.policy != ConflictPolicy::Skip && protected.blocks_item(&i.src, i.dst.as_deref()))
-    {
-        let name = it.src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if let Some(it) = sp.items.iter().find(|i| {
+        i.policy != ConflictPolicy::Skip && protected.blocks_item(&i.src, i.dst.as_deref())
+    }) {
+        let name = it
+            .src
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
         return Err(AppError::new(
             ErrorCode::PathNotAllowed,
             format!("“{name}” is in or around something you protected, so nothing was changed. Preview again."),

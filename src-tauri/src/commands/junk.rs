@@ -5,9 +5,9 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use fp_core::dto::{
-    AppIcons, AppIconsRequest, AppsList, AppsPreviewRequest,
-    JunkApplyRequest, JunkApplyResult, JunkCancelResult, JunkHistory, JunkOptimizeResult, JunkPlan,
-    JunkPreviewRequest, JunkReasonCount, JunkStatus, JunkReleaseRequest, JunkSweepResult, JunkUndoRequest,
+    AppIcons, AppIconsRequest, AppsList, AppsPreviewRequest, JunkApplyRequest, JunkApplyResult,
+    JunkCancelResult, JunkHistory, JunkOptimizeResult, JunkPlan, JunkPreviewRequest,
+    JunkReasonCount, JunkReleaseRequest, JunkStatus, JunkSweepResult, JunkUndoRequest,
     JunkUndoResult, OrphanApp, OrphanScanSummary, SystemCleanRequest, SystemCleanResult,
     SystemJunkItem, SystemJunkSummary,
 };
@@ -180,7 +180,12 @@ pub async fn junk_preview(
 pub async fn apps_list(state: State<'_, AppState>) -> AppResult<AppsList> {
     let store = state.store.clone();
     let job = state.junk_jobs.begin();
-    blocking(move || with_ctx(&store, |ctx| Ok(fp_organize::apps::list(&store, ctx, job.flag())))).await
+    blocking(move || {
+        with_ctx(&store, |ctx| {
+            Ok(fp_organize::apps::list(&store, ctx, job.flag()))
+        })
+    })
+    .await
 }
 
 /// Icons of installed apps as small PNG data URLs (separate from `apps_list` so the list is not delayed).
@@ -214,7 +219,9 @@ pub async fn junk_apply(
     blocking(move || {
         with_ctx(&store, |ctx| {
             let op = ids::new_id(ids::OPERATION);
-            let sink = with_mover(with_review(Sink::new(ctx.policy, &qdir, &op, &*trash).map_err(sink_err)?));
+            let sink = with_mover(with_review(
+                Sink::new(ctx.policy, &qdir, &op, &*trash).map_err(sink_err)?,
+            ));
             let out = junk::apply(&store, &sink, &qdir, ctx, &req.plan_id, &op, job.flag());
             // What was measured is out of date now, whatever the outcome.
             let _ = store.junk_index_mark_all_stale();
@@ -236,7 +243,9 @@ pub async fn junk_undo(
     );
     blocking(move || {
         with_ctx(&store, |ctx| {
-            let sink = with_mover(with_review(Sink::new(ctx.policy, &qdir, "undo", &*trash).map_err(sink_err)?));
+            let sink = with_mover(with_review(
+                Sink::new(ctx.policy, &qdir, "undo", &*trash).map_err(sink_err)?,
+            ));
             let out = junk::undo(&store, &sink, &req.op_id);
             let _ = store.junk_index_mark_all_stale();
             out

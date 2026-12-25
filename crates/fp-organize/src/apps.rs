@@ -64,12 +64,19 @@ fn sizes(store: &Store, now: SystemTime, paths: &[PathBuf], cancel: &AtomicBool)
         .map(|(p, print)| {
             let row = known.get(p.to_string_lossy().as_ref())?;
             let age = now.checked_sub(row.measured_at)?;
-            let max = if row.fingerprint.is_empty() { FILES_SIZE_MAX_AGE } else { APP_SIZE_MAX_AGE };
+            let max = if row.fingerprint.is_empty() {
+                FILES_SIZE_MAX_AGE
+            } else {
+                APP_SIZE_MAX_AGE
+            };
             let same = print.as_deref() == Some(row.fingerprint.as_str());
             (same && (0..max).contains(&age)).then(|| row.clone())
         })
         .collect();
-    let mut out: Vec<u64> = rows.iter().map(|r| r.as_ref().map_or(0, |r| r.bytes)).collect();
+    let mut out: Vec<u64> = rows
+        .iter()
+        .map(|r| r.as_ref().map_or(0, |r| r.bytes))
+        .collect();
     let todo: Vec<usize> = (0..paths.len()).filter(|&i| rows[i].is_none()).collect();
     if todo.is_empty() {
         return out;
@@ -79,7 +86,11 @@ fn sizes(store: &Store, now: SystemTime, paths: &[PathBuf], cancel: &AtomicBool)
         out[i] = bytes;
         // Half a size is shown this once, never remembered.
         if let (true, Some(print)) = (whole, &prints[i]) {
-            rows[i] = Some(AppSizeRow { bytes, fingerprint: print.clone(), measured_at: now });
+            rows[i] = Some(AppSizeRow {
+                bytes,
+                fingerprint: print.clone(),
+                measured_at: now,
+            });
         }
     }
     let keep: Vec<(String, AppSizeRow)> = paths
@@ -96,7 +107,11 @@ fn sizes(store: &Store, now: SystemTime, paths: &[PathBuf], cancel: &AtomicBool)
 /// Every app the user can remove, with sizes and the files it leaves behind.
 pub fn list(store: &Store, ctx: &Ctx, cancel: &AtomicBool) -> AppsList {
     if !cfg!(target_os = "macos") {
-        return AppsList { supported: false, apps: Vec::new(), hidden: 0 };
+        return AppsList {
+            supported: false,
+            apps: Vec::new(),
+            hidden: 0,
+        };
     }
     let (bundles, hidden) = apps::discover_macos(&ctx.env.home);
     let rels: Vec<Vec<Related>> = bundles.iter().map(|b| related(ctx, b)).collect();
@@ -140,7 +155,11 @@ pub fn list(store: &Store, ctx: &Ctx, cancel: &AtomicBool) -> AppsList {
             files,
         });
     }
-    AppsList { supported: true, apps: out, hidden }
+    AppsList {
+        supported: true,
+        apps: out,
+        hidden,
+    }
 }
 
 /// Icons for the named apps (as small PNG data URLs). Unknown ids and apps without an icon are left out.
@@ -167,7 +186,10 @@ pub fn icons(ctx: &Ctx, app_ids: &[String]) -> Result<AppIcons, AppError> {
                         base64::engine::general_purpose::STANDARD.encode(png)
                     );
                     if let Ok(mut f) = found.lock() {
-                        f.push(AppIcon { app_id: b.id.clone(), data_url });
+                        f.push(AppIcon {
+                            app_id: b.id.clone(),
+                            data_url,
+                        });
                     }
                 }
             });
@@ -182,13 +204,21 @@ pub fn icons(ctx: &Ctx, app_ids: &[String]) -> Result<AppIcons, AppError> {
 /// the request only names an app id and file keys, never a path.
 pub fn preview(store: &Store, ctx: &Ctx, req: &AppsPreviewRequest) -> Result<JunkPlan, AppError> {
     if !cfg!(target_os = "macos") {
-        return Err(AppError::invalid_input("Removing apps is not available on this computer yet."));
+        return Err(AppError::invalid_input(
+            "Removing apps is not available on this computer yet.",
+        ));
     }
     if req.selections.is_empty() || req.selections.len() > MAX_APPS {
-        return Err(AppError::invalid_input(format!("Choose between 1 and {MAX_APPS} apps.")));
+        return Err(AppError::invalid_input(format!(
+            "Choose between 1 and {MAX_APPS} apps."
+        )));
     }
     let mut seen = HashSet::new();
-    if req.selections.iter().any(|s| !seen.insert(s.app_id.as_str())) {
+    if req
+        .selections
+        .iter()
+        .any(|s| !seen.insert(s.app_id.as_str()))
+    {
         return Err(AppError::invalid_input("Each app can be chosen once."));
     }
     let (bundles, _) = apps::discover_macos(&ctx.env.home);
@@ -201,7 +231,9 @@ pub fn preview(store: &Store, ctx: &Ctx, req: &AppsPreviewRequest) -> Result<Jun
             ));
         };
         if sel.keys.is_empty() {
-            return Err(AppError::invalid_input("Choose at least one item for each app."));
+            return Err(AppError::invalid_input(
+                "Choose at least one item for each app.",
+            ));
         }
         let rel = related(ctx, b);
         let wanted: HashSet<&str> = sel.keys.iter().map(String::as_str).collect();
@@ -255,24 +287,50 @@ mod tests {
             owner_probe: &owner_running,
         };
         let t = std::time::Instant::now();
-        let list = list(&Store::open_in_memory().unwrap(), &ctx, &AtomicBool::new(false));
-        println!("{} apps, {} hidden, in {:?}", list.apps.len(), list.hidden, t.elapsed());
+        let list = list(
+            &Store::open_in_memory().unwrap(),
+            &ctx,
+            &AtomicBool::new(false),
+        );
+        println!(
+            "{} apps, {} hidden, in {:?}",
+            list.apps.len(),
+            list.hidden,
+            t.elapsed()
+        );
         for a in list.apps.iter().take(40) {
-            println!("{:<28} {:>12} used {:?}d running {} files {}", a.name, a.bytes, a.used_days_ago, a.running, a.files.len());
+            println!(
+                "{:<28} {:>12} used {:?}d running {} files {}",
+                a.name,
+                a.bytes,
+                a.used_days_ago,
+                a.running,
+                a.files.len()
+            );
         }
-        let app = list.apps.iter().find(|a| !a.running && a.files.len() > 1).expect("an app");
+        let app = list
+            .apps
+            .iter()
+            .find(|a| !a.running && a.files.len() > 1)
+            .expect("an app");
         let store = Store::open_in_memory().unwrap();
         let keys: Vec<String> = app.files.iter().map(|f| f.key.clone()).collect();
         let plan = preview(
             &store,
             &ctx,
             &AppsPreviewRequest {
-                selections: vec![AppSelection { app_id: app.id.clone(), keys }],
+                selections: vec![AppSelection {
+                    app_id: app.id.clone(),
+                    keys,
+                }],
                 handling: None,
             },
         )
         .unwrap();
-        println!("preview {}: {} items, {} bytes, skipped {}", app.name, plan.item_count, plan.total_bytes, plan.groups[0].skipped_count);
+        println!(
+            "preview {}: {} items, {} bytes, skipped {}",
+            app.name, plan.item_count, plan.total_bytes, plan.groups[0].skipped_count
+        );
         assert!(plan.item_count >= 1);
     }
 
@@ -311,21 +369,51 @@ mod tests {
         let cancel = AtomicBool::new(false);
         let store = Store::open_in_memory().unwrap();
         let l = list(&store, &ctx, &cancel);
-        let me = l.apps.iter().find(|a| a.id == id).expect("test app is listed");
+        let me = l
+            .apps
+            .iter()
+            .find(|a| a.id == id)
+            .expect("test app is listed");
         println!("listed {:?}: {} files", me.name, me.files.len());
         let keys = me.files.iter().map(|f| f.key.clone()).collect();
-        let plan = preview(&store, &ctx, &AppsPreviewRequest { selections: vec![AppSelection { app_id: id.clone(), keys }], handling: None }).unwrap();
+        let plan = preview(
+            &store,
+            &ctx,
+            &AppsPreviewRequest {
+                selections: vec![AppSelection {
+                    app_id: id.clone(),
+                    keys,
+                }],
+                handling: None,
+            },
+        )
+        .unwrap();
         let q = tempfile::tempdir().unwrap();
         let trash = |p: &Path| fp_fs::trash::move_to_trash(p);
         let sink = Sink::new(&policy, q.path(), "selftest", &trash).unwrap();
-        let r = apply(&store, &sink, q.path(), &ctx, &plan.plan_id, "selftest", &cancel).unwrap();
-        println!("applied: moved {} trashed {} bytes failed {}", r.moved, r.trashed_bytes, r.failed);
+        let r = apply(
+            &store,
+            &sink,
+            q.path(),
+            &ctx,
+            &plan.plan_id,
+            "selftest",
+            &cancel,
+        )
+        .unwrap();
+        println!(
+            "applied: moved {} trashed {} bytes failed {}",
+            r.moved, r.trashed_bytes, r.failed
+        );
         assert_eq!((r.moved, r.failed, r.skipped), (2, 0, 0));
         assert!(!app.exists() && !cache.exists(), "gone from their places");
         let u = undo(&store, &sink, "selftest").unwrap();
         println!("undo: restored {}", u.restored);
         assert_eq!(u.restored, 2);
-        assert!(app.join("Contents/blob").exists() && cache.join("c").exists(), "back where they were");
+        assert!(
+            app.join("Contents/blob").exists() && cache.join("c").exists(),
+            "back where they were"
+        );
         // Clean up what this test made.
         // SAFE: test removes the throwaway app it created itself
         std::fs::remove_dir_all(&app).unwrap();
@@ -358,7 +446,10 @@ mod tests {
         // Deep inside, where nothing cheap can tell: the remembered sizes are used.
         std::fs::write(app.join("Contents/Resources/big"), vec![1u8; 80_000]).unwrap();
         std::fs::write(cache.join("c"), vec![1u8; 60_000]).unwrap();
-        assert_eq!(sizes(&store, now + Duration::from_secs(60), &paths, &go), first);
+        assert_eq!(
+            sizes(&store, now + Duration::from_secs(60), &paths, &go),
+            first
+        );
         // Its files are measured again after a few minutes, the app is not.
         let later = sizes(&store, now + Duration::from_secs(11 * 60), &paths, &go);
         assert!(later[0] == first[0] && later[1] >= 60_000, "{later:?}");
@@ -381,7 +472,12 @@ mod tests {
         std::fs::create_dir_all(app.join("Contents")).unwrap();
         std::fs::write(app.join("Contents/x"), vec![1u8; 9000]).unwrap();
         let store = Store::open_in_memory().unwrap();
-        sizes(&store, SystemTime::now(), std::slice::from_ref(&app), &AtomicBool::new(true));
+        sizes(
+            &store,
+            SystemTime::now(),
+            std::slice::from_ref(&app),
+            &AtomicBool::new(true),
+        );
         assert!(store.app_sizes_all().unwrap().is_empty());
     }
 
@@ -398,9 +494,15 @@ mod tests {
             owner_probe: &owner_running,
         };
         let store = Store::open_in_memory().unwrap();
-        let req = |sel: Vec<AppSelection>| AppsPreviewRequest { selections: sel, handling: None };
+        let req = |sel: Vec<AppSelection>| AppsPreviewRequest {
+            selections: sel,
+            handling: None,
+        };
         assert!(preview(&store, &ctx, &req(vec![])).is_err());
-        let ghost = AppSelection { app_id: "com.no.such.app".into(), keys: vec!["/etc".into()] };
+        let ghost = AppSelection {
+            app_id: "com.no.such.app".into(),
+            keys: vec!["/etc".into()],
+        };
         assert!(preview(&store, &ctx, &req(vec![ghost.clone()])).is_err());
         assert!(preview(&store, &ctx, &req(vec![ghost.clone(), ghost])).is_err());
     }

@@ -240,16 +240,9 @@ impl Policy {
             subtree.push(h(r"AppData\Roaming\Microsoft\Protect"));
         } else {
             exact.extend(
-                [
-                    "/",
-                    "/Users",
-                    "/private/var",
-                    "/var",
-                    "/Volumes",
-                    "/home",
-                ]
-                .iter()
-                .map(PathBuf::from),
+                ["/", "/Users", "/private/var", "/var", "/Volumes", "/home"]
+                    .iter()
+                    .map(PathBuf::from),
             );
             exact.push(h("Library"));
             subtree.extend(
@@ -321,7 +314,10 @@ impl Policy {
             user: Vec::new(),
             app_dirs: if cfg!(target_os = "macos") {
                 let mut v = vec![PathBuf::from("/Applications"), home.join("Applications")];
-                let canon: Vec<PathBuf> = v.iter().filter_map(|p| crate::paths::canonicalize(p).ok()).collect();
+                let canon: Vec<PathBuf> = v
+                    .iter()
+                    .filter_map(|p| crate::paths::canonicalize(p).ok())
+                    .collect();
                 for c in canon {
                     if !v.contains(&c) {
                         v.push(c);
@@ -337,10 +333,12 @@ impl Policy {
     /// `target` is an app bundle (`X.app`) sitting directly in an app install folder, or in a
     /// vendor folder directly inside one, with `rule_root` being exactly that folder.
     fn is_app_bundle_target(&self, rule_root: &Path, target: &Path) -> bool {
-        let named_app = target.extension().is_some_and(|e| e.eq_ignore_ascii_case("app"));
-        let direct = target
-            .parent()
-            .is_some_and(|p| prefix_match(p, rule_root, self.case_insensitive).is_some_and(|r| r.is_empty()));
+        let named_app = target
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("app"));
+        let direct = target.parent().is_some_and(|p| {
+            prefix_match(p, rule_root, self.case_insensitive).is_some_and(|r| r.is_empty())
+        });
         let root_ok = self.app_dirs.iter().any(|d| {
             prefix_match(rule_root, d, self.case_insensitive).is_some_and(|r| r.len() <= 1)
         });
@@ -588,14 +586,18 @@ fn app_display_name_impl(owner: &str) -> Option<String> {
         .args(["info", "-only", "name", "-app", owner])
         .output()
         .ok()?;
-    o.status.success().then(|| parse_lsappinfo_name(&String::from_utf8_lossy(&o.stdout))).flatten()
+    o.status
+        .success()
+        .then(|| parse_lsappinfo_name(&String::from_utf8_lossy(&o.stdout)))
+        .flatten()
 }
 
 #[cfg(windows)]
 fn app_display_name_impl(owner: &str) -> Option<String> {
     let base = owner.strip_suffix(".exe").unwrap_or(owner);
     let mut c = base.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str())
+    c.next()
+        .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]
@@ -641,7 +643,10 @@ mod tests {
             "/Users/someone/Library/Safari/History.db",
             "/Users/someone/Library/Application Support/AddressBook",
         ] {
-            assert!(p.is_protected(Path::new(path)), "{path} should be protected");
+            assert!(
+                p.is_protected(Path::new(path)),
+                "{path} should be protected"
+            );
         }
     }
 
@@ -660,11 +665,22 @@ mod tests {
             "/private/var/folders/zz/T/x",
             "/Users/someone/Library/Caches/com.example.app",
         ] {
-            assert!(!p.is_protected(Path::new(path)), "{path} should be cleanable");
+            assert!(
+                !p.is_protected(Path::new(path)),
+                "{path} should be cleanable"
+            );
         }
         // Siblings of the carve-outs are not.
-        for path in ["/Library/Preferences", "/Library/LaunchDaemons", "/private/var/db", "/private/var/root"] {
-            assert!(p.is_protected(Path::new(path)), "{path} should stay protected");
+        for path in [
+            "/Library/Preferences",
+            "/Library/LaunchDaemons",
+            "/private/var/db",
+            "/private/var/root",
+        ] {
+            assert!(
+                p.is_protected(Path::new(path)),
+                "{path} should stay protected"
+            );
         }
     }
 
@@ -679,15 +695,26 @@ mod tests {
 
     #[test]
     fn verbatim_prefix_is_stripped() {
-        assert_eq!(strip_verbatim(Path::new(r"\\?\C:\a\b")), PathBuf::from(r"C:\a\b"));
-        assert_eq!(strip_verbatim(Path::new(r"\\?\UNC\s\x")), PathBuf::from(r"\\s\x"));
+        assert_eq!(
+            strip_verbatim(Path::new(r"\\?\C:\a\b")),
+            PathBuf::from(r"C:\a\b")
+        );
+        assert_eq!(
+            strip_verbatim(Path::new(r"\\?\UNC\s\x")),
+            PathBuf::from(r"\\s\x")
+        );
         assert_eq!(strip_verbatim(Path::new("/a/b")), PathBuf::from("/a/b"));
     }
 
     #[cfg(windows)]
     #[test]
     fn verbatim_and_plain_paths_match() {
-        assert!(prefix_match(Path::new(r"\\?\C:\Users\x\a"), Path::new(r"C:\Users\X"), true).is_some());
+        assert!(prefix_match(
+            Path::new(r"\\?\C:\Users\x\a"),
+            Path::new(r"C:\Users\X"),
+            true
+        )
+        .is_some());
     }
 
     struct Fx {
@@ -952,7 +979,10 @@ mod tests {
 
     #[test]
     fn lsappinfo_name_parsing() {
-        assert_eq!(parse_lsappinfo_name("\"LSDisplayName\"=\"Finder\"\n").as_deref(), Some("Finder"));
+        assert_eq!(
+            parse_lsappinfo_name("\"LSDisplayName\"=\"Finder\"\n").as_deref(),
+            Some("Finder")
+        );
         assert_eq!(parse_lsappinfo_name("\"LSDisplayName\"=\"\"\n"), None);
         assert_eq!(parse_lsappinfo_name("nothing here"), None);
     }

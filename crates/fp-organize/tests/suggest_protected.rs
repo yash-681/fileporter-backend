@@ -54,20 +54,44 @@ fn fx_with(files: &[(&str, &[u8])], aged: bool) -> Fx {
     let store = Store::open_in_memory().unwrap();
     let folder = store.folder_grant(&root, "Downloads").unwrap();
     let scan_id = fp_core::ids::new_id("scan");
-    store.scan_create(&scan_id, "op-scan", &folder.id, false).unwrap();
+    store
+        .scan_create(&scan_id, "op-scan", &folder.id, false)
+        .unwrap();
     let mut found = vec![];
-    fp_fs::scan(&root, &Default::default(), &|| false, &mut |f| found.push(f), &mut |_| {}).unwrap();
+    fp_fs::scan(
+        &root,
+        &Default::default(),
+        &|| false,
+        &mut |f| found.push(f),
+        &mut |_| {},
+    )
+    .unwrap();
     store.files_insert(&scan_id, &found).unwrap();
     store
-        .scan_complete(&scan_id, ScanCounts { files: found.len() as u32, folders: 0, bytes: 0, skipped: 0, ..Default::default() })
+        .scan_complete(
+            &scan_id,
+            ScanCounts {
+                files: found.len() as u32,
+                folders: 0,
+                bytes: 0,
+                skipped: 0,
+                ..Default::default()
+            },
+        )
         .unwrap();
-    Fx { _dir: dir, root, store, scan_id }
+    Fx {
+        _dir: dir,
+        root,
+        store,
+        scan_id,
+    }
 }
 
 fn protect(f: &Fx, rel: &str) {
-    f.store.protected_path_add(f.root.join(rel).to_str().unwrap(), "2026-01-01T00:00:00Z").unwrap();
+    f.store
+        .protected_path_add(f.root.join(rel).to_str().unwrap(), "2026-01-01T00:00:00Z")
+        .unwrap();
 }
-
 
 const MB: usize = 1_100_000;
 
@@ -79,7 +103,10 @@ fn list(f: &Fx, limit: u32) -> SuggestionsPage {
             kinds: Some(vec![SuggestionKind::Large]),
             large_file_bytes: Some(1_000_000),
             older_than_days: None,
-            page: PageRequest { cursor: None, limit: Some(limit) },
+            page: PageRequest {
+                cursor: None,
+                limit: Some(limit),
+            },
         },
     )
     .unwrap()
@@ -88,7 +115,13 @@ fn list(f: &Fx, limit: u32) -> SuggestionsPage {
 #[test]
 fn suggestions_leave_out_protected_files_and_totals_match() {
     let big = vec![1u8; MB];
-    let f = fx(&[("a.bin", &big), ("b.bin", &big), ("keep/c.bin", &big), ("keep/d.bin", &big), ("e.bin", &big)]);
+    let f = fx(&[
+        ("a.bin", &big),
+        ("b.bin", &big),
+        ("keep/c.bin", &big),
+        ("keep/d.bin", &big),
+        ("e.bin", &big),
+    ]);
     assert_eq!(list(&f, 50).totals[0].count, 5);
 
     protect(&f, "b.bin");
@@ -107,9 +140,19 @@ fn suggestions_leave_out_protected_files_and_totals_match() {
 
     let t = suggest::totals(
         &f.store,
-        &SuggestionsTotalsRequest { scan_ids: vec![f.scan_id.clone()], large_file_bytes: Some(1_000_000), older_than_days: None },
+        &SuggestionsTotalsRequest {
+            scan_ids: vec![f.scan_id.clone()],
+            large_file_bytes: Some(1_000_000),
+            older_than_days: None,
+        },
     )
     .unwrap();
-    let large = t[0].totals.as_ref().unwrap().iter().find(|x| x.kind == SuggestionKind::Large).unwrap();
+    let large = t[0]
+        .totals
+        .as_ref()
+        .unwrap()
+        .iter()
+        .find(|x| x.kind == SuggestionKind::Large)
+        .unwrap();
     assert_eq!(large.count, 2);
 }

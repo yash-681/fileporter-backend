@@ -79,7 +79,13 @@ pub fn icon_png(app: &Path, px: u32) -> Option<Vec<u8>> {
         .and_then(|v| v.as_string())
         .map(str::to_owned)
         .filter(|n| !n.is_empty() && !n.contains(['/', '\\']))
-        .map(|n| if n.to_lowercase().ends_with(".icns") { n } else { format!("{n}.icns") });
+        .map(|n| {
+            if n.to_lowercase().ends_with(".icns") {
+                n
+            } else {
+                format!("{n}.icns")
+            }
+        });
     let icns = named
         .map(|n| res.join(n))
         .filter(|p| p.is_file())
@@ -93,7 +99,10 @@ pub fn icon_png(app: &Path, px: u32) -> Option<Vec<u8>> {
                 .collect();
             all.sort();
             all.iter()
-                .find(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("AppIcon")))
+                .find(|p| {
+                    p.file_name()
+                        .is_some_and(|n| n.to_string_lossy().starts_with("AppIcon"))
+                })
                 .or(all.first())
                 .cloned()
         })?;
@@ -176,7 +185,9 @@ pub fn discover_in(dirs: &[PathBuf]) -> (Vec<AppBundle>, u32) {
                 path: p,
             });
         };
-        let Ok(rd) = std::fs::read_dir(dir) else { continue };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            continue;
+        };
         for e in rd.filter_map(Result::ok) {
             let p = e.path();
             let Ok(t) = e.file_type() else { continue };
@@ -267,7 +278,8 @@ fn parse_mdls_date(s: &str) -> Option<SystemTime> {
 pub fn last_activity_macos(home: &Path, id: &str) -> Option<SystemTime> {
     let lib = home.join("Library");
     [
-        lib.join("Saved Application State").join(format!("{id}.savedState")),
+        lib.join("Saved Application State")
+            .join(format!("{id}.savedState")),
         lib.join("Preferences").join(format!("{id}.plist")),
     ]
     .iter()
@@ -303,21 +315,66 @@ pub fn related_macos(home: &Path, app: &AppBundle) -> Vec<Related> {
     let mut want: Vec<(PathBuf, String, &'static str, bool)> = vec![
         (lib.join("Caches"), id.into(), "Temporary cache", true),
         (lib.join("HTTPStorages"), id.into(), "Web storage", true),
-        (lib.join("HTTPStorages"), format!("{id}.binarycookies"), "Web storage", true),
-        (lib.join("Cookies"), format!("{id}.binarycookies"), "Cookies", true),
-        (lib.join("Saved Application State"), format!("{id}.savedState"), "Saved window state", true),
-        (lib.join("Preferences"), format!("{id}.plist"), "Preferences", true),
+        (
+            lib.join("HTTPStorages"),
+            format!("{id}.binarycookies"),
+            "Web storage",
+            true,
+        ),
+        (
+            lib.join("Cookies"),
+            format!("{id}.binarycookies"),
+            "Cookies",
+            true,
+        ),
+        (
+            lib.join("Saved Application State"),
+            format!("{id}.savedState"),
+            "Saved window state",
+            true,
+        ),
+        (
+            lib.join("Preferences"),
+            format!("{id}.plist"),
+            "Preferences",
+            true,
+        ),
         (lib.join("Logs"), id.into(), "Logs", true),
         (lib.join("WebKit"), id.into(), "Web data", true),
-        (lib.join("LaunchAgents"), format!("{id}.plist"), "Opens at login", true),
-        (lib.join("Application Support"), id.into(), "Settings and local data", false),
-        (lib.join("Containers"), id.into(), "Settings and local data", false),
+        (
+            lib.join("LaunchAgents"),
+            format!("{id}.plist"),
+            "Opens at login",
+            true,
+        ),
+        (
+            lib.join("Application Support"),
+            id.into(),
+            "Settings and local data",
+            false,
+        ),
+        (
+            lib.join("Containers"),
+            id.into(),
+            "Settings and local data",
+            false,
+        ),
         (lib.join("Application Scripts"), id.into(), "Scripts", false),
     ];
     if name_ok(&app.name) {
-        want.push((lib.join("Application Support"), app.name.clone(), "Settings and local data", false));
+        want.push((
+            lib.join("Application Support"),
+            app.name.clone(),
+            "Settings and local data",
+            false,
+        ));
         want.push((lib.join("Logs"), app.name.clone(), "Logs", false));
-        want.push((lib.join("Caches"), app.name.clone(), "Temporary cache", false));
+        want.push((
+            lib.join("Caches"),
+            app.name.clone(),
+            "Temporary cache",
+            false,
+        ));
     }
     for (dir, name, kind, ready) in want {
         let p = dir.join(&name);
@@ -325,7 +382,12 @@ pub fn related_macos(home: &Path, app: &AppBundle) -> Vec<Related> {
         if std::fs::symlink_metadata(&p).is_ok_and(|m| !m.file_type().is_symlink())
             && !out.iter().any(|r| r.path == p)
         {
-            out.push(Related { kind, path: p, root: dir, ready });
+            out.push(Related {
+                kind,
+                path: p,
+                root: dir,
+                ready,
+            });
         }
     }
     // Group containers are named "<team>.<group.bundle.id>".
@@ -335,7 +397,12 @@ pub fn related_macos(home: &Path, app: &AppBundle) -> Vec<Related> {
             let n = e.file_name().to_string_lossy().into_owned();
             let own = n == id || n.ends_with(&format!(".{id}"));
             if own && e.file_type().is_ok_and(|t| t.is_dir() && !t.is_symlink()) {
-                out.push(Related { kind: "Sign-in and shared data", path: e.path(), root: gc.clone(), ready: false });
+                out.push(Related {
+                    kind: "Sign-in and shared data",
+                    path: e.path(),
+                    root: gc.clone(),
+                    ready: false,
+                });
             }
         }
     }
@@ -378,7 +445,11 @@ pub fn bundle_fingerprint(app: &Path) -> Option<String> {
         "Contents/Frameworks",
         "Contents/Resources",
     ] {
-        let at = if part.is_empty() { app.to_path_buf() } else { app.join(part) };
+        let at = if part.is_empty() {
+            app.to_path_buf()
+        } else {
+            app.join(part)
+        };
         match std::fs::symlink_metadata(at) {
             Ok(m) => {
                 #[cfg(unix)]
@@ -396,15 +467,20 @@ pub fn bundle_fingerprint(app: &Path) -> Option<String> {
 
 /// Size of each path, measured in parallel (apps are big; this is the slow part).
 pub fn measure_all(paths: &[PathBuf], cancel: &AtomicBool) -> Vec<u64> {
-    measure_each(paths, cancel).into_iter().map(|(bytes, _)| bytes).collect()
+    measure_each(paths, cancel)
+        .into_iter()
+        .map(|(bytes, _)| bytes)
+        .collect()
 }
 
 /// Like [`measure_all`], and whether each size is the whole of it (nothing unreadable, not cut short).
 pub fn measure_each(paths: &[PathBuf], cancel: &AtomicBool) -> Vec<(u64, bool)> {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let whole: Vec<AtomicBool> = paths.iter().map(|_| AtomicBool::new(false)).collect();
-    let sizes: Vec<std::sync::atomic::AtomicU64> =
-        paths.iter().map(|_| std::sync::atomic::AtomicU64::new(0)).collect();
+    let sizes: Vec<std::sync::atomic::AtomicU64> = paths
+        .iter()
+        .map(|_| std::sync::atomic::AtomicU64::new(0))
+        .collect();
     let workers = paths.len().clamp(1, 8);
     std::thread::scope(|s| {
         for _ in 0..workers {
@@ -413,7 +489,10 @@ pub fn measure_each(paths: &[PathBuf], cancel: &AtomicBool) -> Vec<(u64, bool)> 
                 let Some(p) = paths.get(i) else { break };
                 let m = measure_path(p, cancel);
                 sizes[i].store(m.bytes, std::sync::atomic::Ordering::Relaxed);
-                whole[i].store(!m.partial && !m.cancelled, std::sync::atomic::Ordering::Relaxed);
+                whole[i].store(
+                    !m.partial && !m.cancelled,
+                    std::sync::atomic::Ordering::Relaxed,
+                );
             });
         }
     });
@@ -421,7 +500,10 @@ pub fn measure_each(paths: &[PathBuf], cancel: &AtomicBool) -> Vec<(u64, bool)> 
         .iter()
         .zip(&whole)
         .map(|(a, w)| {
-            (a.load(std::sync::atomic::Ordering::Relaxed), w.load(std::sync::atomic::Ordering::Relaxed))
+            (
+                a.load(std::sync::atomic::Ordering::Relaxed),
+                w.load(std::sync::atomic::Ordering::Relaxed),
+            )
         })
         .collect()
 }
@@ -438,7 +520,9 @@ mod tests {
         d.insert("CFBundleIdentifier".into(), id.into());
         d.insert("CFBundleName".into(), name.into());
         d.insert("CFBundleShortVersionString".into(), "1.2".into());
-        plist::Value::Dictionary(d).to_file_xml(app.join("Contents/Info.plist")).unwrap();
+        plist::Value::Dictionary(d)
+            .to_file_xml(app.join("Contents/Info.plist"))
+            .unwrap();
         fs::write(app.join("Contents/blob"), vec![0u8; 4096]).unwrap();
         app
     }
@@ -448,15 +532,37 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         make_app(t.path(), "Spotify.app", "com.spotify.client", "Spotify");
         make_app(t.path(), "Safari.app", "com.apple.Safari", "Safari");
-        make_app(t.path(), "Keynote.app", "com.apple.iWork.Keynote", "Keynote");
+        make_app(
+            t.path(),
+            "Keynote.app",
+            "com.apple.iWork.Keynote",
+            "Keynote",
+        );
         make_app(t.path(), "FilePorter.app", SELF_BUNDLE, "FilePorter");
-        make_app(t.path(), "1Password.app", "com.1password.1password", "1Password");
+        make_app(
+            t.path(),
+            "1Password.app",
+            "com.1password.1password",
+            "1Password",
+        );
         fs::create_dir_all(t.path().join("Adobe")).unwrap();
-        make_app(&t.path().join("Adobe"), "Photoshop.app", "com.adobe.photoshop", "Photoshop");
+        make_app(
+            &t.path().join("Adobe"),
+            "Photoshop.app",
+            "com.adobe.photoshop",
+            "Photoshop",
+        );
         fs::create_dir_all(t.path().join("Broken.app")).unwrap();
         let (apps, hidden) = discover_in(&[t.path().to_path_buf()]);
         let ids: Vec<_> = apps.iter().map(|a| a.id.as_str()).collect();
-        assert_eq!(ids, ["com.apple.iWork.Keynote", "com.adobe.photoshop", "com.spotify.client"]);
+        assert_eq!(
+            ids,
+            [
+                "com.apple.iWork.Keynote",
+                "com.adobe.photoshop",
+                "com.spotify.client"
+            ]
+        );
         assert_eq!(hidden, 3, "Safari, FilePorter and 1Password are left out");
         let ps = apps.iter().find(|a| a.id == "com.adobe.photoshop").unwrap();
         assert_eq!(ps.root, t.path().join("Adobe"));
@@ -519,7 +625,11 @@ mod tests {
         fs::create_dir_all(home.join("Library/Application Support/Zed")).unwrap();
         let (found, _) = discover_in(std::slice::from_ref(&apps));
         let rel = related_macos(&home, &found[0]);
-        assert_eq!(rel.len(), 1, "a 3-letter name only matches by bundle id: {rel:?}");
+        assert_eq!(
+            rel.len(),
+            1,
+            "a 3-letter name only matches by bundle id: {rel:?}"
+        );
         // A longer name can match, but only as something to review, never pre-selected.
         make_app(&apps, "Codex.app", "com.example.codex", "Codex");
         fs::create_dir_all(home.join("Library/Application Support/Codex")).unwrap();
@@ -542,7 +652,8 @@ mod tests {
         fs::create_dir_all(home.join("Library/Caches")).unwrap();
         let elsewhere = t.path().join("elsewhere");
         fs::create_dir_all(&elsewhere).unwrap();
-        std::os::unix::fs::symlink(&elsewhere, home.join("Library/Caches/com.spotify.client")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, home.join("Library/Caches/com.spotify.client"))
+            .unwrap();
         let (found, _) = discover_in(&[apps]);
         assert_eq!(related_macos(&home, &found[0]).len(), 1);
     }
@@ -551,11 +662,18 @@ mod tests {
     fn mdls_dates_parse_and_missing_is_unknown() {
         let v = parse_mdls_dates("2026-06-07 09:26:42 +0000\0(null)\0", 3);
         assert_eq!(v.len(), 3);
-        let t = v[0].unwrap().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs();
+        let t = v[0]
+            .unwrap()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
         assert_eq!(t, 1_780_824_402, "2026-06-07T09:26:42Z");
         assert!(v[1].is_none() && v[2].is_none());
         let z = parse_mdls_date("2026-06-07 09:26:42 +0530").unwrap();
-        assert_eq!(z.duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs(), t - 19_800);
+        assert_eq!(
+            z.duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs(),
+            t - 19_800
+        );
     }
 
     #[test]
@@ -573,18 +691,49 @@ mod tests {
         fs::create_dir_all(apps.join("Vendor")).unwrap();
         let vendor = make_app(&apps.join("Vendor"), "Tool.app", "com.vendor.tool", "Tool");
         fs::create_dir_all(apps.join("Vendor/Deep")).unwrap();
-        let deep = make_app(&apps.join("Vendor/Deep"), "Deep.app", "com.vendor.deep", "Deep");
+        let deep = make_app(
+            &apps.join("Vendor/Deep"),
+            "Deep.app",
+            "com.vendor.deep",
+            "Deep",
+        );
         let p = Policy::with_home(&home);
         assert!(p.check_target(&apps, &ok).is_ok());
         assert!(p.check_target(&apps.join("Vendor"), &vendor).is_ok());
-        assert_eq!(p.check_target(&apps, &safari), Err(Refusal::Protected), "system apps stay");
-        assert_eq!(p.check_target(&apps, &selfapp), Err(Refusal::Protected), "never itself");
-        assert_eq!(p.check_target(&apps, &noplist), Err(Refusal::Protected), "not a real bundle");
+        assert_eq!(
+            p.check_target(&apps, &safari),
+            Err(Refusal::Protected),
+            "system apps stay"
+        );
+        assert_eq!(
+            p.check_target(&apps, &selfapp),
+            Err(Refusal::Protected),
+            "never itself"
+        );
+        assert_eq!(
+            p.check_target(&apps, &noplist),
+            Err(Refusal::Protected),
+            "not a real bundle"
+        );
         // ~/Applications is the user's own folder, so ordinary rules apply there; the real
         // /Applications only ever gives up app bundles.
-        assert!(p.check_target(Path::new("/Applications"), Path::new("/Applications/Utilities")).is_err(), "only .app bundles");
+        assert!(
+            p.check_target(
+                Path::new("/Applications"),
+                Path::new("/Applications/Utilities")
+            )
+            .is_err(),
+            "only .app bundles"
+        );
         let _ = &deep; // ~/Applications is the user's own folder; deeper levels only matter under /Applications
-        assert!(p.check_target(Path::new("/Applications/Utilities/Sub"), Path::new("/Applications/Utilities/Sub/X.app")).is_err(), "two folders down is out");
+        assert!(
+            p.check_target(
+                Path::new("/Applications/Utilities/Sub"),
+                Path::new("/Applications/Utilities/Sub/X.app")
+            )
+            .is_err(),
+            "two folders down is out"
+        );
         // The folder itself and a wrong root are refused.
         assert!(p.check_target(&home, &apps).is_err());
         assert!(p.check_target(&home.join("Library"), &ok).is_err());
@@ -597,8 +746,18 @@ mod tests {
         assert_eq!(q.check_target(&apps, &ok), Err(Refusal::UserProtected));
         // The real /Applications accepts a bundle only if it is a real, non-system app.
         let real = Policy::with_home(&home);
-        assert!(real.check_target(Path::new("/Applications"), Path::new("/Applications/Safari.app")).is_err());
-        assert!(real.check_target(Path::new("/Applications"), Path::new("/Applications/Nope.app")).is_err());
+        assert!(real
+            .check_target(
+                Path::new("/Applications"),
+                Path::new("/Applications/Safari.app")
+            )
+            .is_err());
+        assert!(real
+            .check_target(
+                Path::new("/Applications"),
+                Path::new("/Applications/Nope.app")
+            )
+            .is_err());
     }
 
     #[test]

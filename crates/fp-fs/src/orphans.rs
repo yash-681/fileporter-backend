@@ -366,7 +366,8 @@ const LIBRARY_CACHE_PARTS: &[&str] = &[
 ];
 
 /// Shown with a leftover that looks like a library cache.
-pub const LIBRARY_CACHE_NOTE: &str = "Looks like a library cache, not an app. Usually rebuilt when needed; check before removing.";
+pub const LIBRARY_CACHE_NOTE: &str =
+    "Looks like a library cache, not an app. Usually rebuilt when needed; check before removing.";
 
 /// Does `id` look like a library or tool cache rather than a leftover app?
 pub fn looks_like_library_cache(id: &str) -> bool {
@@ -464,7 +465,9 @@ pub fn spotlight_bundle(id: &str) -> Seen {
     loop {
         match child.try_wait() {
             Ok(Some(st)) if st.success() => {
-                return reader.join().map_or(Seen::Unavailable, |o| parse_mdfind(&o));
+                return reader
+                    .join()
+                    .map_or(Seen::Unavailable, |o| parse_mdfind(&o));
             }
             Ok(Some(_)) | Err(_) => return Seen::Unavailable,
             Ok(None) if std::time::Instant::now() >= deadline => {
@@ -493,12 +496,17 @@ const MAX_CONSECUTIVE_FAILURES: u32 = 2;
 /// a leftover and is dropped. "Not found" is recorded as extra evidence only when the check
 /// is known to work (it finds [`SPOTLIGHT_CANARY`]). If it cannot run, the folder scan
 /// stands, and the candidate says so.
-pub fn second_check(apps: Vec<OrphanApp>, probe: &dyn Fn(&str) -> Seen, cancel: &AtomicBool) -> Vec<OrphanApp> {
+pub fn second_check(
+    apps: Vec<OrphanApp>,
+    probe: &dyn Fn(&str) -> Seen,
+    cancel: &AtomicBool,
+) -> Vec<OrphanApp> {
     let mut working: Option<bool> = None;
     let mut failures = 0u32;
     let mut out = Vec::with_capacity(apps.len());
     for mut a in apps {
-        if cancel.load(std::sync::atomic::Ordering::Relaxed) || failures >= MAX_CONSECUTIVE_FAILURES {
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) || failures >= MAX_CONSECUTIVE_FAILURES
+        {
             a.evidence.push(UNASKED.to_string());
             out.push(a);
             continue;
@@ -515,7 +523,8 @@ pub fn second_check(apps: Vec<OrphanApp>, probe: &dyn Fn(&str) -> Seen, cancel: 
             Seen::Found => continue,
             Seen::NotFound => {
                 failures = 0;
-                a.evidence.push("Spotlight also finds no installed app with this id".to_string());
+                a.evidence
+                    .push("Spotlight also finds no installed app with this id".to_string());
             }
             Seen::Unavailable => {
                 failures += 1;
@@ -987,7 +996,9 @@ mod tests {
 
     #[test]
     fn library_caches_are_labelled_and_real_apps_are_not() {
-        assert!(looks_like_library_cache("com.onevcat.Kingfisher.ImageCache.default"));
+        assert!(looks_like_library_cache(
+            "com.onevcat.Kingfisher.ImageCache.default"
+        ));
         assert!(looks_like_library_cache("com.hackemist.SDImageCache"));
         assert!(looks_like_library_cache("com.vercel.cli"));
         assert!(!looks_like_library_cache("com.tinyspeck.slackmacgap"));
@@ -997,12 +1008,23 @@ mod tests {
     #[test]
     fn leftover_results_carry_the_library_cache_label() {
         let (_t, h) = home();
-        put(&h, "Library/Caches/com.onevcat.Kingfisher.ImageCache.default", 100, 90);
+        put(
+            &h,
+            "Library/Caches/com.onevcat.Kingfisher.ImageCache.default",
+            100,
+            90,
+        );
         put(&h, "Library/Caches/com.gone.realapp", 100, 90);
         let apps = run(&h, &["com.keep.me"]);
-        let k = apps.iter().find(|a| a.id.to_ascii_lowercase().contains("kingfisher")).expect("kingfisher listed");
+        let k = apps
+            .iter()
+            .find(|a| a.id.to_ascii_lowercase().contains("kingfisher"))
+            .expect("kingfisher listed");
         assert!(k.evidence.iter().any(|e| e == LIBRARY_CACHE_NOTE));
-        let r = apps.iter().find(|a| a.id == "com.gone.realapp").expect("real app listed");
+        let r = apps
+            .iter()
+            .find(|a| a.id == "com.gone.realapp")
+            .expect("real app listed");
         assert!(!r.evidence.iter().any(|e| e == LIBRARY_CACHE_NOTE));
     }
 
@@ -1011,8 +1033,14 @@ mod tests {
         let h = Path::new("/home/x");
         for (dir, _) in mac_dirs(h) {
             let d = dir.to_string_lossy().to_lowercase();
-            assert!(!d.contains("/library/messages") && !d.ends_with("/library/mail"), "{d}");
-            assert!(!d.contains("mobilesms") && !d.contains("group.com.apple.mail"), "{d}");
+            assert!(
+                !d.contains("/library/messages") && !d.ends_with("/library/mail"),
+                "{d}"
+            );
+            assert!(
+                !d.contains("mobilesms") && !d.contains("group.com.apple.mail"),
+                "{d}"
+            );
         }
     }
 
@@ -1024,32 +1052,59 @@ mod tests {
     }
 
     fn orphan(id: &str) -> OrphanApp {
-        OrphanApp { id: id.into(), locations: vec![], bytes: 1, newest_modified: None, evidence: vec![] }
+        OrphanApp {
+            id: id.into(),
+            locations: vec![],
+            bytes: 1,
+            newest_modified: None,
+            evidence: vec![],
+        }
     }
 
     #[test]
     fn second_check_drops_apps_spotlight_can_see_and_notes_the_rest() {
         let cancel = AtomicBool::new(false);
-        let probe = |id: &str| match id { "com.apple.finder" | "com.on.external.drive" => Seen::Found, _ => Seen::NotFound };
-        let out = second_check(vec![orphan("com.gone.app"), orphan("com.on.external.drive")], &probe, &cancel);
+        let probe = |id: &str| match id {
+            "com.apple.finder" | "com.on.external.drive" => Seen::Found,
+            _ => Seen::NotFound,
+        };
+        let out = second_check(
+            vec![orphan("com.gone.app"), orphan("com.on.external.drive")],
+            &probe,
+            &cancel,
+        );
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].id, "com.gone.app");
-        assert!(out[0].evidence.iter().any(|e| e.contains("Spotlight also finds no")));
+        assert!(out[0]
+            .evidence
+            .iter()
+            .any(|e| e.contains("Spotlight also finds no")));
     }
 
     #[test]
-    fn second_check_unavailable_keeps_the_folder_scan_result_and_stops_asking_after_repeated_failures() {
+    fn second_check_unavailable_keeps_the_folder_scan_result_and_stops_asking_after_repeated_failures(
+    ) {
         let cancel = AtomicBool::new(false);
         let calls = std::cell::Cell::new(0);
         let probe = |id: &str| {
             calls.set(calls.get() + 1);
-            if id == "com.apple.finder" { Seen::Found } else { Seen::Unavailable }
+            if id == "com.apple.finder" {
+                Seen::Found
+            } else {
+                Seen::Unavailable
+            }
         };
         let apps = ["a.b", "c.d", "e.f", "g.h", "i.j"].map(orphan).to_vec();
         let out = second_check(apps, &probe, &cancel);
         assert_eq!(out.len(), 5);
-        assert_eq!(calls.get(), 1 + 2, "the canary plus two failed lookups, then it gives up");
-        assert!(out.iter().all(|a| a.evidence.iter().any(|e| e.contains("could not be asked"))));
+        assert_eq!(
+            calls.get(),
+            1 + 2,
+            "the canary plus two failed lookups, then it gives up"
+        );
+        assert!(out
+            .iter()
+            .all(|a| a.evidence.iter().any(|e| e.contains("could not be asked"))));
     }
 
     #[test]
@@ -1060,8 +1115,15 @@ mod tests {
             "slow.one" => Seen::Unavailable,
             _ => Seen::NotFound,
         };
-        let out = second_check(vec![orphan("slow.one"), orphan("fine.two"), orphan("fine.three")], &probe, &cancel);
-        assert!(out[0].evidence.iter().any(|e| e.contains("could not be asked")));
+        let out = second_check(
+            vec![orphan("slow.one"), orphan("fine.two"), orphan("fine.three")],
+            &probe,
+            &cancel,
+        );
+        assert!(out[0]
+            .evidence
+            .iter()
+            .any(|e| e.contains("could not be asked")));
         assert!(out[1].evidence.iter().any(|e| e.contains("also finds no")));
         assert!(out[2].evidence.iter().any(|e| e.contains("also finds no")));
     }
@@ -1074,14 +1136,20 @@ mod tests {
         let out = second_check(vec![orphan("com.gone.app")], &probe, &cancel);
         assert_eq!(out.len(), 1);
         assert!(!out[0].evidence.iter().any(|e| e.contains("also finds no")));
-        assert!(out[0].evidence.iter().any(|e| e.contains("could not be asked")));
+        assert!(out[0]
+            .evidence
+            .iter()
+            .any(|e| e.contains("could not be asked")));
     }
 
     #[cfg(target_os = "macos")]
     #[test]
     fn real_spotlight_knows_finder_and_not_a_made_up_id() {
         match spotlight_bundle("com.apple.finder") {
-            Seen::Found => assert_eq!(spotlight_bundle("com.fileporter.definitely-not-installed-xyz"), Seen::NotFound),
+            Seen::Found => assert_eq!(
+                spotlight_bundle("com.fileporter.definitely-not-installed-xyz"),
+                Seen::NotFound
+            ),
             Seen::Unavailable => eprintln!("Spotlight unavailable here; skipped"),
             Seen::NotFound => eprintln!("Spotlight index empty here; skipped"),
         }

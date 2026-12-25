@@ -12,6 +12,7 @@
 //! - `file_cleanup`: trash, move or archive explicitly chosen files.
 
 pub mod apply;
+pub mod apps;
 pub mod cleanup;
 pub mod context;
 pub mod duplicates;
@@ -19,7 +20,6 @@ pub mod dupsets;
 pub mod file_cleanup;
 pub mod history;
 pub mod insights_cleanup;
-pub mod apps;
 pub mod junk;
 pub mod junk_history;
 pub mod junk_index;

@@ -57,27 +57,64 @@ fn fx_with(files: &[(&str, &[u8])], aged: bool) -> Fx {
     let store = Store::open_in_memory().unwrap();
     let folder = store.folder_grant(&root, "Downloads").unwrap();
     let scan_id = fp_core::ids::new_id("scan");
-    store.scan_create(&scan_id, "op-scan", &folder.id, false).unwrap();
+    store
+        .scan_create(&scan_id, "op-scan", &folder.id, false)
+        .unwrap();
     let mut found = vec![];
-    fp_fs::scan(&root, &Default::default(), &|| false, &mut |f| found.push(f), &mut |_| {}).unwrap();
+    fp_fs::scan(
+        &root,
+        &Default::default(),
+        &|| false,
+        &mut |f| found.push(f),
+        &mut |_| {},
+    )
+    .unwrap();
     store.files_insert(&scan_id, &found).unwrap();
     store
-        .scan_complete(&scan_id, ScanCounts { files: found.len() as u32, folders: 0, bytes: 0, skipped: 0, ..Default::default() })
+        .scan_complete(
+            &scan_id,
+            ScanCounts {
+                files: found.len() as u32,
+                folders: 0,
+                bytes: 0,
+                skipped: 0,
+                ..Default::default()
+            },
+        )
         .unwrap();
-    Fx { _dir: dir, root, store, scan_id }
+    Fx {
+        _dir: dir,
+        root,
+        store,
+        scan_id,
+    }
 }
 
 fn protect(f: &Fx, rel: &str) {
-    f.store.protected_path_add(f.root.join(rel).to_str().unwrap(), "2026-01-01T00:00:00Z").unwrap();
+    f.store
+        .protected_path_add(f.root.join(rel).to_str().unwrap(), "2026-01-01T00:00:00Z")
+        .unwrap();
 }
 
 fn categorize(f: &Fx) -> Result<plan::StoredPlan, fp_core::AppError> {
-    plan::categorize(&f.store, &CategorizePreviewRequest { scan_id: f.scan_id.clone(), ..Default::default() })
+    plan::categorize(
+        &f.store,
+        &CategorizePreviewRequest {
+            scan_id: f.scan_id.clone(),
+            ..Default::default()
+        },
+    )
 }
 
 #[test]
 fn organize_leaves_protected_files_and_folders_where_they_are() {
-    let f = fx(&[("a.txt", b"1"), ("b.txt", b"2"), ("keep/c.txt", b"3"), ("keep/deep/d.jpg", b"4"), ("e.jpg", b"5")]);
+    let f = fx(&[
+        ("a.txt", b"1"),
+        ("b.txt", b"2"),
+        ("keep/c.txt", b"3"),
+        ("keep/deep/d.jpg", b"4"),
+        ("e.jpg", b"5"),
+    ]);
     let all = categorize(&f).unwrap();
     assert_eq!(all.plan.action_count, 5);
     assert_eq!(all.plan.skipped_user_protected, None);
@@ -88,11 +125,18 @@ fn organize_leaves_protected_files_and_folders_where_they_are() {
     let from: Vec<String> = sp.plan.actions.iter().map(|a| a.name.clone()).collect();
     assert_eq!(sp.plan.action_count, 2, "{from:?}");
     assert!(from.contains(&"a.txt".to_string()) && from.contains(&"e.jpg".to_string()));
-    assert_eq!(sp.plan.skipped_user_protected, Some(3), "b.txt, keep/c.txt, keep/deep/d.jpg");
+    assert_eq!(
+        sp.plan.skipped_user_protected,
+        Some(3),
+        "b.txt, keep/c.txt, keep/deep/d.jpg"
+    );
     // The count shown before the preview matches the preview.
     let (n, bytes) = plan::categorize_count(
         &f.store,
-        &CategorizePreviewRequest { scan_id: f.scan_id.clone(), ..Default::default() },
+        &CategorizePreviewRequest {
+            scan_id: f.scan_id.clone(),
+            ..Default::default()
+        },
     )
     .unwrap();
     assert_eq!((n, bytes), (sp.plan.action_count, sp.plan.total_bytes));
@@ -131,41 +175,101 @@ fn nothing_may_be_moved_into_a_protected_folder() {
 fn duplicates_never_trash_or_move_a_protected_copy() {
     let big = vec![9u8; 5000];
     let f = fx(&[("one.bin", &big), ("two.bin", &big), ("three.bin", &big)]);
-    duplicates::find(&f.store, &Recorder::default(), "op-find", &f.scan_id, &CancellationToken::new());
+    duplicates::find(
+        &f.store,
+        &Recorder::default(),
+        "op-find",
+        &f.scan_id,
+        &CancellationToken::new(),
+    );
     let g = duplicates::list(&f.store, &f.scan_id).unwrap().remove(0);
     let file = |name: &str| g.files.iter().find(|x| x.name == name).unwrap().id.clone();
-    let req = |ids: Vec<String>, action| DuplicatesPreviewRequest { scan_id: f.scan_id.clone(), file_ids: ids, action, scope: None };
+    let req = |ids: Vec<String>, action| DuplicatesPreviewRequest {
+        scan_id: f.scan_id.clone(),
+        file_ids: ids,
+        action,
+        scope: None,
+    };
 
     protect(&f, "two.bin");
-    let sp = duplicates::preview(&f.store, &req(vec![file("two.bin"), file("three.bin")], DuplicateAction::Trash)).unwrap();
+    let sp = duplicates::preview(
+        &f.store,
+        &req(
+            vec![file("two.bin"), file("three.bin")],
+            DuplicateAction::Trash,
+        ),
+    )
+    .unwrap();
     assert_eq!(sp.plan.action_count, 1);
     assert_eq!(sp.plan.actions[0].name, "three.bin");
     assert_eq!(sp.plan.skipped_user_protected, Some(1));
 
     // Only the protected copy chosen: refused, never an empty "success".
-    let e = duplicates::preview(&f.store, &req(vec![file("two.bin")], DuplicateAction::Trash)).map(|_| ()).unwrap_err();
+    let e = duplicates::preview(
+        &f.store,
+        &req(vec![file("two.bin")], DuplicateAction::Trash),
+    )
+    .map(|_| ())
+    .unwrap_err();
     assert_eq!(e.code, ErrorCode::PathNotAllowed);
 
     // Moving to the review folder honours it too.
-    let sp = duplicates::preview(&f.store, &req(vec![file("two.bin"), file("three.bin")], DuplicateAction::MoveToReview)).unwrap();
-    assert_eq!((sp.plan.action_count, sp.plan.skipped_user_protected), (1, Some(1)));
+    let sp = duplicates::preview(
+        &f.store,
+        &req(
+            vec![file("two.bin"), file("three.bin")],
+            DuplicateAction::MoveToReview,
+        ),
+    )
+    .unwrap();
+    assert_eq!(
+        (sp.plan.action_count, sp.plan.skipped_user_protected),
+        (1, Some(1))
+    );
 }
 
 #[test]
 fn file_cleanup_skips_protected_files_in_all_three_actions() {
-    let f = fx(&[("old/a.log", b"aaaa"), ("old/b.log", b"bbbb"), ("old/c.log", b"cccc")]);
+    let f = fx(&[
+        ("old/a.log", b"aaaa"),
+        ("old/b.log", b"bbbb"),
+        ("old/c.log", b"cccc"),
+    ]);
     protect(&f, "old/b.log");
-    let ids: Vec<String> = f.store.files_for_scan(&f.scan_id).unwrap().into_iter().map(|r| r.item.id).collect();
-    for action in [CleanupAction::Trash, CleanupAction::MoveToFolder, CleanupAction::Archive] {
+    let ids: Vec<String> = f
+        .store
+        .files_for_scan(&f.scan_id)
+        .unwrap()
+        .into_iter()
+        .map(|r| r.item.id)
+        .collect();
+    for action in [
+        CleanupAction::Trash,
+        CleanupAction::MoveToFolder,
+        CleanupAction::Archive,
+    ] {
         let sp = file_cleanup::preview(
             &f.store,
-            &CleanupPreviewRequest { scan_id: f.scan_id.clone(), file_ids: ids.clone(), action, dest_folder_id: None, archive_name: Some("x".into()) },
+            &CleanupPreviewRequest {
+                scan_id: f.scan_id.clone(),
+                file_ids: ids.clone(),
+                action,
+                dest_folder_id: None,
+                archive_name: Some("x".into()),
+            },
         )
         .unwrap();
         assert_eq!(sp.plan.action_count, 2, "{action:?}");
-        assert!(sp.plan.actions.iter().all(|a| a.name != "b.log"), "{action:?}");
+        assert!(
+            sp.plan.actions.iter().all(|a| a.name != "b.log"),
+            "{action:?}"
+        );
         assert_eq!(sp.plan.skipped_user_protected, Some(1), "{action:?}");
-        assert!(sp.plan.title.contains('2'), "title counts what will change: {}", sp.plan.title);
+        assert!(
+            sp.plan.title.contains('2'),
+            "title counts what will change: {}",
+            sp.plan.title
+        );
     }
 }
 
@@ -174,31 +278,59 @@ fn file_cleanup_skips_protected_files_in_all_three_actions() {
 fn dependency_folders_with_a_protected_file_inside_are_left_alone() {
     use fp_organize::cleanup;
     // The dependency detector asks `lsof` whether files are open.
-    if !std::process::Command::new("lsof").arg("-v").output().is_ok_and(|o| o.status.success()) {
+    if !std::process::Command::new("lsof")
+        .arg("-v")
+        .output()
+        .is_ok_and(|o| o.status.success())
+    {
         return;
     }
-    let f = fx_with(&[
-        ("proj1/package.json", b"{}"),
-        ("proj1/node_modules/x/index.js", b"console.log(1)"),
-        ("proj2/package.json", b"{}"),
-        ("proj2/node_modules/y/index.js", b"console.log(2)"),
-    ], true);
+    let f = fx_with(
+        &[
+            ("proj1/package.json", b"{}"),
+            ("proj1/node_modules/x/index.js", b"console.log(1)"),
+            ("proj2/package.json", b"{}"),
+            ("proj2/node_modules/y/index.js", b"console.log(2)"),
+        ],
+        true,
+    );
     let list = cleanup::regenerable_list(&f.store, &f.scan_id).unwrap();
-    assert_eq!(list.items.len(), 2, "{:?}", list.items.iter().map(|i| &i.path).collect::<Vec<_>>());
+    assert_eq!(
+        list.items.len(),
+        2,
+        "{:?}",
+        list.items.iter().map(|i| &i.path).collect::<Vec<_>>()
+    );
     let rel = |p: &str| {
-        let abs = list.items.iter().find(|i| i.path.contains(p)).unwrap().path.clone();
-        Path::new(&abs).strip_prefix(&f.root).unwrap().to_string_lossy().into_owned()
+        let abs = list
+            .items
+            .iter()
+            .find(|i| i.path.contains(p))
+            .unwrap()
+            .path
+            .clone();
+        Path::new(&abs)
+            .strip_prefix(&f.root)
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
     };
     protect(&f, "proj1/node_modules/x/index.js");
-    let req = |paths: Vec<String>| FolderPathsRequest { scan_id: f.scan_id.clone(), folder_paths: paths };
+    let req = |paths: Vec<String>| FolderPathsRequest {
+        scan_id: f.scan_id.clone(),
+        folder_paths: paths,
+    };
 
-    let sp = cleanup::regenerable_preview(&f.store, &req(vec![rel("proj1"), rel("proj2")])).unwrap();
+    let sp =
+        cleanup::regenerable_preview(&f.store, &req(vec![rel("proj1"), rel("proj2")])).unwrap();
     assert_eq!(sp.plan.action_count, 1);
     assert!(sp.plan.actions[0].from.contains("proj2"));
     assert_eq!(sp.plan.skipped_user_protected, Some(1));
     assert!(sp.plan.title.contains('1'), "{}", sp.plan.title);
 
-    let e = cleanup::regenerable_preview(&f.store, &req(vec![rel("proj1")])).map(|_| ()).unwrap_err();
+    let e = cleanup::regenerable_preview(&f.store, &req(vec![rel("proj1")]))
+        .map(|_| ())
+        .unwrap_err();
     assert_eq!(e.code, ErrorCode::PathNotAllowed);
     assert!(f.root.join("proj1/node_modules/x/index.js").exists());
 }
@@ -207,7 +339,10 @@ fn dependency_folders_with_a_protected_file_inside_are_left_alone() {
 fn an_unprotected_run_is_unchanged() {
     let f = fx(&[("a.txt", b"1"), ("b.jpg", b"2")]);
     let sp = categorize(&f).unwrap();
-    assert_eq!((sp.plan.action_count, sp.plan.skipped_user_protected), (2, None));
+    assert_eq!(
+        (sp.plan.action_count, sp.plan.skipped_user_protected),
+        (2, None)
+    );
     apply::check_ready(&f.store, &sp, false).unwrap();
 }
 
@@ -215,10 +350,22 @@ fn an_unprotected_run_is_unchanged() {
 fn moving_only_protected_files_says_protected_not_already_there() {
     let f = fx(&[("old/a.log", b"aaaa")]);
     protect(&f, "old/a.log");
-    let ids: Vec<String> = f.store.files_for_scan(&f.scan_id).unwrap().into_iter().map(|r| r.item.id).collect();
+    let ids: Vec<String> = f
+        .store
+        .files_for_scan(&f.scan_id)
+        .unwrap()
+        .into_iter()
+        .map(|r| r.item.id)
+        .collect();
     let e = file_cleanup::preview(
         &f.store,
-        &CleanupPreviewRequest { scan_id: f.scan_id.clone(), file_ids: ids, action: CleanupAction::MoveToFolder, dest_folder_id: None, archive_name: None },
+        &CleanupPreviewRequest {
+            scan_id: f.scan_id.clone(),
+            file_ids: ids,
+            action: CleanupAction::MoveToFolder,
+            dest_folder_id: None,
+            archive_name: None,
+        },
     )
     .map(|_| ())
     .unwrap_err();

@@ -27,7 +27,14 @@ use crate::{junk, junk_index};
 /// Most operations returned.
 pub const HISTORY_LIMIT: u32 = 50;
 
-const CLEANED: [&str; 6] = ["quarantined", "trashed", "reviewed", "tool_done", "purged", "restored"];
+const CLEANED: [&str; 6] = [
+    "quarantined",
+    "trashed",
+    "reviewed",
+    "tool_done",
+    "purged",
+    "restored",
+];
 
 fn kind_of(op: &JunkOpRow, groups: &[JunkOpGroup]) -> JunkOperationKind {
     if op.plan_id.starts_with("system:") {
@@ -60,7 +67,9 @@ fn summarize(
     let restored = to_u32(count("restored"));
     let undoable = to_u32(
         sum(&|g| g.state == "quarantined", &|g| u64::from(g.count))
-            + sum(&|g| g.state == "trashed" || g.state == "reviewed", &|g| u64::from(g.with_dest)),
+            + sum(&|g| g.state == "trashed" || g.state == "reviewed", &|g| {
+                u64::from(g.with_dest)
+            }),
     );
     let pending = count("pending");
     let status = if op.finished_at.is_none() || pending > 0 {

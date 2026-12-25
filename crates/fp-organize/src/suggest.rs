@@ -259,7 +259,8 @@ pub fn list(store: &Store, req: &SuggestionsListRequest) -> Result<SuggestionsPa
         old_before: time::to_rfc3339(now - Duration::from_secs(u64::from(days) * 86_400)),
         part_before: time::to_rfc3339(now - PART_MAX_AGE),
     };
-    let (all_totals, duplicates_checked) = scan_totals(store, &req.scan_id, large, days, now, &prot)?;
+    let (all_totals, duplicates_checked) =
+        scan_totals(store, &req.scan_id, large, days, now, &prot)?;
     let totals: Vec<SuggestionTotal> = kinds
         .iter()
         .map(|k| {

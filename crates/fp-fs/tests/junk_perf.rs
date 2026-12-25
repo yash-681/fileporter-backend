@@ -37,19 +37,36 @@ fn a_30000_file_cache_tree_is_measured_within_budget() {
     let home = fp_fs::paths::canonicalize(t.path()).unwrap().join("home");
     for app in 0..APPS {
         for sub in 0..4 {
-            let d = home.join("Library/Caches").join(format!("com.example.app{app}")).join(format!("s{sub}"));
+            let d = home
+                .join("Library/Caches")
+                .join(format!("com.example.app{app}"))
+                .join(format!("s{sub}"));
             fs::create_dir_all(&d).unwrap();
             for f in 0..FILES_PER_APP / 4 {
                 fs::write(d.join(format!("f{f}.bin")), [1u8; 64]).unwrap();
             }
         }
     }
-    let env = RuleEnv { home: home.clone(), local_appdata: None, appdata: None, temp: None };
-    let rules = vec![rule("~/Library/Caches", "perf-caches"), rule("~/Library/Logs", "perf-missing")];
+    let env = RuleEnv {
+        home: home.clone(),
+        local_appdata: None,
+        appdata: None,
+        temp: None,
+    };
+    let rules = vec![
+        rule("~/Library/Caches", "perf-caches"),
+        rule("~/Library/Logs", "perf-missing"),
+    ];
     let cancel = AtomicBool::new(false);
 
     let started = Instant::now();
-    let report = scan(&ScanConfig { rules: &rules, env: &env, now: SystemTime::now(), cancel: &cancel, workers: 8 });
+    let report = scan(&ScanConfig {
+        rules: &rules,
+        env: &env,
+        now: SystemTime::now(),
+        cancel: &cancel,
+        workers: 8,
+    });
     let took = started.elapsed();
 
     let r = &report.reports[0];
@@ -61,8 +78,20 @@ fn a_30000_file_cache_tree_is_measured_within_budget() {
     let budget_ms: u64 = std::env::var("FP_JUNK_BUDGET_MS")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(if cfg!(debug_assertions) { 20_000 } else { 3_000 });
+        .unwrap_or(if cfg!(debug_assertions) {
+            20_000
+        } else {
+            3_000
+        });
     let files = (APPS * FILES_PER_APP) as f64;
-    println!("junk scan: {} files in {:?} ({:.0} files/s), budget {budget_ms} ms", APPS * FILES_PER_APP, took, files / took.as_secs_f64());
-    assert!(took < Duration::from_millis(budget_ms), "scan took {took:?}, budget {budget_ms} ms");
+    println!(
+        "junk scan: {} files in {:?} ({:.0} files/s), budget {budget_ms} ms",
+        APPS * FILES_PER_APP,
+        took,
+        files / took.as_secs_f64()
+    );
+    assert!(
+        took < Duration::from_millis(budget_ms),
+        "scan took {took:?}, budget {budget_ms} ms"
+    );
 }

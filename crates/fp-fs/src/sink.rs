@@ -306,8 +306,14 @@ fn unique_in(dir: &Path, name: &std::ffi::OsStr) -> PathBuf {
         return first;
     }
     let p = Path::new(name);
-    let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let ext = p.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let stem = p
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = p
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
     for n in 2..10_000 {
         let candidate = dir.join(format!("{stem} ({n}){ext}"));
         if fs::symlink_metadata(&candidate).is_err() {

@@ -16,7 +16,8 @@ fn write(path: &Path, bytes: usize, age_days: u64, now: SystemTime) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, vec![7u8; bytes]).unwrap();
     let f = fs::OpenOptions::new().write(true).open(path).unwrap();
-    f.set_modified(now - Duration::from_secs(age_days * 86_400)).unwrap();
+    f.set_modified(now - Duration::from_secs(age_days * 86_400))
+        .unwrap();
 }
 
 fn age_dirs(dir: &Path, skip: &Path, age_days: u64, now: SystemTime) {
@@ -30,7 +31,8 @@ fn age_dirs(dir: &Path, skip: &Path, age_days: u64, now: SystemTime) {
         }
     }
     let f = fs::File::open(dir).unwrap();
-    f.set_modified(now - Duration::from_secs(age_days * 86_400)).unwrap();
+    f.set_modified(now - Duration::from_secs(age_days * 86_400))
+        .unwrap();
 }
 
 struct World {
@@ -56,7 +58,8 @@ fn world() -> World {
 fn check_rule(_platform: Platform, rule: &Rule) {
     let w = world();
     let now = SystemTime::now();
-    let root = expand_root(rule, &w.env).unwrap_or_else(|| panic!("{}: root does not expand", rule.id));
+    let root =
+        expand_root(rule, &w.env).unwrap_or_else(|| panic!("{}: root does not expand", rule.id));
     fs::create_dir_all(&root).unwrap();
     // A precious neighbour next to the root must never be touched or counted.
     let neighbour = root.parent().unwrap().join("zz-neighbour-keep.txt");
@@ -79,35 +82,95 @@ fn check_rule(_platform: Platform, rule: &Rule) {
 
     let cancel = AtomicBool::new(false);
     let rules = std::slice::from_ref(rule);
-    let report = scan(&ScanConfig { rules, env: &w.env, now: SystemTime::now() + Duration::from_secs(5), cancel: &cancel, workers: 2 });
+    let report = scan(&ScanConfig {
+        rules,
+        env: &w.env,
+        now: SystemTime::now() + Duration::from_secs(5),
+        cancel: &cancel,
+        workers: 2,
+    });
     let r = &report.reports[0];
     assert_eq!(r.rule_id, rule.id);
-    assert!(matches!(r.status, Status::Measured | Status::Partial), "{}: status {:?}", rule.id, r.status);
-    assert!(r.total_bytes >= 3000, "{}: total {}", rule.id, r.total_bytes);
+    assert!(
+        matches!(r.status, Status::Measured | Status::Partial),
+        "{}: status {:?}",
+        rule.id,
+        r.status
+    );
+    assert!(
+        r.total_bytes >= 3000,
+        "{}: total {}",
+        rule.id,
+        r.total_bytes
+    );
 
     // The symlink's target is never measured or listed.
-    assert!(!r.candidates.iter().any(|c| c.name == "link-out"), "{}: symlink listed", rule.id);
-    assert!(r.total_bytes < 3000 + 500 + 300 * rule.exclude.len() as u64 + 4096 * 40, "{}: symlink target counted?", rule.id);
+    assert!(
+        !r.candidates.iter().any(|c| c.name == "link-out"),
+        "{}: symlink listed",
+        rule.id
+    );
+    assert!(
+        r.total_bytes < 3000 + 500 + 300 * rule.exclude.len() as u64 + 4096 * 40,
+        "{}: symlink target counted?",
+        rule.id
+    );
 
     match rule.select {
         Select::None => {
-            assert!(r.candidates.is_empty(), "{}: measured-only rule must list no candidates", rule.id);
-            assert_eq!(rule.mode, Mode::Tool, "{}: a measured-only rule is cleaned by a tool", rule.id);
+            assert!(
+                r.candidates.is_empty(),
+                "{}: measured-only rule must list no candidates",
+                rule.id
+            );
+            assert_eq!(
+                rule.mode,
+                Mode::Tool,
+                "{}: a measured-only rule is cleaned by a tool",
+                rule.id
+            );
         }
         Select::Children => {
             let names: Vec<&str> = r.candidates.iter().map(|c| c.name.as_str()).collect();
             for must in ["alpha.cache", "beta", "fresh-dir"] {
-                assert!(names.contains(&must), "{}: {must} missing from {names:?}", rule.id);
+                assert!(
+                    names.contains(&must),
+                    "{}: {must} missing from {names:?}",
+                    rule.id
+                );
             }
             for ex in &rule.exclude {
-                assert!(!names.iter().any(|n| n.eq_ignore_ascii_case(ex)), "{}: excluded {ex} was listed", rule.id);
+                assert!(
+                    !names.iter().any(|n| n.eq_ignore_ascii_case(ex)),
+                    "{}: excluded {ex} was listed",
+                    rule.id
+                );
             }
             let fresh = r.candidates.iter().find(|c| c.name == "fresh-dir").unwrap();
-            let alpha = r.candidates.iter().find(|c| c.name == "alpha.cache").unwrap();
+            let alpha = r
+                .candidates
+                .iter()
+                .find(|c| c.name == "alpha.cache")
+                .unwrap();
             let beta = r.candidates.iter().find(|c| c.name == "beta").unwrap();
-            assert!(alpha.old_enough && beta.old_enough, "{}: old children must qualify", rule.id);
-            assert_eq!(fresh.old_enough, rule.min_age_days == 0, "{}: min_age_days {} vs fresh child", rule.id, rule.min_age_days);
-            let expect: u64 = r.candidates.iter().filter(|c| c.old_enough).map(|c| c.bytes).sum();
+            assert!(
+                alpha.old_enough && beta.old_enough,
+                "{}: old children must qualify",
+                rule.id
+            );
+            assert_eq!(
+                fresh.old_enough,
+                rule.min_age_days == 0,
+                "{}: min_age_days {} vs fresh child",
+                rule.id,
+                rule.min_age_days
+            );
+            let expect: u64 = r
+                .candidates
+                .iter()
+                .filter(|c| c.old_enough)
+                .map(|c| c.bytes)
+                .sum();
             assert_eq!(r.reclaimable_bytes, expect, "{}", rule.id);
 
             // The policy accepts every listed child and refuses the root itself.
@@ -117,13 +180,28 @@ fn check_rule(_platform: Platform, rule: &Rule) {
             }
             for c in &r.candidates {
                 if let Err(e) = policy.check_target(&root, &c.path) {
-                    panic!("{}: policy refused its own candidate {:?}: {e}", rule.id, c.path);
+                    panic!(
+                        "{}: policy refused its own candidate {:?}: {e}",
+                        rule.id, c.path
+                    );
                 }
             }
             // ...and refuses the symlink and anything outside the root.
-            assert!(policy.check_target(&root, &root.join("link-out")).is_err(), "{}", rule.id);
-            assert!(policy.check_target(&root, &neighbour).is_err(), "{}", rule.id);
-            assert!(policy.check_target(&root, &precious).is_err(), "{}", rule.id);
+            assert!(
+                policy.check_target(&root, &root.join("link-out")).is_err(),
+                "{}",
+                rule.id
+            );
+            assert!(
+                policy.check_target(&root, &neighbour).is_err(),
+                "{}",
+                rule.id
+            );
+            assert!(
+                policy.check_target(&root, &precious).is_err(),
+                "{}",
+                rule.id
+            );
         }
     }
     // Scanning never changes anything.
@@ -156,9 +234,18 @@ fn a_missing_root_is_reported_unavailable_not_zero() {
     let w = world();
     let rules = junk_rules::for_platform(Platform::Macos).unwrap();
     let cancel = AtomicBool::new(false);
-    let report = scan(&ScanConfig { rules: &rules, env: &w.env, now: SystemTime::now(), cancel: &cancel, workers: 4 });
+    let report = scan(&ScanConfig {
+        rules: &rules,
+        env: &w.env,
+        now: SystemTime::now(),
+        cancel: &cancel,
+        workers: 4,
+    });
     assert_eq!(report.reports.len(), rules.len());
-    assert!(report.reports.iter().all(|r| r.status == Status::Unavailable && r.total_bytes == 0));
+    assert!(report
+        .reports
+        .iter()
+        .all(|r| r.status == Status::Unavailable && r.total_bytes == 0));
 }
 
 /// D7: no rule may reach a Mail or Messages store. A rule reaches a store if its root is the
@@ -181,7 +268,9 @@ fn no_rule_can_reach_mail_or_messages_stores() {
     let mut checked = 0;
     for platform in [Platform::Macos, Platform::Windows] {
         for rule in junk_rules::for_platform(platform).unwrap() {
-            let Some(root) = expand_root(&rule, &w.env) else { continue };
+            let Some(root) = expand_root(&rule, &w.env) else {
+                continue;
+            };
             checked += 1;
             for store in &stores {
                 let reaches = root.starts_with(store) || store.starts_with(&root);

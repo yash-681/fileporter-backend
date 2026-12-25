@@ -13,11 +13,11 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, SystemTime};
 
-use fp_core::dto::{
-    JunkAppProblem, JunkApplyResult, JunkBusyItem, JunkHandling, JunkMode, JunkPlan, JunkPlanGroup, JunkPreviewRequest, JunkReasonCount,
-    JunkRisk, JunkSweepResult, JunkUndoResult,
-};
 use fp_core::dto::BUSY_LISTED;
+use fp_core::dto::{
+    JunkAppProblem, JunkApplyResult, JunkBusyItem, JunkHandling, JunkMode, JunkPlan, JunkPlanGroup,
+    JunkPreviewRequest, JunkReasonCount, JunkRisk, JunkSweepResult, JunkUndoResult,
+};
 use fp_core::{ids, time, AppError, ErrorCode};
 use fp_fs::finder::FinderError;
 use fp_fs::junk_rules::{self, Rule, RuleEnv, Select};
@@ -189,7 +189,9 @@ pub fn preview_cancellable(
             },
             mode: match rule.mode {
                 junk_rules::Mode::Tool => JunkMode::Tool,
-                junk_rules::Mode::Quarantine => shown_mode(choose(StoredMode::Quarantine, req.handling)),
+                junk_rules::Mode::Quarantine => {
+                    shown_mode(choose(StoredMode::Quarantine, req.handling))
+                }
                 // D8: on Windows user data waits in the holding folder so Undo works,
                 // unless the user chose where it goes.
                 junk_rules::Mode::Trash if holds_user_data(ctx.platform) => {
@@ -254,7 +256,11 @@ pub fn preview_cancellable(
                             name: c.name.clone(),
                             app: o.clone(),
                             app_name: fp_fs::policy::app_display_name(o),
-                            location: format!("{}/{}", group.location.trim_end_matches(['/', '\\']), c.name),
+                            location: format!(
+                                "{}/{}",
+                                group.location.trim_end_matches(['/', '\\']),
+                                c.name
+                            ),
                             bytes: c.bytes,
                         });
                     }
@@ -410,7 +416,11 @@ pub fn preview_orphans_with(
             location: format!("{} location(s)", app.locations.len()),
             risk: JunkRisk::Review,
             mode: shown_mode(choose(
-                if holds_user_data(ctx.platform) { StoredMode::Quarantine } else { StoredMode::Trash },
+                if holds_user_data(ctx.platform) {
+                    StoredMode::Quarantine
+                } else {
+                    StoredMode::Trash
+                },
                 handling,
             )),
             item_count: 0,
@@ -464,7 +474,11 @@ pub fn preview_orphans_with(
                 root: l.root.clone(),
                 src: l.path.clone(),
                 mode: choose(
-                    if holds_user_data(ctx.platform) { StoredMode::Quarantine } else { StoredMode::Trash },
+                    if holds_user_data(ctx.platform) {
+                        StoredMode::Quarantine
+                    } else {
+                        StoredMode::Trash
+                    },
                     handling,
                 ),
                 bytes: l.bytes,
@@ -558,7 +572,11 @@ pub fn preview_apps(
                     .first()
                     .map(|(_, p, _)| tilde(p, &ctx.env.home))
                     .unwrap_or_default(),
-                bytes: app.items.iter().map(|(_, _, b)| *b).fold(0, u64::saturating_add),
+                bytes: app
+                    .items
+                    .iter()
+                    .map(|(_, _, b)| *b)
+                    .fold(0, u64::saturating_add),
             });
         }
         for (root, path, bytes) in &app.items {
@@ -593,14 +611,19 @@ pub fn preview_apps(
         ));
     }
     if entries.len() > MAX_ITEMS {
-        return Err(AppError::invalid_input("Too many items in one plan; choose fewer apps."));
+        return Err(AppError::invalid_input(
+            "Too many items in one plan; choose fewer apps.",
+        ));
     }
     let plan_id = ids::new_id("jplan");
     let expires = ctx.now + PLAN_TTL;
     let total_bytes: u64 = groups.iter().map(|g| g.bytes).fold(0, u64::saturating_add);
     let n = entries.len();
-    let stored = serde_json::to_string(&Stored { entries, tools: Vec::new() })
-        .map_err(|e| AppError::internal(e.to_string()))?;
+    let stored = serde_json::to_string(&Stored {
+        entries,
+        tools: Vec::new(),
+    })
+    .map_err(|e| AppError::internal(e.to_string()))?;
     store.junk_plans_prune(&ts(ctx.now))?;
     store.junk_plan_insert(&JunkPlanRow {
         id: plan_id.clone(),
@@ -710,7 +733,10 @@ pub fn apply(
         // The app comes first in its group. While it is still installed it needs its files.
         let app_id = e.rule_id.strip_prefix("app:");
         if app_id.is_some_and(|id| out.app_problems.iter().any(|p| p.app_id == id)) {
-            skip(store, "The app itself wasn’t removed, so its files were left alone")?;
+            skip(
+                store,
+                "The app itself wasn’t removed, so its files were left alone",
+            )?;
             out.skipped += 1;
             continue;
         }
@@ -759,9 +785,8 @@ pub fn apply(
                     sink::Mode::Review => {
                         out.reviewed_bytes = out.reviewed_bytes.saturating_add(e.bytes);
                         if out.review_folder.is_none() {
-                            out.review_folder = sink
-                                .review_dir()
-                                .map(|d| d.to_string_lossy().into_owned());
+                            out.review_folder =
+                                sink.review_dir().map(|d| d.to_string_lossy().into_owned());
                         }
                         let d = o.dest.as_ref().map(|p| p.to_string_lossy().into_owned());
                         store.junk_item_set(op_id, this, "reviewed", d.as_deref(), None, None)?;
@@ -788,7 +813,10 @@ pub fn apply(
                         why.clone_from(said);
                     }
                     tracing::warn!(app = id, reason = %why, "an app was not removed");
-                    out.app_problems.push(JunkAppProblem { app_id: id.into(), reason: why.clone() });
+                    out.app_problems.push(JunkAppProblem {
+                        app_id: id.into(),
+                        reason: why.clone(),
+                    });
                 }
                 store.junk_item_set(op_id, this, state, None, None, Some(&why))?;
                 if state == "skipped" {
@@ -958,8 +986,10 @@ pub fn sweep(store: &Store, sink: &Sink, now: SystemTime) -> Result<JunkSweepRes
 /// cleanups are left alone. The user asks for this explicitly (never automatic).
 pub fn release(store: &Store, sink: &Sink, op_ids: &[String]) -> Result<JunkSweepResult, AppError> {
     if op_ids.is_empty() || op_ids.len() > 50 {
-        return Err(AppError::invalid_input("Choose between 1 and 50 clean-ups.")
-            .with_details(serde_json::json!({ "field": "opIds" })));
+        return Err(
+            AppError::invalid_input("Choose between 1 and 50 clean-ups.")
+                .with_details(serde_json::json!({ "field": "opIds" })),
+        );
     }
     let wanted: HashSet<&str> = op_ids.iter().map(String::as_str).collect();
     // Everything held, whatever its expiry; then only the named cleanups.
@@ -997,14 +1027,7 @@ fn purge_items(
                 continue;
             }
         }
-        store.junk_item_set(
-            &item.op_id,
-            item.seq,
-            "purged",
-            None,
-            None,
-            Some(note),
-        )?;
+        store.junk_item_set(&item.op_id, item.seq, "purged", None, None, Some(note))?;
         out.purged += 1;
         out.purged_bytes = out.purged_bytes.saturating_add(item.bytes);
         ops.insert(item.op_id);
@@ -1220,7 +1243,11 @@ rebuild_note="n"
         assert_eq!(plan.item_count, 3);
         assert_eq!(plan.groups[0].owner_busy_count, 1);
         let busy = &plan.groups[0].busy;
-        assert_eq!(busy.len(), 1, "the blocked entry is listed, not only counted");
+        assert_eq!(
+            busy.len(),
+            1,
+            "the blocked entry is listed, not only counted"
+        );
         assert!(!busy[0].name.is_empty() && !busy[0].app.is_empty());
         assert!(!busy[0].name.contains('/'), "names only, never a full path");
         assert!(plan.total_bytes > 0 && plan.quarantine_days == 7);
@@ -1489,9 +1516,21 @@ rebuild_note="n"
         assert_eq!(plan.groups[0].mode, JunkMode::Quarantine);
         let trash = trash_fn(f.bin.clone(), false);
         let s = Sink::new(&f.policy, &f.q, "op1", &trash).unwrap();
-        let r = apply(&f.store, &s, &f.q, &c, &plan.plan_id, "op1", &AtomicBool::new(false)).unwrap();
+        let r = apply(
+            &f.store,
+            &s,
+            &f.q,
+            &c,
+            &plan.plan_id,
+            "op1",
+            &AtomicBool::new(false),
+        )
+        .unwrap();
         assert_eq!((r.moved, r.trashed_bytes), (1, 0));
-        assert!(r.quarantined_bytes > 0, "went to the holding folder, not the Recycle Bin");
+        assert!(
+            r.quarantined_bytes > 0,
+            "went to the holding folder, not the Recycle Bin"
+        );
         assert!(!f.home.join("Library/Data/thing").exists());
         let u = undo(&f.store, &s, "op1").unwrap();
         assert_eq!((u.restored, u.not_undoable), (1, 0));
@@ -1516,13 +1555,30 @@ rebuild_note="n"
         let d = preview(&f.store, &c, &ids(&["caches"])).unwrap();
         assert_eq!(d.groups[0].mode, JunkMode::Quarantine);
         // The user picked Trash: everything selected goes to the Trash, nothing is held.
-        let plan = preview(&f.store, &c, &with_handling(&["caches"], JunkHandling::Trash)).unwrap();
+        let plan = preview(
+            &f.store,
+            &c,
+            &with_handling(&["caches"], JunkHandling::Trash),
+        )
+        .unwrap();
         assert_eq!(plan.groups[0].mode, JunkMode::Trash);
         let trash = trash_fn(f.bin.clone(), true);
         let s = Sink::new(&f.policy, &f.q, "op1", &trash).unwrap();
-        let r = apply(&f.store, &s, &f.q, &c, &plan.plan_id, "op1", &AtomicBool::new(false)).unwrap();
+        let r = apply(
+            &f.store,
+            &s,
+            &f.q,
+            &c,
+            &plan.plan_id,
+            "op1",
+            &AtomicBool::new(false),
+        )
+        .unwrap();
         assert!(r.trashed_bytes > 0, "moved to the Trash");
-        assert_eq!(r.quarantined_bytes, 0, "nothing was put in the holding folder");
+        assert_eq!(
+            r.quarantined_bytes, 0,
+            "nothing was put in the holding folder"
+        );
         assert!(!f.q.join("op1").exists());
         assert!(fs::read_dir(&f.bin).unwrap().count() >= 2);
     }
@@ -1534,15 +1590,37 @@ rebuild_note="n"
         let now = SystemTime::now();
         let c = ctx(&f, &rs, now, &probe_busy);
         let review = f.home.join("Desktop/FilePorter Review");
-        let plan = preview(&f.store, &c, &with_handling(&["caches"], JunkHandling::ReviewFolder)).unwrap();
+        let plan = preview(
+            &f.store,
+            &c,
+            &with_handling(&["caches"], JunkHandling::ReviewFolder),
+        )
+        .unwrap();
         assert_eq!(plan.groups[0].mode, JunkMode::ReviewFolder);
         let trash = trash_fn(f.bin.clone(), true);
-        let s = Sink::new(&f.policy, &f.q, "op1", &trash).unwrap().with_review_dir(&review);
-        let r = apply(&f.store, &s, &f.q, &c, &plan.plan_id, "op1", &AtomicBool::new(false)).unwrap();
+        let s = Sink::new(&f.policy, &f.q, "op1", &trash)
+            .unwrap()
+            .with_review_dir(&review);
+        let r = apply(
+            &f.store,
+            &s,
+            &f.q,
+            &c,
+            &plan.plan_id,
+            "op1",
+            &AtomicBool::new(false),
+        )
+        .unwrap();
         assert!(r.reviewed_bytes > 0);
         assert_eq!((r.quarantined_bytes, r.trashed_bytes), (0, 0));
-        assert_eq!(r.review_folder.as_deref(), Some(review.to_string_lossy().as_ref()));
-        assert!(review.join("com.old.app/a").exists(), "a normal folder the user can open");
+        assert_eq!(
+            r.review_folder.as_deref(),
+            Some(review.to_string_lossy().as_ref())
+        );
+        assert!(
+            review.join("com.old.app/a").exists(),
+            "a normal folder the user can open"
+        );
         assert!(!f.home.join("Library/Caches/com.old.app").exists());
         // Undo puts everything back.
         let u = undo(&f.store, &s, "op1").unwrap();
@@ -1557,7 +1635,11 @@ rebuild_note="n"
         let c = ctx(&f, &rs, SystemTime::now(), &probe_busy);
         let plan = preview(&f.store, &c, &ids(&["caches"])).unwrap();
         let b = &plan.groups[0].busy[0];
-        assert!(b.location.ends_with(&format!("/{}", b.name)), "location: {}", b.location);
+        assert!(
+            b.location.ends_with(&format!("/{}", b.name)),
+            "location: {}",
+            b.location
+        );
         assert!(b.bytes > 0);
     }
 
@@ -1570,7 +1652,16 @@ rebuild_note="n"
         let plan = preview(&f.store, &c, &ids(&["caches"])).unwrap();
         let trash = trash_fn(f.bin.clone(), true);
         let s = Sink::new(&f.policy, &f.q, "op1", &trash).unwrap();
-        let r = apply(&f.store, &s, &f.q, &c, &plan.plan_id, "op1", &AtomicBool::new(false)).unwrap();
+        let r = apply(
+            &f.store,
+            &s,
+            &f.q,
+            &c,
+            &plan.plan_id,
+            "op1",
+            &AtomicBool::new(false),
+        )
+        .unwrap();
         assert!(r.quarantined_bytes > 0);
         // Nothing is due yet, and another clean-up's id releases nothing.
         assert_eq!(sweep(&f.store, &s, now).unwrap().purged, 0);
@@ -1587,7 +1678,6 @@ rebuild_note="n"
         // Bad input is refused.
         assert!(release(&f.store, &s, &[]).is_err());
     }
-
 
     fn app_input(f: &Fx, id: &str, name: &str) -> AppGroupInput {
         let apps = f.home.join("Applications");
@@ -1627,8 +1717,20 @@ rebuild_note="n"
         assert_eq!(plan.groups[0].mode, JunkMode::Trash);
         let trash = trash_fn(f.bin.clone(), true);
         let s = Sink::new(&f.policy, &f.q, "opA", &trash).unwrap();
-        let r = apply(&f.store, &s, &f.q, &c, &plan.plan_id, "opA", &AtomicBool::new(false)).unwrap();
-        assert_eq!((r.moved, r.failed, r.skipped, r.trashed_bytes), (2, 0, 0, total));
+        let r = apply(
+            &f.store,
+            &s,
+            &f.q,
+            &c,
+            &plan.plan_id,
+            "opA",
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert_eq!(
+            (r.moved, r.failed, r.skipped, r.trashed_bytes),
+            (2, 0, 0, total)
+        );
         assert_eq!(r.quarantined_bytes, 0, "never the hidden holding folder");
         assert!(!f.home.join("Applications/Gone.app").exists());
         assert!(!f.home.join("Library/Caches/com.gone.app").exists());
@@ -1677,14 +1779,34 @@ rebuild_note="n"
         let f = fx();
         let rs = rules();
         let c = ctx(&f, &rs, SystemTime::now(), &probe_busy);
-        let plan = preview_apps(&f.store, &c, &[app_input(&f, "com.sys.app", "Sys")], None).unwrap();
+        let plan =
+            preview_apps(&f.store, &c, &[app_input(&f, "com.sys.app", "Sys")], None).unwrap();
         let trash = locked_apps(f.bin.clone());
-        let finder = FakeFinder { bin: f.bin.clone(), refuse: None, asked: Mutex::default() };
-        let s = Sink::new(&f.policy, &f.q, "opF", &trash).unwrap().with_app_mover(&finder);
-        let r = apply(&f.store, &s, &f.q, &c, &plan.plan_id, "opF", &AtomicBool::new(false)).unwrap();
+        let finder = FakeFinder {
+            bin: f.bin.clone(),
+            refuse: None,
+            asked: Mutex::default(),
+        };
+        let s = Sink::new(&f.policy, &f.q, "opF", &trash)
+            .unwrap()
+            .with_app_mover(&finder);
+        let r = apply(
+            &f.store,
+            &s,
+            &f.q,
+            &c,
+            &plan.plan_id,
+            "opF",
+            &AtomicBool::new(false),
+        )
+        .unwrap();
         assert_eq!((r.moved, r.failed, r.skipped), (2, 0, 0));
         assert!(r.app_problems.is_empty());
-        assert_eq!(finder.asked.lock().unwrap().len(), 1, "asked for the app only, not for its files");
+        assert_eq!(
+            finder.asked.lock().unwrap().len(),
+            1,
+            "asked for the app only, not for its files"
+        );
         assert!(!f.home.join("Applications/Sys.app").exists());
         assert_eq!(undo(&f.store, &s, "opF").unwrap().restored, 2);
         assert!(f.home.join("Applications/Sys.app/Contents/bin").exists());
@@ -1692,21 +1814,47 @@ rebuild_note="n"
 
     #[test]
     fn an_app_that_stays_keeps_its_files_and_says_why() {
-        for (refuse, state) in [(Some(FinderError::Cancelled), "skipped"), (Some(FinderError::NotAllowed), "failed"), (None, "failed")] {
+        for (refuse, state) in [
+            (Some(FinderError::Cancelled), "skipped"),
+            (Some(FinderError::NotAllowed), "failed"),
+            (None, "failed"),
+        ] {
             let f = fx();
             let rs = rules();
             let c = ctx(&f, &rs, SystemTime::now(), &probe_busy);
-            let apps = [app_input(&f, "com.sys.app", "Sys"), app_input(&f, "com.other.app", "Other")];
+            let apps = [
+                app_input(&f, "com.sys.app", "Sys"),
+                app_input(&f, "com.other.app", "Other"),
+            ];
             let plan = preview_apps(&f.store, &c, &apps, None).unwrap();
             // Only Sys is locked; Other goes the normal way and must not be held up by it.
             let normal = trash_fn(f.bin.clone(), true);
-            let trash = move |p: &Path| if p.ends_with("Sys.app") { Err("no permission".to_string()) } else { normal(p) };
-            let finder = FakeFinder { bin: f.bin.clone(), refuse: refuse.clone(), asked: Mutex::default() };
+            let trash = move |p: &Path| {
+                if p.ends_with("Sys.app") {
+                    Err("no permission".to_string())
+                } else {
+                    normal(p)
+                }
+            };
+            let finder = FakeFinder {
+                bin: f.bin.clone(),
+                refuse: refuse.clone(),
+                asked: Mutex::default(),
+            };
             let mut s = Sink::new(&f.policy, &f.q, "opK", &trash).unwrap();
             if refuse.is_some() {
                 s = s.with_app_mover(&finder);
             }
-            let r = apply(&f.store, &s, &f.q, &c, &plan.plan_id, "opK", &AtomicBool::new(false)).unwrap();
+            let r = apply(
+                &f.store,
+                &s,
+                &f.q,
+                &c,
+                &plan.plan_id,
+                "opK",
+                &AtomicBool::new(false),
+            )
+            .unwrap();
             assert_eq!(r.moved, 2, "Other and its cache");
             assert_eq!(r.app_problems.len(), 1);
             assert_eq!(r.app_problems[0].app_id, "com.sys.app");
@@ -1714,9 +1862,15 @@ rebuild_note="n"
                 assert_eq!(r.app_problems[0].reason, why.to_string());
             }
             assert!(f.home.join("Applications/Sys.app").exists());
-            assert!(f.home.join("Library/Caches/com.sys.app/c").exists(), "its files stay with it");
+            assert!(
+                f.home.join("Library/Caches/com.sys.app/c").exists(),
+                "its files stay with it"
+            );
             let items = f.store.junk_items_for_op("opK").unwrap();
-            assert_eq!((items[0].state.as_str(), items[1].state.as_str()), (state, "skipped"));
+            assert_eq!(
+                (items[0].state.as_str(), items[1].state.as_str()),
+                (state, "skipped")
+            );
         }
     }
 
@@ -1729,9 +1883,24 @@ rebuild_note="n"
         input.items.remove(0); // only its cache
         let plan = preview_apps(&f.store, &c, &[input], None).unwrap();
         let trash = |_: &Path| Err("no permission".to_string());
-        let finder = FakeFinder { bin: f.bin.clone(), refuse: None, asked: Mutex::default() };
-        let s = Sink::new(&f.policy, &f.q, "opN", &trash).unwrap().with_app_mover(&finder);
-        let r = apply(&f.store, &s, &f.q, &c, &plan.plan_id, "opN", &AtomicBool::new(false)).unwrap();
+        let finder = FakeFinder {
+            bin: f.bin.clone(),
+            refuse: None,
+            asked: Mutex::default(),
+        };
+        let s = Sink::new(&f.policy, &f.q, "opN", &trash)
+            .unwrap()
+            .with_app_mover(&finder);
+        let r = apply(
+            &f.store,
+            &s,
+            &f.q,
+            &c,
+            &plan.plan_id,
+            "opN",
+            &AtomicBool::new(false),
+        )
+        .unwrap();
         assert_eq!((r.moved, r.failed), (0, 1));
         assert!(finder.asked.lock().unwrap().is_empty());
     }
@@ -1747,12 +1916,28 @@ rebuild_note="n"
         let busy = &plan.groups[0];
         assert_eq!(busy.owner_busy_count, 1);
         assert_eq!(busy.busy[0].app, "com.busy.app");
-        assert!(busy.busy[0].location.starts_with("~/Applications/Busy.app"), "{:?}", busy.busy[0]);
+        assert!(
+            busy.busy[0].location.starts_with("~/Applications/Busy.app"),
+            "{:?}",
+            busy.busy[0]
+        );
         let trash = trash_fn(f.bin.clone(), true);
         let s = Sink::new(&f.policy, &f.q, "opB", &trash).unwrap();
-        let r = apply(&f.store, &s, &f.q, &c, &plan.plan_id, "opB", &AtomicBool::new(false)).unwrap();
+        let r = apply(
+            &f.store,
+            &s,
+            &f.q,
+            &c,
+            &plan.plan_id,
+            "opB",
+            &AtomicBool::new(false),
+        )
+        .unwrap();
         assert_eq!((r.moved, r.skipped), (2, 2));
-        assert!(f.home.join("Applications/Busy.app").exists(), "an open app stays");
+        assert!(
+            f.home.join("Applications/Busy.app").exists(),
+            "an open app stays"
+        );
         assert!(!f.home.join("Applications/Other.app").exists());
     }
 
@@ -1763,13 +1948,17 @@ rebuild_note="n"
         let c = ctx(&f, &rs, SystemTime::now(), &probe_busy);
         let mut input = app_input(&f, "com.gone.app", "Gone");
         // Something outside its folder must be refused, not planned.
-        input.items.push((f.home.join("Library/Caches"), f.home.join("Documents"), 8));
+        input
+            .items
+            .push((f.home.join("Library/Caches"), f.home.join("Documents"), 8));
         let plan = preview_apps(&f.store, &c, &[input], Some(JunkHandling::ReviewFolder)).unwrap();
         assert_eq!(plan.groups[0].mode, JunkMode::ReviewFolder);
         assert_eq!((plan.item_count, plan.groups[0].skipped_count), (2, 1));
         // Nothing eligible at all is an error, not an empty plan.
         let bad = AppGroupInput {
-            app_id: "x".into(), label: "x".into(), owner: "x".into(),
+            app_id: "x".into(),
+            label: "x".into(),
+            owner: "x".into(),
             items: vec![(f.home.join("Library/Caches"), f.home.join("Documents"), 8)],
         };
         assert!(preview_apps(&f.store, &c, &[bad], None).is_err());

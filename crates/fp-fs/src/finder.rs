@@ -33,7 +33,8 @@ pub struct Finder;
 /// Is this an app bundle (a real folder, never a link)? The name alone doesn't say:
 /// an app with the id `com.example.app` has a cache folder called just that.
 pub fn is_app(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("app"))
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("app"))
         && std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
         && path.join("Contents/Info.plist").is_file()
 }
@@ -82,7 +83,9 @@ fn run(script: &str, args: &[&Path]) -> Result<String, FinderError> {
         .output()
         .map_err(|_| FinderError::Failed)?;
     if out.status.success() {
-        return Ok(String::from_utf8_lossy(&out.stdout).trim_end_matches('\n').to_string());
+        return Ok(String::from_utf8_lossy(&out.stdout)
+            .trim_end_matches('\n')
+            .to_string());
     }
     let err = String::from_utf8_lossy(&out.stderr);
     let why = read_error(&err);
@@ -99,7 +102,9 @@ impl AppMover for Finder {
             return Err(FinderError::Failed);
         }
         let at = at.trim_end_matches('/');
-        Ok((!at.is_empty()).then(|| PathBuf::from(at)).filter(|p| std::fs::symlink_metadata(p).is_ok()))
+        Ok((!at.is_empty())
+            .then(|| PathBuf::from(at))
+            .filter(|p| std::fs::symlink_metadata(p).is_ok()))
     }
 
     fn put_back(&self, trashed: &Path, original: &Path) -> Result<(), FinderError> {
@@ -132,9 +137,18 @@ mod tests {
 
     #[test]
     fn reads_why_finder_refused() {
-        assert_eq!(read_error("execution error: User canceled. (-128)"), FinderError::Cancelled);
-        assert_eq!(read_error("Not authorized to send Apple events to Finder. (-1743)"), FinderError::NotAllowed);
-        assert_eq!(read_error("Finder got an error: Handler can’t handle objects of this class. (-10010)"), FinderError::Failed);
+        assert_eq!(
+            read_error("execution error: User canceled. (-128)"),
+            FinderError::Cancelled
+        );
+        assert_eq!(
+            read_error("Not authorized to send Apple events to Finder. (-1743)"),
+            FinderError::NotAllowed
+        );
+        assert_eq!(
+            read_error("Finder got an error: Handler can’t handle objects of this class. (-10010)"),
+            FinderError::Failed
+        );
     }
 
     #[test]
@@ -143,11 +157,18 @@ mod tests {
         std::fs::create_dir_all(d.path().join("A.app/Contents")).unwrap();
         std::fs::write(d.path().join("A.app/Contents/Info.plist"), b"x").unwrap();
         std::fs::create_dir(d.path().join("com.example.app")).unwrap();
-        assert!(!is_app(&d.path().join("com.example.app")), "a cache folder named after an id");
+        assert!(
+            !is_app(&d.path().join("com.example.app")),
+            "a cache folder named after an id"
+        );
         std::fs::create_dir(d.path().join("A")).unwrap();
         std::fs::write(d.path().join("B.app"), b"x").unwrap();
         assert!(is_app(&d.path().join("A.app")));
-        assert!(!is_app(&d.path().join("A")) && !is_app(&d.path().join("B.app")) && !is_app(&d.path().join("C.app")));
+        assert!(
+            !is_app(&d.path().join("A"))
+                && !is_app(&d.path().join("B.app"))
+                && !is_app(&d.path().join("C.app"))
+        );
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(d.path().join("A.app"), d.path().join("L.app")).unwrap();
@@ -167,7 +188,11 @@ mod tests {
                 .args(["-e", script])
                 .output()
                 .unwrap();
-            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
         }
     }
 }
