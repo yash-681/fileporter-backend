@@ -1,0 +1,47 @@
+{
+  "command": "junk_system_scan",
+  "cases": [
+    {
+      "name": "measured",
+      "response": {
+        "supported": true,
+        "helperEnabled": true,
+        "measuredAt": "2026-12-21T09:41:00Z",
+        "totalBytes": 52428800,
+        "items": [
+          {
+            "id": "sys-library-caches",
+            "label": "System-wide application caches",
+            "location": "/Library/Caches",
+            "status": "measured",
+            "totalBytes": 52428800,
+            "entryCount": 14,
+            "minAgeDays": 7,
+            "rebuildNote": "Apps recreate their shared caches the next time they run."
+          },
+          {
+            "id": "sys-rotated-logs",
+            "label": "Rotated system logs",
+            "location": "/private/var/log",
+            "status": "unavailable",
+            "totalBytes": 0,
+            "entryCount": 0,
+            "minAgeDays": 7,
+            "rebuildNote": "Compressed copies of logs that were already rotated.",
+            "note": "the folder is not safe to clean as administrator"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unsupported",
+      "response": {
+        "supported": false,
+        "helperEnabled": false,
+        "measuredAt": "2026-12-21T09:41:00Z",
+        "totalBytes": 0,
+        "items": []
+      }
+    }
+  ]
+}

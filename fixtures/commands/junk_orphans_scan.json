@@ -1,0 +1,38 @@
+{
+  "command": "junk_orphans_scan",
+  "cases": [
+    {
+      "name": "found",
+      "response": {
+        "supported": true,
+        "measuredAt": "2026-12-21T09:41:00Z",
+        "installedCount": 129,
+        "totalBytes": 272629760,
+        "apps": [
+          {
+            "id": "com.googlecode.iterm2",
+            "bytes": 264827287,
+            "locations": [
+              "~/Library/Caches/com.googlecode.iterm2",
+              "~/Library/HTTPStorages/com.googlecode.iterm2"
+            ],
+            "lastModified": "2026-03-02T10:00:00Z",
+            "evidence": [
+              "Not installed, from no installed vendor, and untouched for 30+ days"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "unsupported",
+      "response": {
+        "supported": false,
+        "measuredAt": "2026-12-21T09:41:00Z",
+        "installedCount": 0,
+        "totalBytes": 0,
+        "apps": []
+      }
+    }
+  ]
+}

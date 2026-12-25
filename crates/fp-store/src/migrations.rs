@@ -23,6 +23,10 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0013_file_allocations.sql"),
     include_str!("../migrations/0014_apfs_clone_accounting.sql"),
     include_str!("../migrations/0017_storage_index_stats.sql"),
+    include_str!("../migrations/0018_junk_cleanup.sql"),
+    include_str!("../migrations/0019_junk_index.sql"),
+    include_str!("../migrations/0020_protected_paths.sql"),
+    include_str!("../migrations/0021_app_sizes.sql"),
 ];
 
 pub const LATEST: i64 = MIGRATIONS.len() as i64;

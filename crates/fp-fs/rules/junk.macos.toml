@@ -1,0 +1,217 @@
+# Junk and app-cache rules for macOS. Data, not code: see junk_rules.rs for
+# the schema. `select = "children"`: each direct child of `root` is a
+# candidate; the root itself is never removed. `select = "none"`: measured
+# only, cleaned by a named tool (mode = "tool").
+# `insight = true` keeps the rule in the legacy Insights catalogue.
+# modes: quarantine = rebuildable, removed after an undo window;
+#        trash = user-visible data, goes to the Trash; tool = allowlisted CLI.
+
+[[rule]]
+id = "user-caches"
+label = "User application caches"
+root = "~/Library/Caches"
+insight = true
+owner_from_child = true
+exclude = ["Homebrew"]
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Apps recreate their caches the next time they run."
+
+[[rule]]
+id = "user-logs"
+label = "Application logs"
+root = "~/Library/Logs"
+exclude = ["DiagnosticReports"]
+min_age_days = 7
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Logs older than a week are only useful for debugging."
+
+[[rule]]
+id = "crash-reports"
+label = "Crash reports"
+root = "~/Library/Logs/DiagnosticReports"
+insight = true
+min_age_days = 7
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Old crash reports are only useful when reporting a bug."
+
+[[rule]]
+id = "saved-app-state"
+label = "Saved application state"
+root = "~/Library/Saved Application State"
+min_age_days = 30
+risk = "review"
+mode = "trash"
+rebuild_note = "Apps lose their restored windows for the apps removed."
+
+[[rule]]
+id = "xcode-derived-data"
+label = "Xcode Derived Data"
+root = "~/Library/Developer/Xcode/DerivedData"
+insight = true
+owner = "com.apple.dt.Xcode"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Xcode rebuilds it on the next build; the first build is slower."
+
+[[rule]]
+id = "xcode-documentation-cache"
+label = "Xcode documentation cache"
+root = "~/Library/Developer/Xcode/DocumentationCache"
+insight = true
+owner = "com.apple.dt.Xcode"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Xcode downloads documentation again when needed."
+
+[[rule]]
+id = "xcode-archives"
+label = "Xcode Archives"
+root = "~/Library/Developer/Xcode/Archives"
+insight = true
+owner = "com.apple.dt.Xcode"
+risk = "review"
+mode = "trash"
+rebuild_note = "Archives hold shipped builds and their symbols. Not rebuildable."
+
+[[rule]]
+id = "xcode-device-support"
+label = "Xcode device support files"
+root = "~/Library/Developer/Xcode/iOS DeviceSupport"
+insight = true
+owner = "com.apple.dt.Xcode"
+risk = "review"
+mode = "trash"
+rebuild_note = "Xcode copies them from a device again, which can take a while."
+
+[[rule]]
+id = "simulator-caches"
+label = "iOS Simulator caches"
+root = "~/Library/Developer/CoreSimulator/Caches"
+insight = true
+owner = "com.apple.iphonesimulator"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "The simulator recreates its caches."
+
+[[rule]]
+id = "simulator-devices"
+label = "iOS Simulator devices"
+root = "~/Library/Developer/CoreSimulator/Devices"
+insight = true
+owner = "com.apple.iphonesimulator"
+risk = "review"
+mode = "trash"
+rebuild_note = "Devices hold installed apps and their data."
+
+[[rule]]
+id = "simulator-unavailable"
+label = "Unavailable simulators"
+root = "~/Library/Developer/CoreSimulator/Devices"
+select = "none"
+mode = "tool"
+tool = "simctl-delete-unavailable"
+risk = "safe"
+rebuild_note = "Only simulators for runtimes that are no longer installed."
+
+[[rule]]
+id = "ios-backups"
+label = "iPhone and iPad backups"
+root = "~/Library/Application Support/MobileSync/Backup"
+insight = true
+risk = "review"
+mode = "trash"
+rebuild_note = "A deleted backup cannot be recreated if the device is lost."
+
+[[rule]]
+id = "homebrew-cache"
+label = "Homebrew downloads"
+root = "~/Library/Caches/Homebrew"
+select = "none"
+mode = "tool"
+tool = "brew-cleanup"
+risk = "safe"
+rebuild_note = "Homebrew downloads packages again when needed."
+
+[[rule]]
+id = "slack-cache"
+label = "Slack cache"
+root = "~/Library/Application Support/Slack/Cache"
+owner = "com.tinyspeck.slackmacgap"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Slack rebuilds its cache on launch."
+
+[[rule]]
+id = "discord-cache"
+label = "Discord cache"
+root = "~/Library/Application Support/discord/Cache"
+owner = "com.hnc.Discord"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Discord rebuilds its cache on launch."
+
+[[rule]]
+id = "vscode-cache"
+label = "VS Code cache"
+root = "~/Library/Application Support/Code/CachedData"
+owner = "com.microsoft.VSCode"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "VS Code recompiles its cached data on launch."
+
+[[rule]]
+id = "npm-cache"
+label = "npm cache"
+root = "~/.npm/_cacache"
+select = "none"
+mode = "tool"
+tool = "npm-cache-clean"
+risk = "safe"
+rebuild_note = "npm downloads packages again when needed."
+
+[[rule]]
+id = "cargo-registry-cache"
+label = "Cargo downloaded crates"
+root = "~/.cargo/registry/cache"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Cargo downloads the crates again on the next build."
+
+[[rule]]
+id = "gradle-caches"
+label = "Gradle caches"
+root = "~/.gradle/caches"
+risk = "review"
+mode = "trash"
+rebuild_note = "Gradle downloads dependencies again; builds are slower until then."
+
+[[rule]]
+id = "maven-repository"
+label = "Maven local repository"
+root = "~/.m2/repository"
+risk = "review"
+mode = "trash"
+rebuild_note = "Maven downloads dependencies again; locally installed artifacts are lost."
+
+[[rule]]
+id = "docker-builder-cache"
+label = "Docker virtual disk (build cache can be pruned)"
+root = "~/Library/Containers/com.docker.docker/Data/vms"
+select = "none"
+mode = "tool"
+tool = "docker-builder-prune"
+risk = "review"
+rebuild_note = "The size shown is the whole Docker disk image; pruning the build cache frees only part of it, and Docker rebuilds the layers on the next build."
+
+[[rule]]
+id = "mail-downloads"
+label = "Mail attachment downloads"
+root = "~/Library/Containers/com.apple.mail/Data/Library/Mail Downloads"
+owner = "com.apple.mail"
+min_age_days = 30
+risk = "review"
+mode = "trash"
+rebuild_note = "Copies of attachments opened from Mail; the originals stay in the messages."

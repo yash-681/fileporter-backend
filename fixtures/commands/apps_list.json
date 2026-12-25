@@ -1,0 +1,72 @@
+{
+  "command": "apps_list",
+  "cases": [
+    {
+      "name": "installed apps",
+      "response": {
+        "supported": true,
+        "hidden": 14,
+        "apps": [
+          {
+            "id": "com.spotify.client",
+            "name": "Spotify",
+            "version": "1.2.52",
+            "bytes": 412000000,
+            "usedDaysAgo": 4,
+            "installedDaysAgo": 820,
+            "running": true,
+            "files": [
+              {
+                "key": "/Applications/Spotify.app",
+                "kind": "Application",
+                "path": "/Applications/Spotify.app",
+                "bytes": 412000000,
+                "ready": true
+              },
+              {
+                "key": "~/Library/Caches/com.spotify.client",
+                "kind": "Temporary cache",
+                "path": "~/Library/Caches/com.spotify.client",
+                "bytes": 1288490188,
+                "ready": true
+              },
+              {
+                "key": "~/Library/Application Support/Spotify",
+                "kind": "Settings and local data",
+                "path": "~/Library/Application Support/Spotify",
+                "bytes": 32000000,
+                "ready": false
+              }
+            ]
+          },
+          {
+            "id": "com.example.neverused",
+            "name": "Never Used",
+            "version": "2.0",
+            "bytes": 88000000,
+            "usedDaysAgo": null,
+            "installedDaysAgo": null,
+            "running": false,
+            "files": [
+              {
+                "key": "/Applications/Never Used.app",
+                "kind": "Application",
+                "path": "/Applications/Never Used.app",
+                "bytes": 88000000,
+                "ready": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "not supported here",
+      "response": {
+        "supported": false,
+        "apps": [],
+        "hidden": 0
+      }
+    }
+  ]
+}

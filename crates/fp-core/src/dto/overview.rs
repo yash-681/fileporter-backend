@@ -37,7 +37,10 @@ pub struct VolumeStorage {
     /// macOS capacity available for important resources; distinct from statfs availability.
     #[ts(type = "number | null")]
     pub important_usage_available_bytes: Option<u64>,
-    /// Reclaimable space, when provided by the operating system.
+    /// macOS: `importantUsageAvailableBytes - availableBytes` (space the system can give
+    /// back on demand: purgeable caches, local snapshots, iCloud copies), 0 when not
+    /// positive. Not a snapshot total: no public API reports snapshot byte sizes. Null
+    /// when either input is unknown and on Windows.
     #[ts(type = "number | null")]
     pub purgeable_bytes: Option<u64>,
     /// APFS snapshot count for this mounted volume. Null when unsupported or unavailable.

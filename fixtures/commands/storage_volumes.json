@@ -13,8 +13,8 @@
             "totalBytes": 1000,
             "freeBytes": 300,
             "availableBytes": 250,
-            "importantUsageAvailableBytes": null,
-            "purgeableBytes": null,
+            "importantUsageAvailableBytes": 400,
+            "purgeableBytes": 150,
             "snapshotCount": 1,
             "purgeableSnapshotCount": 0
           },

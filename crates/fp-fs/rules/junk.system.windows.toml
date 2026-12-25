@@ -1,0 +1,37 @@
+# System-level junk that only an elevated service may touch (Windows). See
+# junk.system.macos.toml. Roots start with %SystemRoot% or %ProgramData%.
+
+[[rule]]
+id = "sys-windows-temp"
+label = "Windows temporary files"
+root = "%SystemRoot%/Temp"
+min_age_days = 7
+rebuild_note = "Windows and installers recreate the temporary files they need."
+
+[[rule]]
+id = "sys-wer-queue"
+label = "Windows error report queue"
+root = "%ProgramData%/Microsoft/Windows/WER/ReportQueue"
+min_age_days = 7
+rebuild_note = "Queued error reports are only useful when reporting a bug."
+
+[[rule]]
+id = "sys-wer-archive"
+label = "Windows error report archive"
+root = "%ProgramData%/Microsoft/Windows/WER/ReportArchive"
+min_age_days = 7
+rebuild_note = "Archived error reports are only useful when reporting a bug."
+
+[[rule]]
+id = "sys-minidumps"
+label = "Windows crash minidumps"
+root = "%SystemRoot%/Minidump"
+min_age_days = 7
+rebuild_note = "Old crash dumps are only useful when reporting a bug."
+
+[[rule]]
+id = "sys-delivery-optimization"
+label = "Delivery Optimization cache"
+root = "%SystemRoot%/ServiceProfiles/NetworkService/AppData/Local/Microsoft/Windows/DeliveryOptimization/Cache"
+min_age_days = 7
+rebuild_note = "Windows downloads the update pieces again when needed."

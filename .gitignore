@@ -3,3 +3,4 @@
 .DS_Store
 src-tauri/gen/
 *.log
+__pycache__/

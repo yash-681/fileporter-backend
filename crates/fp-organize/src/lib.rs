@@ -19,9 +19,16 @@ pub mod dupsets;
 pub mod file_cleanup;
 pub mod history;
 pub mod insights_cleanup;
+pub mod apps;
+pub mod junk;
+pub mod junk_history;
+pub mod junk_index;
 pub mod plan;
+pub mod protect;
 pub mod recover;
 pub mod rules;
+#[cfg(feature = "sandbox")]
+pub mod sandbox;
 pub mod suggest;
 pub mod undo;
 

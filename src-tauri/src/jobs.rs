@@ -3,6 +3,7 @@
 //! duplicate checks (one per scan and scope).
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -53,6 +54,59 @@ impl JobRegistry {
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, CancellationToken>> {
         self.running.lock().unwrap_or_else(|p| p.into_inner())
+    }
+}
+
+/// Running junk jobs (scans, previews, cleanups, Optimize). They share one
+/// "stop" so the UI needs no job ids: `junk_cancel` stops whatever is running.
+#[derive(Default)]
+pub struct JunkJobs {
+    running: Mutex<Vec<(u64, Arc<AtomicBool>)>>,
+    next: AtomicU64,
+}
+
+/// A running junk job; it is removed from the registry when dropped.
+pub struct JunkJob {
+    id: u64,
+    flag: Arc<AtomicBool>,
+    jobs: Arc<JunkJobs>,
+}
+
+impl JunkJobs {
+    pub fn begin(self: &Arc<Self>) -> JunkJob {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        let flag = Arc::new(AtomicBool::new(false));
+        self.lock().push((id, flag.clone()));
+        JunkJob {
+            id,
+            flag,
+            jobs: self.clone(),
+        }
+    }
+
+    /// Ask every running junk job to stop. Returns how many were running.
+    pub fn cancel_all(&self) -> u32 {
+        let list = self.lock();
+        for (_, flag) in list.iter() {
+            flag.store(true, Ordering::Relaxed);
+        }
+        u32::try_from(list.len()).unwrap_or(u32::MAX)
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Vec<(u64, Arc<AtomicBool>)>> {
+        self.running.lock().unwrap_or_else(|p| p.into_inner())
+    }
+}
+
+impl JunkJob {
+    pub fn flag(&self) -> &AtomicBool {
+        &self.flag
+    }
+}
+
+impl Drop for JunkJob {
+    fn drop(&mut self) {
+        self.jobs.lock().retain(|(id, _)| *id != self.id);
     }
 }
 
@@ -306,5 +360,28 @@ mod tests {
         let mut t = Throttle::new(Duration::from_secs(60));
         assert!(t.ready());
         assert!(!t.ready());
+    }
+}
+
+#[cfg(test)]
+mod junk_job_tests {
+    use super::*;
+
+    #[test]
+    fn cancel_stops_every_running_junk_job_and_finished_jobs_leave_the_list() {
+        let jobs = Arc::new(JunkJobs::default());
+        assert_eq!(jobs.cancel_all(), 0, "nothing running: nothing to do");
+        let a = jobs.begin();
+        let b = jobs.begin();
+        assert!(!a.flag().load(Ordering::Relaxed) && !b.flag().load(Ordering::Relaxed));
+        assert_eq!(jobs.cancel_all(), 2);
+        assert!(a.flag().load(Ordering::Relaxed) && b.flag().load(Ordering::Relaxed));
+        drop(a);
+        assert_eq!(jobs.cancel_all(), 1);
+        drop(b);
+        assert_eq!(jobs.cancel_all(), 0);
+        // A job started after a cancel is not affected by it.
+        let c = jobs.begin();
+        assert!(!c.flag().load(Ordering::Relaxed));
     }
 }

@@ -1,0 +1,19 @@
+{
+  "command": "junk_release",
+  "cases": [
+    {
+      "name": "released",
+      "request": {
+        "opIds": [
+          "op-01a2a7f8066d4fbd"
+        ]
+      },
+      "response": {
+        "purged": 247,
+        "purgedBytes": 4634409806,
+        "failed": 0,
+        "quarantinedBytes": 0
+      }
+    }
+  ]
+}

@@ -509,7 +509,18 @@ pub fn regenerable_preview(
     }
     no_nesting(&rels)?;
     let mut b = Builder::new(fp_core::dto::ConflictPolicy::KeepBoth);
+    b.protect(store)?;
     b.noun = "folder";
+    // Folders that are or contain something protected are left out (counted in the preview),
+    // before the safety checks below are built from the list.
+    rels.retain(|rel| !b.skip_protected(&fp_fs::scan::rel_to_path(&root, rel), None));
+    if rels.is_empty() {
+        return Err(AppError::new(
+            fp_core::ErrorCode::PathNotAllowed,
+            "Everything chosen is in or around something you protected, so nothing would change.",
+        )
+        .with_details(serde_json::json!({ "skippedUserProtected": b.protected_skipped() })));
+    }
     for rel in &rels {
         let f = listed
             .items
@@ -609,7 +620,17 @@ pub fn folder_duplicates_preview(
     }
     no_nesting(&rels)?;
     let mut b = Builder::new(fp_core::dto::ConflictPolicy::KeepBoth);
+    b.protect(store)?;
     b.noun = "folder";
+    // Protected folders stay; their sets are handled as if the folder was not chosen.
+    rels.retain(|rel| !b.skip_protected(&fp_fs::scan::rel_to_path(&root, rel), None));
+    if rels.is_empty() {
+        return Err(AppError::new(
+            fp_core::ErrorCode::PathNotAllowed,
+            "Everything chosen is in or around something you protected, so nothing would change.",
+        )
+        .with_details(serde_json::json!({ "skippedUserProtected": b.protected_skipped() })));
+    }
     let mut by_set: HashMap<String, (Vec<String>, u64)> = HashMap::new();
     for rel in &rels {
         let set = store

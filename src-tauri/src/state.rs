@@ -27,6 +27,11 @@ pub struct AppState {
     /// Folder of the on-disk thumbnail cache, in the OS cache folder (set by
     /// the app's setup). `None`: no cache (tests).
     pub thumbnail_cache: Option<PathBuf>,
+    /// Holding folder for quarantined junk (same volume as the user's data).
+    /// `None` in tests that don't clean junk.
+    pub quarantine_dir: Option<PathBuf>,
+    /// Running junk jobs, for `junk_cancel`.
+    pub junk_jobs: Arc<crate::jobs::JunkJobs>,
     /// Keeps the non-blocking log writer alive for the app's lifetime.
     _log_guard: Option<WorkerGuard>,
 }
@@ -68,7 +73,22 @@ impl AppState {
         }
         // History clean-up and freeing old scans' rows run in the background
         // once the window is up (`start_maintenance` in lib.rs).
-        Ok(Self::with_store(Arc::new(store), log_guard))
+        let quarantine = data_dir.join("quarantine");
+        // "Move to review folder" puts things in a folder on the Desktop the user can open.
+        if let Some(desktop) = dirs::desktop_dir() {
+            fp_organize::undo::set_review_parent(desktop);
+        }
+        match fp_organize::junk::recover(&store, &quarantine, std::time::SystemTime::now()) {
+            Ok(0) => {}
+            Ok(n) => tracing::warn!(
+                n,
+                "settled junk cleanup items interrupted by a previous exit"
+            ),
+            Err(e) => tracing::warn!(error = %e, "junk cleanup recovery failed"),
+        }
+        let mut state = Self::with_store(Arc::new(store), log_guard);
+        state.quarantine_dir = Some(quarantine);
+        Ok(state)
     }
 
     pub fn with_store(store: Arc<Store>, log_guard: Option<WorkerGuard>) -> Self {
@@ -84,6 +104,8 @@ impl AppState {
             node: None,
             trash: default_trash(),
             thumbnail_cache: None,
+            quarantine_dir: None,
+            junk_jobs: Arc::new(crate::jobs::JunkJobs::default()),
             _log_guard: log_guard,
         }
     }
@@ -148,9 +170,11 @@ pub fn move_legacy_data(old: &Path, new: &Path) -> std::io::Result<Vec<String>> 
         if to.exists() {
             continue;
         }
+        // SAFE: migrates FilePorter's own app-data files
         if std::fs::rename(&from, &to).is_err() {
             // Another volume (redirected AppData): copy, then remove.
             std::fs::copy(&from, &to)?;
+            // SAFE: migrates FilePorter's own app-data files
             std::fs::remove_file(&from)?;
         }
         moved.push(name);
@@ -185,17 +209,19 @@ pub fn prune_history(store: &Store) -> u32 {
     }
 }
 
-fn default_trash() -> Arc<fp_organize::apply::TrashFn<'static>> {
-    // Development and test builds can send "Trash" to a folder instead, so
-    // test runs never touch the real Trash. Release builds always use it.
-    let dir = if cfg!(any(debug_assertions, feature = "e2e")) {
-        std::env::var_os("FILEPORTER_TRASH_DIR")
+/// Development and test builds can send "Trash" to a folder instead, so
+/// test runs never touch the real Trash. Release builds always use it.
+pub fn trash_override() -> Option<PathBuf> {
+    if cfg!(any(debug_assertions, feature = "e2e")) {
+        std::env::var_os("FILEPORTER_TRASH_DIR").map(PathBuf::from)
     } else {
         None
-    };
-    match dir {
+    }
+}
+
+fn default_trash() -> Arc<fp_organize::apply::TrashFn<'static>> {
+    match trash_override() {
         Some(dir) => {
-            let dir = std::path::PathBuf::from(dir);
             Arc::new(move |p: &Path| fp_fs::trash::move_to_folder(&dir, p))
         }
         None => Arc::new(fp_fs::trash::move_to_trash),

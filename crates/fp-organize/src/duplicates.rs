@@ -28,7 +28,6 @@ use tokio_util::sync::CancellationToken;
 use crate::context::{confidence_from, context_from, context_str};
 use crate::dupsets::{ensure_groups, resolve, SetSpec};
 use crate::plan::{completed_scan, Builder, StoredPlan};
-use crate::undo::REVIEW_FOLDER;
 
 fn progress(sink: &dyn EventSink, op: &str, done: u32, total: u32, bytes: u64, bytes_total: u64) {
     emit(
@@ -863,6 +862,7 @@ pub fn preview_with(
     }
     let (scan, root) = &spec.scans[0];
     let mut b = Builder::new(ConflictPolicy::KeepBoth);
+    b.protect(store)?;
     let mut keepers = Vec::new();
     let mut folders = vec![scan.folder.id.clone()];
     let mut count = 0u32;
@@ -902,9 +902,23 @@ pub fn preview_with(
             }
             let src = fp_fs::scan::rel_to_path(&r, &f.rel_path);
             match req.action {
-                DuplicateAction::Trash => b.add(f, ActionKind::Trash, src, None),
+                DuplicateAction::Trash => {
+                    if b.skip_protected(&src, None) {
+                        continue;
+                    }
+                    b.add(f, ActionKind::Trash, src, None)
+                }
                 DuplicateAction::MoveToReview => {
-                    let dst = r.join(REVIEW_FOLDER).join(&f.item.name);
+                    let (review, grant) = crate::undo::review_destination(store, &r);
+                    if let Some(id) = grant {
+                        if !folders.contains(&id) {
+                            folders.push(id);
+                        }
+                    }
+                    let dst = review.join(&f.item.name);
+                    if b.skip_protected(&src, Some(&dst)) {
+                        continue;
+                    }
                     b.add(f, ActionKind::Move, src, Some(dst));
                 }
             }

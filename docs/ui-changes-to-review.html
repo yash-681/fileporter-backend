@@ -1,0 +1,95 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>UI changes to review</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:16px/1.55 system-ui,sans-serif;margin:0;background:#f6f7f9;color:#1c2330}main{max-width:820px;margin:0 auto;padding:24px}h1{margin:.2em 0}h2{margin-top:1.6em}
+.muted{color:#6b7488;font-size:14px}.box{background:#fff;border:1px solid #dde1ea;border-radius:10px;padding:14px 18px;margin:14px 0}
+article{background:#fff;border:1px solid #dde1ea;border-left:6px solid #b9c0cf;border-radius:10px;padding:14px 18px;margin:14px 0}article.P1{border-left-color:#c98a00}
+article h3{margin:.3em 0 .5em;font-size:18px}article p{margin:.35em 0}.top{display:flex;gap:10px;align-items:center}.num{background:#1c2330;color:#fff;border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.pr{font-size:12px;background:#e8ebf2;border-radius:10px;padding:2px 9px}.P1 .pr{background:#fff0c9;color:#7a5600}.why{color:#46506a}
+.dec{margin-top:10px;padding-top:8px;border-top:1px dashed #dde1ea;font-size:14px}.chip{border:1px solid #b9c0cf;border-radius:14px;padding:1px 10px;margin:0 3px;font-size:13px}a{color:#1d4fa3}</style></head><body><main>
+<p class="muted"><a href="junk-revamp-status.html#ready">&larr; Release ready</a> &middot; <a href="junk-revamp-status.html">Phase status</a> &middot; <a href="ui-recommendation-protected-paths.html">Protected-files screen details</a></p>
+<h1>UI changes to review</h1>
+<div class="box"><p><b>In one line:</b> the app already works with the backend. Nothing in the UI was changed. These 16 changes would make the screens say and do the right things.</p>
+<p class="muted">9 are <b>important</b> (they fix wrong or confusing text, or connect a feature the backend already has). 7 are <b>nice to have</b>.</p>
+<p class="muted">How to answer: reply with the number and Approve, Change it (with what you want) or Skip. Example: "1-9 approve, 14 skip."</p></div>
+<h2>Important</h2><article class="P1"><div class="top"><span class="num">1</span><span class="pr">Important</span></div>
+<h3>Friendly message when your protected files block an action</h3>
+<p><b>Today.</b> If everything you picked is protected, you see a technical error with a code (E_PATH_NOT_ALLOWED).</p>
+<p><b>We suggest.</b> Show: &quot;Everything you picked is protected, so nothing was changed.&quot; with a button &quot;Open protected list&quot;. If a file was protected after the preview, show &quot;Preview again&quot;.</p>
+<p class="why"><b>Why.</b> People will meet this often once they start protecting folders. A raw code looks like a bug.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P1"><div class="top"><span class="num">2</span><span class="pr">Important</span></div>
+<h3>Say how many items were left out because you protected them</h3>
+<p><b>Today.</b> Plan summaries (Organize, Duplicates, clean-ups) do not mention protected items, so counts can look too small.</p>
+<p><b>We suggest.</b> Add one line under the summary: &quot;3 items skipped because you protected them&quot;, linking to the protected list.</p>
+<p class="why"><b>Why.</b> Without it, people think files were missed.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P1"><div class="top"><span class="num">3</span><span class="pr">Important</span></div>
+<h3>Windows wording: &quot;kept for 7 days&quot; instead of &quot;Trash&quot;</h3>
+<p><b>Today.</b> On Windows, personal files now wait in a 7-day holding folder so Undo works. A few texts still say &quot;Trash&quot; or &quot;Rebuildable caches&quot;.</p>
+<p><b>We suggest.</b> Follow the mode the backend sends: &quot;Kept for 7 days. You can undo.&quot; for the holding folder, &quot;Moved to Trash&quot; only for Trash.</p>
+<p class="why"><b>Why.</b> The screen must say what really happens to the files.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P1"><div class="top"><span class="num">4</span><span class="pr">Important</span></div>
+<h3>Settings: a &quot;Protected files and folders&quot; section</h3>
+<p><b>Today.</b> There is no place to protect a file or folder. The backend is finished.</p>
+<p><b>We suggest.</b> A list with Add folder, Add file and Remove. The buttons open the system picker through the backend. Empty state: &quot;Nothing is protected yet.&quot;</p>
+<p class="why"><b>Why.</b> You asked for a way to keep files out of every clean-up. Details are on the protected-paths page.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P1"><div class="top"><span class="num">5</span><span class="pr">Important</span></div>
+<h3>Replace the silent clean-up with a visible &quot;Optimize&quot; button</h3>
+<p><b>Today.</b> The app quietly runs a 7-day tidy-up after every scan, and &quot;Free up space now&quot; is not tied to a real action.</p>
+<p><b>We suggest.</b> Remove the silent run. Add an Optimize button that shows its steps (release old items, refresh sizes) and the result.</p>
+<p class="why"><b>Why.</b> You decided nothing should run silently; people should see that FilePorter is helping.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P1"><div class="top"><span class="num">6</span><span class="pr">Important</span></div>
+<h3>A working Stop button</h3>
+<p><b>Today.</b> Stop is not connected to the backend, so long scans and clean-ups cannot really be stopped.</p>
+<p><b>We suggest.</b> Call the backend stop command and show &quot;Stopped&quot; with what was already done.</p>
+<p class="why"><b>Why.</b> Long runs need a safe way out.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P1"><div class="top"><span class="num">7</span><span class="pr">Important</span></div>
+<h3>Show junk clean-ups in History, with Undo</h3>
+<p><b>Today.</b> Recent runs are stored only in the browser (localStorage), and Undo shows only for some runs.</p>
+<p><b>We suggest.</b> Read the list from the backend (junk_history). Show Undo for every run that can still be undone, with the days left.</p>
+<p class="why"><b>Why.</b> History should survive restarts and be the same on every screen.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P1"><div class="top"><span class="num">8</span><span class="pr">Important</span></div>
+<h3>Show junk results before any folder is granted</h3>
+<p><b>Today.</b> The Clean screen asks for a folder first, but the junk scan does not need one.</p>
+<p><b>We suggest.</b> Show the junk scan first; ask for folders only for Organize and Duplicates.</p>
+<p class="why"><b>Why.</b> People see value in the first minute.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P1"><div class="top"><span class="num">9</span><span class="pr">Important</span></div>
+<h3>Fix the outdated &quot;purgeable space&quot; note</h3>
+<p><b>Today.</b> The storage screen says purgeable space cannot be measured. On Mac it now can.</p>
+<p><b>We suggest.</b> Show the real purgeable number on Mac; keep the note on Windows.</p>
+<p class="why"><b>Why.</b> The note is wrong now.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article>
+<h2>Nice to have</h2><article class="P2"><div class="top"><span class="num">10</span><span class="pr">Nice to have</span></div>
+<h3>Explain the built-in protected places</h3>
+<p><b>Today.</b> Some previews return fewer items because system folders (/System, /Library, Keychains, Messages, Mail, Safari…) are always protected. Nothing says so.</p>
+<p><b>We suggest.</b> In the protected list show a &quot;Built in&quot; note: &quot;System folders and sensitive Library folders are always protected.&quot;</p>
+<p class="why"><b>Why.</b> Avoids &quot;why is this missing?&quot; questions.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P2"><div class="top"><span class="num">11</span><span class="pr">Nice to have</span></div>
+<h3>Clearer leftover-app cards</h3>
+<p><b>Today.</b> The reasons we think an app was uninstalled show as plain text and may be cut off. The new &quot;looks like a library cache&quot; and Spotlight notes are not styled.</p>
+<p><b>We suggest.</b> Show each reason as a short line with a small tag; make a library cache look different from a real leftover app.</p>
+<p class="why"><b>Why.</b> People decide faster when they see why.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P2"><div class="top"><span class="num">12</span><span class="pr">Nice to have</span></div>
+<h3>Show &quot;measured 2 hours ago&quot; and a Refresh button</h3>
+<p><b>Today.</b> Sizes come from a saved index but the screen does not say how fresh they are.</p>
+<p><b>We suggest.</b> Show the measured time and the cached flag; Refresh calls the index refresh.</p>
+<p class="why"><b>Why.</b> Trust in the numbers.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P2"><div class="top"><span class="num">13</span><span class="pr">Nice to have</span></div>
+<h3>Counts on Organize and Scan chips can disagree with the preview</h3>
+<p><b>Today.</b> A chip may say 12 files while the preview now says everything is protected.</p>
+<p><b>We suggest.</b> Use the backend count that already excludes protected files; show the protected note when the preview is refused.</p>
+<p class="why"><b>Why.</b> Numbers should match.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P2"><div class="top"><span class="num">14</span><span class="pr">Nice to have</span></div>
+<h3>Optional: &quot;Optimize suggested&quot; reminder</h3>
+<p><b>Today.</b> The reminder (nudge) exists in the backend and is off by default. Nothing shows it.</p>
+<p><b>We suggest.</b> A small banner when there is 2 GiB or more of safe junk and 14 days since the last clean-up, with a Settings switch. Only if you want it.</p>
+<p class="why"><b>Why.</b> Gentle prompt without running anything silently.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P2"><div class="top"><span class="num">15</span><span class="pr">Nice to have</span></div>
+<h3>Dark only, or add a light theme</h3>
+<p><b>Today.</b> Only a dark theme exists; a light screenshot was never reviewed.</p>
+<p><b>We suggest.</b> Recommended: confirm dark-only for launch and add light later.</p>
+<p class="why"><b>Why.</b> Saves time before release.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article><article class="P2"><div class="top"><span class="num">16</span><span class="pr">Nice to have</span></div>
+<h3>Test tooling: update the mock backend and fix four old checks</h3>
+<p><b>Today.</b> The test mock does not know the new commands, and four older end-to-end checks fail.</p>
+<p><b>We suggest.</b> Add the new commands to the mock; fix or retire the four checks.</p>
+<p class="why"><b>Why.</b> So the UI can be tested without the real backend.</p>
+<div class="dec"><b>Your decision:</b> <span class="chip">Approve</span> <span class="chip">Change it</span> <span class="chip">Skip</span> <span class="muted">(tell me the number and your choice)</span></div></article>
+</main></body></html>

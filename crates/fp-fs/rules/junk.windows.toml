@@ -1,0 +1,151 @@
+# Junk and app-cache rules for Windows. See junk.macos.toml for the schema.
+# Roots start with %LOCALAPPDATA%, %APPDATA%, %USERPROFILE% or %TEMP% and use
+# `/` as the separator.
+
+[[rule]]
+id = "user-temp"
+label = "User temporary files"
+root = "%LOCALAPPDATA%/Temp"
+insight = true
+min_age_days = 1
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Programs recreate the temporary files they need."
+
+[[rule]]
+id = "crash-dumps"
+label = "Crash dumps"
+root = "%LOCALAPPDATA%/CrashDumps"
+insight = true
+min_age_days = 7
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Old crash dumps are only useful when reporting a bug."
+
+[[rule]]
+id = "directx-shader-cache"
+label = "DirectX shader cache"
+root = "%LOCALAPPDATA%/D3DSCache"
+insight = true
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Games and apps rebuild shaders; first launch may stutter."
+
+[[rule]]
+id = "windows-error-reports"
+label = "Windows error reports"
+root = "%LOCALAPPDATA%/Microsoft/Windows/WER"
+insight = true
+min_age_days = 7
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Old error reports are only useful when reporting a bug."
+
+[[rule]]
+id = "nvidia-dx-cache"
+label = "NVIDIA DirectX shader cache"
+root = "%LOCALAPPDATA%/NVIDIA/DXCache"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "The driver rebuilds shaders on demand."
+
+[[rule]]
+id = "nvidia-gl-cache"
+label = "NVIDIA OpenGL shader cache"
+root = "%LOCALAPPDATA%/NVIDIA/GLCache"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "The driver rebuilds shaders on demand."
+
+[[rule]]
+id = "amd-dx-cache"
+label = "AMD DirectX shader cache"
+root = "%LOCALAPPDATA%/AMD/DxCache"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "The driver rebuilds shaders on demand."
+
+[[rule]]
+id = "chrome-cache"
+label = "Chrome cache"
+root = "%LOCALAPPDATA%/Google/Chrome/User Data/Default/Cache"
+owner = "chrome.exe"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Pages are downloaded again; sites load slower once."
+
+[[rule]]
+id = "edge-cache"
+label = "Edge cache"
+root = "%LOCALAPPDATA%/Microsoft/Edge/User Data/Default/Cache"
+owner = "msedge.exe"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Pages are downloaded again; sites load slower once."
+
+[[rule]]
+id = "slack-cache"
+label = "Slack cache"
+root = "%APPDATA%/Slack/Cache"
+owner = "slack.exe"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Slack rebuilds its cache on launch."
+
+[[rule]]
+id = "discord-cache"
+label = "Discord cache"
+root = "%APPDATA%/discord/Cache"
+owner = "discord.exe"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Discord rebuilds its cache on launch."
+
+[[rule]]
+id = "vscode-cache"
+label = "VS Code cache"
+root = "%APPDATA%/Code/CachedData"
+owner = "code.exe"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "VS Code recompiles its cached data on launch."
+
+[[rule]]
+id = "npm-cache"
+label = "npm cache"
+root = "%LOCALAPPDATA%/npm-cache/_cacache"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "npm downloads packages again when needed."
+
+[[rule]]
+id = "pip-cache"
+label = "pip cache"
+root = "%LOCALAPPDATA%/pip/Cache"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "pip downloads packages again when needed."
+
+[[rule]]
+id = "nuget-cache"
+label = "NuGet cache"
+root = "%LOCALAPPDATA%/NuGet/v3-cache"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "NuGet downloads packages again when needed."
+
+[[rule]]
+id = "cargo-registry-cache"
+label = "Cargo downloaded crates"
+root = "%USERPROFILE%/.cargo/registry/cache"
+risk = "safe"
+mode = "quarantine"
+rebuild_note = "Cargo downloads the crates again on the next build."
+
+[[rule]]
+id = "gradle-caches"
+label = "Gradle caches"
+root = "%USERPROFILE%/.gradle/caches"
+risk = "review"
+mode = "trash"
+rebuild_note = "Gradle downloads dependencies again; builds are slower until then."

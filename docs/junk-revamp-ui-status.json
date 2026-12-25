@@ -1,0 +1,425 @@
+{
+  "updated": "2026-12-22 11:08:16 IST",
+  "status": "passed",
+  "branch": "ui-ux-new-experience (local, uncommitted)",
+  "summary": "Junk is part of the existing Clean tab: the same landing, the same Ready to clean list, the same selection and the same Clean up dialog. No new page, tab or flow. Only commands from phases 0 to 6 are connected.",
+  "integration": [
+    {
+      "command": "junk_scan / junk_index_refresh",
+      "where": "Category \u201cSystem junk\u201d in Ready to clean; counted in the landing total. \u201cScan again\u201d re-measures through junk_index_refresh.",
+      "status": "passed",
+      "note": "Safe, rebuildable caches start selected; items to review, Trash items and tool runs never do. Missing and empty locations are not listed."
+    },
+    {
+      "command": "junk_orphans_scan",
+      "where": "Category \u201cLeftovers from removed apps\u201d",
+      "status": "passed",
+      "note": "Never preselected. Evidence and locations are shown in Details."
+    },
+    {
+      "command": "junk_system_scan",
+      "where": "Category \u201cSystem-wide junk\u201d (only when the helper is enabled)",
+      "status": "passed",
+      "note": "Never preselected."
+    },
+    {
+      "command": "junk_preview + junk_apply",
+      "where": "The Clean up dialog: previewed by rule id or leftover app, confirmed, applied",
+      "status": "passed",
+      "note": "Requests carry ids only, never paths. Shows undo window, Trash, tool runs, open apps and skipped entries."
+    },
+    {
+      "command": "junk_undo",
+      "where": "Undo in the confirmation toast and a notice at the top of Ready to clean",
+      "status": "passed",
+      "note": "Junk is not in History yet (backend note), so undo lives on the Clean page."
+    },
+    {
+      "command": "junk_system_clean",
+      "where": "Same dialog, with a password and cannot-be-undone warning",
+      "status": "testing",
+      "note": "UI checked on the mock; a real administrator prompt has not been exercised (backend phase 5 says the same)."
+    },
+    {
+      "command": "junk_sweep",
+      "where": "Called quietly after measuring",
+      "status": "passed",
+      "note": "Removes quarantined items whose undo window ended."
+    },
+    {
+      "command": "protected_paths_list / _add / _remove",
+      "where": "Settings \u2192 Folder access \u2192 \u201cProtected files and folders\u201d (drag and drop, or paste a full path)",
+      "status": "passed",
+      "note": "Backend messages shown as given. No native picker is available to the UI yet (see known issues)."
+    },
+    {
+      "command": "junk_index_status / junk_nudge_set",
+      "where": "Settings \u2192 Folder access \u2192 \u201cRemind me when junk piles up\u201d (off by default); one quiet line on Clean when suggested",
+      "status": "passed",
+      "note": "Never cleans anything."
+    },
+    {
+      "command": "junk_sweep (visible)",
+      "where": "\u201cFree up space now\u201d on the Clean landing. The silent call after measuring was removed.",
+      "status": "passed",
+      "note": "The only call site is the button\u2019s click handler."
+    }
+  ],
+  "suites": [
+    {
+      "name": "Junk in Clean (new)",
+      "what": "Playwright against the fixture mock backend, using the backend's own contract fixtures as responses.",
+      "cmd": "npm run e2e:junk (fileporter-frontend)",
+      "results": [
+        {
+          "id": "J-01",
+          "title": "No separate junk page: Clean tab only, same tabs as before",
+          "ok": true,
+          "detail": "tabs: Clean, Apps, Organize, Transfer\n2, History"
+        },
+        {
+          "id": "J-02",
+          "title": "Junk appears as Clean categories; only rebuildable safe items start selected",
+          "ok": true,
+          "detail": "1/1 system-junk rows preselected"
+        },
+        {
+          "id": "J-03",
+          "title": "Locations that aren\u2019t on this computer are not offered",
+          "ok": true,
+          "detail": "unavailable rows hidden"
+        },
+        {
+          "id": "J-04",
+          "title": "Cleaning rebuildable caches: preview by id, confirm, apply, undo",
+          "ok": true,
+          "detail": "2 preview(s), apply planId jplan_01HXYZ, undo op_01HABC"
+        },
+        {
+          "id": "J-05",
+          "title": "Leftovers are never preselected and use orphanApps, not paths",
+          "ok": true,
+          "detail": "{\"ids\":[],\"orphanApps\":[\"com.googlecode.iterm2\"]}"
+        },
+        {
+          "id": "J-06",
+          "title": "System-wide junk warns about the password and cannot be undone",
+          "ok": true,
+          "detail": "{\"ids\":[\"sys-library-caches\"]}"
+        },
+        {
+          "id": "J-07",
+          "title": "A password prompt that was cancelled is reported, not hidden",
+          "ok": true,
+          "detail": "Stopped /  / Close"
+        },
+        {
+          "id": "J-08",
+          "title": "Mixed selection: files use the file pipeline, junk uses the junk pipeline",
+          "ok": true,
+          "detail": "junk_preview, junk_preview, cleanup_preview, regenerable_folders_preview"
+        },
+        {
+          "id": "J-09",
+          "title": "Older backend without junk commands: Clean is unchanged, no junk calls",
+          "ok": true,
+          "detail": "no junk categories, no junk calls"
+        },
+        {
+          "id": "J-10",
+          "title": "Measuring problems are shown without blocking the rest of Clean",
+          "ok": true,
+          "detail": "other categories still shown"
+        },
+        {
+          "id": "J-11",
+          "title": "Landing total includes junk and its breakdown still works",
+          "ok": true,
+          "detail": "5.2 GB found 54 items in 9 categories \u00b7 Scan again Review results 3.3 GB large files \u00b7 3.1 MB duplicates \u00b7 1.9 GB unnecessary files Some app"
+        },
+        {
+          "id": "P-01",
+          "title": "Settings lists protected paths with the agreed wording; a missing one says Not found",
+          "ok": true,
+          "detail": "wording, two rows, Not found"
+        },
+        {
+          "id": "P-02",
+          "title": "Adding a path sends it as given and shows the returned list; adding it twice is fine",
+          "ok": true,
+          "detail": "one row after two adds"
+        },
+        {
+          "id": "P-03",
+          "title": "The backend's error messages are shown as given",
+          "ok": true,
+          "detail": "4 messages shown unchanged"
+        },
+        {
+          "id": "P-04",
+          "title": "A full list says so and the backend's message is shown",
+          "ok": true,
+          "detail": "input disabled, full line shown"
+        },
+        {
+          "id": "P-05",
+          "title": "Remove sends the path exactly as listed",
+          "ok": true,
+          "detail": "removed"
+        },
+        {
+          "id": "P-06",
+          "title": "Dropping a file or folder on the list protects it; a drop elsewhere does not",
+          "ok": true,
+          "detail": "inside \u2192 added, outside \u2192 ignored"
+        },
+        {
+          "id": "P-07",
+          "title": "Reminder is off by default; turning it on sends junk_nudge_set",
+          "ok": true,
+          "detail": "off \u2192 on"
+        },
+        {
+          "id": "J-12",
+          "title": "junk_sweep is never called on its own; Free up space now calls it once and explains",
+          "ok": true,
+          "detail": "Freed 734 MB by removing 3 items whose undo time had ended. 105 MB is still set aside and will be removed when its 7 days end."
+        },
+        {
+          "id": "J-13",
+          "title": "Nothing ready: Free up space now says so in plain words",
+          "ok": true,
+          "detail": "Nothing was ready to remove yet. Nothing is set aside right now."
+        },
+        {
+          "id": "J-14",
+          "title": "The pile-up line shows only when the reminder is on and suggested, and opens System junk",
+          "ok": true,
+          "detail": "line shown; Review it opens the review"
+        },
+        {
+          "id": "J-15",
+          "title": "No pile-up line when the reminder is off, even if suggested",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "J-16",
+          "title": "The notice after a clean-up no longer says \u201csystem junk\u201d, and a Trash-only run is undoable on a Mac",
+          "ok": true,
+          "detail": "You cleaned 62 items just now. 52 MB went to the Trash and can be put back from there. Undo"
+        },
+        {
+          "id": "J-17",
+          "title": "The \u201cprotected\u201d word in the skipped line opens Settings \u2192 Folder access",
+          "ok": true,
+          "detail": "opened the protected list"
+        }
+      ]
+    },
+    {
+      "name": "Existing Clean regression checks",
+      "what": "The suite that was already in the repo.",
+      "cmd": "npm run e2e:checks (fileporter-frontend)",
+      "results": [
+        {
+          "id": "BUG-01",
+          "title": "Clean up doesn't load every indexed file",
+          "ok": true,
+          "detail": "no bulk files_list calls"
+        },
+        {
+          "id": "BUG-02",
+          "title": "See suggestions opens a usable popup (no \u2018missing files\u2019 block)",
+          "ok": false,
+          "detail": "locator.click: Timeout 30000ms exceeded."
+        },
+        {
+          "id": "BUG-03/04",
+          "title": "Storage Analytics is enabled in development without automatically re-indexing",
+          "ok": true,
+          "detail": "live controls shown, no automatic scans"
+        },
+        {
+          "id": "STORAGE-PREVIEW",
+          "title": "Known-space cleanup requires an explicit preview",
+          "ok": true,
+          "detail": "selected cache was previewed; nothing applied"
+        },
+        {
+          "id": "BUG-05",
+          "title": "To organise banner total matches the chip",
+          "ok": true,
+          "detail": "chip 3 = banner"
+        },
+        {
+          "id": "BUG-06",
+          "title": "Overview \u201cFiles changed \u00b7 Rescan\u201d starts a rescan",
+          "ok": false,
+          "detail": "locator.click: Timeout 30000ms exceeded."
+        },
+        {
+          "id": "BUG-07",
+          "title": "Rules use the saved name-clash setting",
+          "ok": true,
+          "detail": "links to Settings"
+        },
+        {
+          "id": "BUG-08",
+          "title": "Large = 0 here points to locations that have large files",
+          "ok": true,
+          "detail": "hint shown"
+        },
+        {
+          "id": "BUG-09",
+          "title": "Top nav Clean tab has no raw file-count badge",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "BUG-10",
+          "title": "Device details values wrap instead of clipping",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "BUG-11",
+          "title": "Selection bar leaves room for the last rows",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "BUG-12",
+          "title": "Prototype Mode/Platform switches are hidden in the desktop app",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "BUG-13",
+          "title": "Storage bar segments open Clean up on that type",
+          "ok": false,
+          "detail": "locator.click: Timeout 30000ms exceeded."
+        },
+        {
+          "id": "BUG-14",
+          "title": "History \u201cTrim history\u2026\u201d is not called \u201cClean up\u2026\u201d",
+          "ok": false,
+          "detail": "label not renamed"
+        },
+        {
+          "id": "BUG-15",
+          "title": "Apply with a Type applies the plan shown (no new preview at click time)",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "BUG-16",
+          "title": "Prototype labels say Clean up, not \u201cScan & Organize\u201d",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "REG-01",
+          "title": "Every page loads without runtime or console errors",
+          "ok": true,
+          "detail": "13 pages clean"
+        },
+        {
+          "id": "REG-02",
+          "title": "Every top-nav tab navigates",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "REG-03",
+          "title": "Transfers tabs switch and Send starts the 6-step flow",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "REG-04",
+          "title": "Clean up chips, Type dropdown, Clear filter and back link work",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "REG-05",
+          "title": "Old deep links redirect to Clean up views",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "REG-06",
+          "title": "Organise Apply \u2192 Move starts the operation",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "REG-07",
+          "title": "Update banner \u201cLater\u201d dismisses it",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "id": "REG-08",
+          "title": "Scope popover and device/history expanders open",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "name": "Type and build",
+      "what": "The UI compiles against the backend's generated DTO types.",
+      "cmd": "npx tsc --noEmit; npx vite build",
+      "results": [
+        {
+          "id": "T-1",
+          "title": "tsc --noEmit against fileporter-backend/bindings",
+          "ok": true,
+          "detail": "no errors"
+        },
+        {
+          "id": "T-2",
+          "title": "vite build",
+          "ok": true,
+          "detail": "built"
+        }
+      ]
+    },
+    {
+      "name": "Backend IPC tests (real backend code)",
+      "what": "The Tauri command layer, including junk command registration and input rejection.",
+      "cmd": "cargo test -p fileporter (fileporter-backend)",
+      "results": [
+        {
+          "id": "B-1",
+          "title": "ipc_tests and junk watcher tests",
+          "ok": true,
+          "detail": "71 passed, 0 failed, 4 ignored"
+        }
+      ]
+    }
+  ],
+  "real_backend": [
+    "The real backend app (cargo run -p fileporter) was started and connected to the frontend dev server: log shows \u201capp_ping: UI connected\u201d.",
+    "On connect the UI called junk_scan through the real backend: the app's database then held 22 junk_index rows written at that moment (for example user-caches, user-logs, crash-reports, xcode-derived-data).",
+    "Starting the real backend migrated the existing local database from schema 17 to 19; the app made fileporter.db.pre-17.bak and fileporter.db.pre-19.bak first."
+  ],
+  "not_integrated": [
+    "junk_nudge_set / junk_index_status (the optional \u201ctime to clean\u201d nudge): the backend says showing it belongs to the UI, and it needs a Settings control. Not added, to keep the app's flow unchanged.",
+    "Purgeable space on the disk breakdown (VolumeStorage.purgeableBytes): the field is filled by the backend; the existing storage display was not changed.",
+    "Phases 8 and 9 (CI audit, signing and privacy) are not started in the backend."
+  ],
+  "known_issues": [
+    "The UI scenarios in the new suite run on the mock backend with contract fixtures. A real clean-up (apply, undo) was not run through the real app window on this Mac: there is no way to drive the Tauri window from here, and cleaning real caches was not the point of this test. The backend's own sandboxed apply/undo tests cover that side.",
+    "Four older checks fail in e2e:checks (BUG-02, 06, 13, 14). They fail the same way without these changes: they target Overview and History wording that the new UI branch already changed.",
+    "Junk appears only once the user has a scanned folder: when Clean shows its \u201cchoose what to scan\u201d first-run screen, the junk results wait behind it (that screen's flow was left untouched).",
+    "Junk rows show a fixed 7-day undo window in text; the real number comes from the preview and is used in the confirmation.",
+    "Junk clean-ups are not in History yet (backend note), so a junk undo is offered in the toast and in a notice on Ready to clean, kept for the undo window in this browser's localStorage.",
+    "Windows behaviour is untested in the backend and therefore in the UI.",
+    "No native picker for protected paths: folders_grant would also grant scan access and transfer_pick_items never returns paths, so \u201cAdd folder\u2026\u201d / \u201cAdd file\u2026\u201d are replaced by drag and drop plus a paste-a-full-path field. Needs a path-returning picker from the backend (or the dialog plugin allowed in capabilities).",
+    "\u201cStop after this step\u201d on junk runs is code-checked only; the mock cannot hold a running apply open.",
+    "Trash undo is recorded only on macOS; a run that only ran tools is never recorded."
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "command": "junk_apply",
+  "cases": [
+    {
+      "name": "applied",
+      "request": {
+        "planId": "jplan_01HXYZ"
+      },
+      "response": {
+        "opId": "op_01HABC",
+        "moved": 62,
+        "skipped": 2,
+        "failed": 0,
+        "quarantinedBytes": 734003200,
+        "trashedBytes": 0,
+        "toolsRun": 0,
+        "cancelled": false,
+        "skippedReasons": [
+          {
+            "reason": "The app that owns it is open or could not be checked",
+            "count": 2
+          }
+        ],
+        "reviewedBytes": 0
+      }
+    },
+    {
+      "name": "expired",
+      "request": {
+        "planId": "jplan_old"
+      },
+      "error": {
+        "code": "E_PLAN_STALE",
+        "message": "That preview expired. Preview again.",
+        "retryable": false
+      }
+    },
+    {
+      "name": "review-folder",
+      "request": {
+        "planId": "jplan-01a2a7f6958c4407"
+      },
+      "response": {
+        "opId": "op-01a2a7f8066d4fbd",
+        "moved": 3,
+        "skipped": 0,
+        "failed": 0,
+        "quarantinedBytes": 0,
+        "trashedBytes": 0,
+        "reviewedBytes": 734003200,
+        "reviewFolder": "/Users/alex/Desktop/FilePorter Review",
+        "toolsRun": 0,
+        "cancelled": false,
+        "skippedReasons": []
+      }
+    }
+  ]
+}

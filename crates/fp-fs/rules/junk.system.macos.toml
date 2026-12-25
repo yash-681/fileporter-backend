@@ -1,0 +1,37 @@
+# System-level junk that only a privileged helper may touch (macOS). The
+# helper carries its own copy of this file: the app sends a rule id and
+# entry names, never a path. Everything here is rebuildable and removed
+# directly (no quarantine: root cannot hand items back to the user).
+# `exclude_prefixes`: child names never to touch.
+# `only_suffixes`: when present, only children ending in one of these.
+
+[[rule]]
+id = "sys-library-caches"
+label = "System-wide application caches"
+root = "/Library/Caches"
+min_age_days = 7
+exclude_prefixes = ["com.apple."]
+rebuild_note = "Apps recreate their shared caches the next time they run."
+
+[[rule]]
+id = "sys-library-logs"
+label = "System-wide application logs"
+root = "/Library/Logs"
+min_age_days = 14
+exclude_prefixes = ["DiagnosticReports"]
+rebuild_note = "Logs older than two weeks are only useful for debugging."
+
+[[rule]]
+id = "sys-diagnostic-reports"
+label = "System-wide crash reports"
+root = "/Library/Logs/DiagnosticReports"
+min_age_days = 7
+rebuild_note = "Old crash reports are only useful when reporting a bug."
+
+[[rule]]
+id = "sys-rotated-logs"
+label = "Rotated system logs"
+root = "/private/var/log"
+min_age_days = 7
+only_suffixes = [".gz", ".bz2", ".old"]
+rebuild_note = "Compressed copies of logs that were already rotated."

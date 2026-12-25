@@ -3,6 +3,7 @@
 
 #[cfg(test)]
 mod dupfix_bench;
+pub mod junk_watch;
 pub mod scan;
 #[cfg(test)]
 mod scan_bench;

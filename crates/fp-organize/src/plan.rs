@@ -468,6 +468,8 @@ pub(crate) struct Builder {
     needs_replace: bool,
     /// Online-only files left out (see [`downloads_placeholder`]).
     online_only: u32,
+    protected: crate::protect::Protected,
+    protected_skipped: u32,
     pub folder_keepers: Vec<PathBuf>,
     pub extra_scans: Vec<(String, PathBuf)>,
     pub noun: &'static str,
@@ -487,6 +489,8 @@ impl Builder {
             total: 0,
             needs_replace: false,
             online_only: 0,
+            protected: Default::default(),
+            protected_skipped: 0,
             folder_keepers: vec![],
             extra_scans: vec![],
             noun: "file",
@@ -495,9 +499,39 @@ impl Builder {
         }
     }
 
+    /// Load the user's protected paths. Every plan builder calls this first; an error
+    /// (the list cannot be read) means the plan must not be built.
+    pub fn protect(&mut self, store: &Store) -> Result<(), AppError> {
+        self.protected = crate::protect::Protected::load(store)?;
+        Ok(())
+    }
+
+    /// How many items were left out because they are protected.
+    pub fn protected_skipped(&self) -> u32 {
+        self.protected_skipped
+    }
+
+    /// Would changing `src` (and writing `dst`) touch something the user protected?
+    pub fn blocked(&self, src: &Path, dst: Option<&Path>) -> bool {
+        self.protected.blocks_item(src, dst)
+    }
+
+    /// Leave out an item that touches a protected path, and count it for the preview.
+    /// Returns whether it was left out.
+    pub fn skip_protected(&mut self, src: &Path, dst: Option<&Path>) -> bool {
+        let skip = self.blocked(src, dst);
+        if skip {
+            self.protected_skipped += 1;
+        }
+        skip
+    }
+
     /// Move a whole folder (`rel` inside the scanned folder, at `src`) to the
     /// Trash. `size` is what the scan saw inside it.
     pub fn add_folder(&mut self, rel: &str, src: PathBuf, size: u64) {
+        if self.skip_protected(&src, None) {
+            return;
+        }
         let name = src
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -545,6 +579,11 @@ impl Builder {
 
     /// Add one change for `f` (at `src`). `dst` is required except for Trash.
     pub fn add(&mut self, f: &FileRecord, action: ActionKind, src: PathBuf, dst: Option<PathBuf>) {
+        // Safety net: call sites check `skip_protected` first so their counts stay right.
+        if self.blocked(&src, dst.as_deref()) {
+            self.protected_skipped += 1;
+            return;
+        }
         let mut conflict = None;
         let mut dst = dst;
         if let Some(d) = dst.as_mut() {
@@ -635,6 +674,10 @@ impl Builder {
     /// Add one file to the zip at `zip` (same for every archive action; no
     /// clash handling: the zip's own name was chosen free).
     pub fn add_archive(&mut self, f: &FileRecord, src: PathBuf, zip: &Path) {
+        if self.blocked(&src, Some(zip)) {
+            self.protected_skipped += 1;
+            return;
+        }
         let action_id = format!("a{}", self.items.len() + 1);
         self.total += f.item.size_bytes;
         self.actions.push(PlannedAction {
@@ -697,6 +740,13 @@ impl Builder {
         keepers: Vec<(PathBuf, u64)>,
         ttl: Duration,
     ) -> Result<StoredPlan, AppError> {
+        if self.actions.is_empty() && self.protected_skipped > 0 {
+            return Err(AppError::new(
+                ErrorCode::PathNotAllowed,
+                "Everything chosen is in or around something you protected, so nothing would change.",
+            )
+            .with_details(serde_json::json!({ "skippedUserProtected": self.protected_skipped })));
+        }
         let now = SystemTime::now();
         let plan = Plan {
             plan_id: ids::new_id(ids::PLAN),
@@ -712,6 +762,7 @@ impl Builder {
             expires_at: time::to_rfc3339(now + ttl),
             skipped_projects: None,
             skipped_online_only: (self.online_only > 0).then_some(self.online_only),
+            skipped_user_protected: (self.protected_skipped > 0).then_some(self.protected_skipped),
             by_kind: None,
         };
         let stored = StoredPlan {
@@ -990,6 +1041,7 @@ fn categorize_build(
     let mut skipped: HashSet<String> = HashSet::new();
     let mut by_kind: HashMap<FileKind, (u32, u64)> = HashMap::new();
     let mut b = Builder::new(req.conflict_policy.unwrap_or(ConflictPolicy::KeepBoth));
+    b.protect(store)?;
     for f in store.files_iter(&req.scan_id) {
         let f = &f?;
         let kind = f.item.file_kind;
@@ -1016,7 +1068,7 @@ fn categorize_build(
             continue;
         }
         let dst = folder.join(&f.item.name);
-        if b.skip_online_only(f, ActionKind::Move, &src, &dst) {
+        if b.skip_protected(&src, Some(&dst)) || b.skip_online_only(f, ActionKind::Move, &src, &dst) {
             continue;
         }
         let e = by_kind.entry(kind).or_default();

@@ -25,6 +25,28 @@ macro_rules! with_commands {
             app::platform_capabilities,
             app::storage_volumes,
             app::space_insights,
+            app::junk_scan,
+            app::junk_index_refresh,
+            app::junk_index_status,
+            app::junk_nudge_set,
+            protect::protected_paths_list,
+            protect::protected_paths_add,
+            protect::protected_paths_pick,
+            protect::protected_paths_remove,
+            junk::junk_orphans_scan,
+            junk::junk_preview,
+            junk::apps_list,
+            junk::apps_preview,
+            junk::apps_icons,
+            junk::junk_apply,
+            junk::junk_undo,
+            junk::junk_sweep,
+            junk::junk_release,
+            junk::junk_optimize,
+            junk::junk_cancel,
+            junk::junk_history,
+            junk::junk_system_scan,
+            junk::junk_system_clean,
             organize::space_insights_preview,
             app::computer_access_status,
             app::open_privacy_settings,
@@ -282,7 +304,18 @@ fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     });
 }
 
+/// If this process was started as the privileged helper (re-run by the app
+/// with administrator rights for one system cleanup), do that job and exit
+/// before any window, database or logging is set up.
+fn run_helper_if_requested() {
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == fp_fs::elevate::HELPER_FLAG) {
+        std::process::exit(fp_fs::elevate::helper_main(&args[i + 1..]));
+    }
+}
+
 pub fn run() {
+    run_helper_if_requested();
     let context = tauri::generate_context!();
     let Ok(instance) = claim_single_instance(&context.config().identifier) else {
         return;
@@ -374,6 +407,7 @@ pub fn run() {
                 .watch
                 .start(std::sync::Arc::new(events::TauriSink(app.handle().clone())));
             start_maintenance(state.store.clone());
+            app.manage(services::junk_watch::JunkWatch::start(state.store.clone()));
             app.manage(state);
             #[cfg(feature = "e2e")]
             e2e::listen(app);

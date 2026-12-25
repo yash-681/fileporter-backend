@@ -107,6 +107,7 @@ impl Identity {
                 let id = Self::from_der(cert.clone(), key);
                 if id.is_consistent() {
                     // A leftover file from before the move: remove it.
+                    // SAFE: FilePorter's own key/cert files in its app-data folder
                     let _ = std::fs::remove_file(&key_path);
                     return Ok(id);
                 }
@@ -148,6 +149,7 @@ impl Identity {
     fn move_into_keychain(id: &Self, secret: &dyn SecretStore, key_path: &Path) {
         let key = id.key.secret_pkcs8_der();
         if secret.set(key).is_ok() && secret.get().ok().flatten().as_deref() == Some(key) {
+            // SAFE: FilePorter's own key/cert files in its app-data folder
             let _ = std::fs::remove_file(key_path);
             tracing::info!("moved the device key into the keychain");
         }
@@ -165,12 +167,14 @@ impl Identity {
                 .map(|d| d.as_secs())
                 .unwrap_or(0);
             let backup = dir.join(format!("{CERT_FILE}.bak-{stamp}"));
+            // SAFE: FilePorter's own key/cert files in its app-data folder
             if let Err(e) = std::fs::rename(&cert_path, &backup) {
                 tracing::warn!(error = %e, "old certificate not backed up");
             }
         }
         let in_keychain = secret.is_some_and(|s| s.set(id.key.secret_pkcs8_der()).is_ok());
         if in_keychain {
+            // SAFE: FilePorter's own key/cert files in its app-data folder
             let _ = std::fs::remove_file(&key_path);
         } else {
             write_private(&key_path, id.key.secret_pkcs8_der())?;

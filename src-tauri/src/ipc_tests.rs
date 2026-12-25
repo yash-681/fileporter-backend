@@ -34,6 +34,138 @@ fn space_insights_preview_ipc_rejects_invalid_selection() {
 }
 
 #[test]
+fn junk_commands_are_registered_and_preview_rejects_bad_input() {
+    let _guard = SERIAL.lock().unwrap();
+    let h = harness();
+    let commands = h.ok("app_ping", None)["commands"].clone();
+    for name in [
+        "junk_scan",
+        "junk_preview",
+        "junk_apply",
+        "junk_undo",
+        "junk_sweep",
+        "junk_release",
+        "apps_list",
+        "apps_preview",
+        "apps_icons",
+        "junk_index_status",
+        "junk_optimize",
+        "junk_cancel",
+        "junk_history",
+        "junk_index_refresh",
+        "junk_nudge_set",
+        "protected_paths_list",
+        "protected_paths_add",
+        "protected_paths_pick",
+        "protected_paths_remove",
+    ] {
+        assert!(
+            commands.as_array().unwrap().iter().any(|v| v == name),
+            "{name}"
+        );
+    }
+    if cfg!(any(target_os = "macos", windows)) {
+        assert_eq!(
+            h.err("junk_preview", Some(json!({"ids": []})))["code"],
+            "E_INVALID_INPUT"
+        );
+        assert_eq!(
+            h.err("junk_preview", Some(json!({"ids": ["no-such-rule"]})))["code"],
+            "E_INVALID_INPUT"
+        );
+    }
+    let scan = h.ok("junk_scan", None);
+    assert_eq!(scan["supported"], cfg!(any(target_os = "macos", windows)));
+    if cfg!(any(target_os = "macos", windows)) {
+        // The first scan measures; the second one is answered from the index.
+        assert!(scan["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|i| i["cached"] == false));
+        let again = h.ok("junk_scan", None);
+        assert!(again["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["cached"] == true));
+        let st = h.ok("junk_index_status", None);
+        assert_eq!(st["ttlDays"], 7);
+        assert_eq!(st["nudgeEnabled"], false);
+        assert_eq!(st["nudgeSuggested"], false);
+        assert!(st["entries"].as_u64().unwrap() > 0);
+        let on = h.ok("junk_nudge_set", Some(json!({"enabled": true})));
+        assert_eq!(on["nudgeEnabled"], true);
+        h.ok("junk_nudge_set", Some(json!({"enabled": false})));
+        let hist = h.ok("junk_history", None);
+        assert_eq!(hist["total"], 0);
+        assert!(hist.get("lastOptimize").is_none());
+        // The harness has no data folder, so there is no holding folder: Optimize
+        // refuses cleanly (its steps are covered in fp-organize's tests).
+        assert_eq!(h.err("junk_optimize", None)["code"], "E_INTERNAL");
+        assert!(hist.get("lastOptimize").is_none());
+        let forced = h.ok("junk_index_refresh", None);
+        assert!(forced["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|i| i["cached"] == false));
+    }
+}
+
+#[test]
+fn protected_paths_add_list_remove_and_validation() {
+    let _guard = SERIAL.lock().unwrap();
+    let h = harness();
+    let dir = tempfile::tempdir().unwrap();
+    let keep = dir.path().join("keep");
+    std::fs::create_dir(&keep).unwrap();
+    assert_eq!(
+        h.ok("protected_paths_list", None)["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    for bad in ["relative/path", "/definitely/not/here", "/"] {
+        assert_eq!(
+            h.err("protected_paths_add", Some(json!({"path": bad})))["code"],
+            "E_INVALID_INPUT",
+            "{bad}"
+        );
+    }
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap();
+    assert_eq!(
+        h.err("protected_paths_add", Some(json!({"path": home})))["code"],
+        "E_INVALID_INPUT"
+    );
+    let added = h.ok(
+        "protected_paths_add",
+        Some(json!({"path": keep.to_string_lossy()})),
+    );
+    assert_eq!(added["items"].as_array().unwrap().len(), 1);
+    assert_eq!(added["items"][0]["isFolder"], true);
+    assert_eq!(added["items"][0]["exists"], true);
+    assert_eq!(added["limit"], 500);
+    // Adding twice keeps one entry; the stored path is the canonical one.
+    let again = h.ok(
+        "protected_paths_add",
+        Some(json!({"path": keep.to_string_lossy()})),
+    );
+    assert_eq!(again["items"].as_array().unwrap().len(), 1);
+    let listed = again["items"][0]["path"].as_str().unwrap().to_string();
+    let gone = h.ok("protected_paths_remove", Some(json!({"path": listed})));
+    assert_eq!(gone["items"].as_array().unwrap().len(), 0);
+    // Removing something that is not listed is fine.
+    h.ok(
+        "protected_paths_remove",
+        Some(json!({"path": "/nothing/here"})),
+    );
+}
+
+#[test]
 fn storage_volumes_ipc_reports_support_and_null_unknowns() {
     let _guard = SERIAL.lock().unwrap();
     let h = harness();
@@ -52,12 +184,11 @@ fn storage_volumes_ipc_reports_support_and_null_unknowns() {
         if cfg!(target_os = "macos") {
             assert!(volumes.iter().any(|v| v["isStartup"] == true));
         }
-        assert!(volumes
-            .iter()
-            .all(|v| v.get("purgeableBytes") == Some(&Value::Null)
-                && v.get("importantUsageAvailableBytes").is_some()
-                && v.get("snapshotCount").is_some()
-                && v.get("purgeableSnapshotCount").is_some()));
+        assert!(volumes.iter().all(|v| v.get("purgeableBytes").is_some()
+            && (cfg!(target_os = "macos") || v["purgeableBytes"].is_null())
+            && v.get("importantUsageAvailableBytes").is_some()
+            && v.get("snapshotCount").is_some()
+            && v.get("purgeableSnapshotCount").is_some()));
     } else {
         assert!(volumes.is_empty());
     }

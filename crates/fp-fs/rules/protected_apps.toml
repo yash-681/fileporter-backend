@@ -1,0 +1,23 @@
+# Apps whose data is never offered as "leftover", even when the app looks
+# uninstalled: password managers, VPNs, security tools, cloud sync, device
+# management, virtualisation and key tools. Matched case-insensitively as a
+# prefix of a bundle id (macOS) or as a substring of a folder name (Windows).
+bundle_prefixes = [
+  "com.apple.",
+  "com.1password", "com.agilebits", "com.bitwarden", "org.keepassxc", "com.lastpass",
+  "com.dashlane", "com.enpass", "com.keepersecurity", "org.gpgtools", "com.yubico",
+  "com.nordvpn", "com.expressvpn", "net.mullvad", "com.wireguard", "io.tailscale", "com.tailscale",
+  "ch.protonvpn", "ch.protonmail", "com.privateinternetaccess", "com.cisco", "com.paloaltonetworks",
+  "com.crowdstrike", "com.sentinelone", "com.microsoft.wdav", "com.sophos", "com.malwarebytes",
+  "com.eset", "com.kaspersky", "com.avast", "com.bitdefender", "com.objective-see", "com.jamf",
+  "com.dropbox", "com.getdropbox", "com.google.drivefs", "com.microsoft.onedrive", "com.box.",
+  "com.parallels", "com.vmware", "org.virtualbox", "com.utmapp", "com.docker",
+  "com.veracrypt", "com.cryptomator", "com.little-snitch", "at.obdev",
+]
+name_fragments = [
+  "1password", "bitwarden", "keepass", "lastpass", "dashlane", "nordvpn", "expressvpn", "mullvad",
+  "wireguard", "tailscale", "openvpn", "protonvpn", "crowdstrike", "sentinelone", "defender",
+  "sophos", "malwarebytes", "eset", "kaspersky", "avast", "bitdefender", "dropbox", "onedrive",
+  "googledrive", "vmware", "virtualbox", "parallels", "docker", "veracrypt", "cryptomator",
+  "yubico", "gnupg", "ssh", "microsoft", "packages", "temp", "nvidia", "amd", "intel",
+]

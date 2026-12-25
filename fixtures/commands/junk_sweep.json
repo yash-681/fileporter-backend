@@ -1,0 +1,14 @@
+{
+  "command": "junk_sweep",
+  "cases": [
+    {
+      "name": "swept",
+      "response": {
+        "purged": 12,
+        "purgedBytes": 104857600,
+        "failed": 0,
+        "quarantinedBytes": 629145600
+      }
+    }
+  ]
+}

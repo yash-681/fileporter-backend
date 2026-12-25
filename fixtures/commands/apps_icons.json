@@ -1,0 +1,22 @@
+{
+  "command": "apps_icons",
+  "cases": [
+    {
+      "name": "one icon",
+      "request": {
+        "appIds": [
+          "com.spotify.client",
+          "com.example.neverused"
+        ]
+      },
+      "response": {
+        "icons": [
+          {
+            "appId": "com.spotify.client",
+            "dataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+          }
+        ]
+      }
+    }
+  ]
+}

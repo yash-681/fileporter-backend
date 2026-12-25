@@ -2,6 +2,21 @@
 
 ## 0.15.0 — draft
 
+- Add `apps_icons`: the real icons of installed apps as small PNG data URLs (macOS; empty elsewhere). Types `AppIconsRequest`, `AppIcons`, `AppIcon`.
+- Add `apps_list` and `apps_preview`: installed apps with the files they leave behind, and a removal plan that reuses `junk_apply` / `junk_undo` (Trash or review folder). macOS only; other platforms answer `supported: false`. New types `AppsList`, `InstalledApp`, `AppFile`, `AppSelection`, `AppsPreviewRequest`.
+- Add `junk_release`: removes what the named cleanups still hold in the quarantine right now, instead of after 7 days (user-started, irreversible for those items). Request `JunkReleaseRequest { opIds }`, response `JunkSweepResult`.
+- Add `JunkPlanGroup.busy` (absent when none): the entries behind `ownerBusyCount` (at most 25 per group), each with its `name` inside the group's location (never a full path), the owning `app` (bundle id on macOS, program name on Windows) and `bytes`. `ownerBusyCount` stays the full count. New type `JunkBusyItem`.
+- Add `Plan.skippedUserProtected` (absent when none): files and folders left out of Organize, Duplicates, file clean-up and folder clean-up previews because you protected them, or because they sit in or contain something protected. A plan with nothing left is refused with `E_PATH_NOT_ALLOWED`; `apply` refuses a plan whose items were protected after the preview.
+- Add `junk_cancel`: stops running junk scans, previews, cleanups and Optimize. `JunkOptimizeStepStatus` gains `cancelled`.
+- Add `protected_paths_pick`: native file/folder picker in the backend that protects the chosen paths (no dialog permission needed in the UI).
+- Add `junk_optimize` (visible tidy-up reported step by step; nothing runs it silently) and `junk_history` (past junk cleanups from the journal, with the last Optimize run).
+- Add `protected_paths_list`, `protected_paths_add`, `protected_paths_remove`: files and folders the user protects from every junk, leftover and system cleanup (enforced by the deletion policy). Journal reason "You protected it".
+- Add `junk_index_status`, `junk_index_refresh` and `junk_nudge_set`; `junk_scan` is now answered from a persistent index (7-day TTL, watcher and fingerprint invalidation) and `JunkItem` gains `measuredAt` and `cached`.
+- `VolumeStorage.purgeableBytes` is now filled on macOS (`importantUsageAvailableBytes - availableBytes`); it stays null on Windows and is not a snapshot total.
+- Add `junk_scan`: read-only, whole-user measurement of rule-defined junk and app-cache locations (macOS and Windows), with partial-result reporting. Linux cleanup ids are removed from `space_insights_preview`.
+- Add `junk_system_scan` and `junk_system_clean`: system-wide junk removed through a one-shot administrator prompt (no daemon, no signing identity), journaled, not undoable.
+- Add `junk_orphans_scan` and `junk_preview { orphanApps }`: review-only detection and Trash-based cleanup of data left by uninstalled apps.
+- Add `junk_preview`, `junk_apply`, `junk_undo`, `junk_sweep`: journaled, undoable cleanup of rule-defined junk (quarantine for rebuildable caches, Trash for user data, allowlisted tools), outside granted folders.
 - Add `categorize_count` (same match as `categorize_preview`, no plan row written) and `Plan.byKind` (per-`FileKind` totals on `categorize_preview`).
 - Add `suggestions_totals`, batching `suggestions_list`'s totals for several scans in one call; a bad scan ID in the batch reports its own `error` without failing the rest.
 - Add `FileItem.duplicateGroupId` and `isSuggestedKeep` to `files_list`, populated once `duplicates_find` has finished for the scan. `FileItem.organiseTo` remains unimplemented.

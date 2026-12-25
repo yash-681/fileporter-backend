@@ -1,0 +1,41 @@
+{
+  "command": "protected_paths_pick",
+  "cases": [
+    {
+      "name": "picked a folder",
+      "request": {
+        "kind": "folder",
+        "title": "Protect a folder"
+      },
+      "response": {
+        "added": [
+          "/Users/sam/Projects/thesis"
+        ],
+        "list": {
+          "items": [
+            {
+              "path": "/Users/sam/Projects/thesis",
+              "addedAt": "2026-12-22T09:00:00Z",
+              "exists": true,
+              "isFolder": true
+            }
+          ],
+          "limit": 500
+        }
+      }
+    },
+    {
+      "name": "picker closed",
+      "request": {
+        "kind": "files"
+      },
+      "response": {
+        "added": [],
+        "list": {
+          "items": [],
+          "limit": 500
+        }
+      }
+    }
+  ]
+}

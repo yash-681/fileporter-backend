@@ -1470,8 +1470,10 @@ impl Node {
     fn forget_resume(&self, tid: &str) {
         if let Ok(Some(rec)) = self.0.store.resume_get(tid) {
             if let Some(target) = kept_target(&rec) {
+                // SAFE: removes or finalises a partial download (.part) that this transfer created
                 let _ = std::fs::remove_file(part_path(&target));
                 // Older builds named it "name.fporter-part".
+                // SAFE: removes or finalises a partial download (.part) that this transfer created
                 let _ = std::fs::remove_file(legacy_part_path(&target));
             }
             let _ = self.0.store.resume_delete(tid);
@@ -2902,6 +2904,7 @@ impl Node {
             self.db(move |s| s.resume_set_current(&tid, Some(id), written))
                 .await;
         } else {
+            // SAFE: removes or finalises a partial download (.part) that this transfer created
             let _ = tokio::fs::remove_file(&c.part).await;
             self.db(move |s| s.resume_set_current(&tid, None, 0)).await;
         }
@@ -3085,6 +3088,7 @@ impl Node {
                         } else {
                             drop(c.file);
                             tracing::warn!(file = c.id, "received file failed verification");
+                            // SAFE: removes or finalises a partial download (.part) that this transfer created
                             let _ = tokio::fs::remove_file(&c.part).await;
                             fails.add(c.id, Why::Corrupt);
                         }
@@ -3223,6 +3227,7 @@ async fn open_target(
 /// Delete a kept partial file the sender won't continue.
 async fn drop_pending(p: Pending) {
     drop(p.file);
+    // SAFE: removes or finalises a partial download (.part) that this transfer created
     let _ = tokio::fs::remove_file(&p.part).await;
 }
 
@@ -3253,6 +3258,7 @@ fn place(
         v.target.clone()
     };
     retry_io(
+        // SAFE: removes or finalises a partial download (.part) that this transfer created
         || std::fs::rename(&v.part, &final_path),
         is_transient_lock,
         &RENAME_WAITS,
@@ -3927,6 +3933,7 @@ async fn prepare_partial(
     let size = plan.files.iter().find(|f| f.id == id)?.size_bytes;
     let offset = rec.current_offset;
     if done.contains(&id) || plan.skip.contains(&id) || offset > size {
+        // SAFE: removes or finalises a partial download (.part) that this transfer created
         let _ = std::fs::remove_file(&part);
         return None;
     }
@@ -3939,6 +3946,7 @@ async fn prepare_partial(
             .open(&part)?;
         if f.metadata()?.len() < offset {
             drop(f);
+            // SAFE: removes or finalises a partial download (.part) that this transfer created
             let _ = std::fs::remove_file(&part);
             return Err(std::io::Error::other(
                 "partial file is shorter than recorded",
@@ -4116,6 +4124,7 @@ async fn commit_batch(
         for (v, choice) in files {
             if let Err(e) = &synced {
                 tracing::warn!(error = %e, "received files couldn't be flushed to disk");
+                // SAFE: removes or finalises a partial download (.part) that this transfer created
                 let _ = std::fs::remove_file(&v.part);
                 bad.push(v.id);
                 continue;
@@ -4133,6 +4142,7 @@ async fn commit_batch(
                 }
                 Err(e) => {
                     tracing::warn!(error = %e, "received file couldn't be put in place");
+                    // SAFE: removes or finalises a partial download (.part) that this transfer created
                     let _ = std::fs::remove_file(&v.part);
                     bad.push(v.id);
                 }
@@ -4267,6 +4277,7 @@ async fn full_sync(handles: Vec<tokio::fs::File>) -> std::io::Result<()> {
 fn discard(cur: &mut Option<Incoming>) {
     if let Some(c) = cur.take() {
         drop(c.file);
+        // SAFE: removes or finalises a partial download (.part) that this transfer created
         let _ = std::fs::remove_file(&c.part);
     }
 }

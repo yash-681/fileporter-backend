@@ -412,6 +412,7 @@ impl ThumbnailCache {
                     if now.duration_since(modified).unwrap_or_default()
                         > Duration::from_secs(3600) =>
                 {
+                    // SAFE: removes a half-written file left in FilePorter's own thumbnail cache
                     let _ = std::fs::remove_file(&path);
                 }
                 _ => {}
@@ -429,6 +430,7 @@ impl ThumbnailCache {
             if count <= keep_entries && bytes <= keep_bytes {
                 break;
             }
+            // SAFE: evicts old entries from FilePorter's own thumbnail cache folder
             if std::fs::remove_file(&path).is_ok() {
                 deleted += 1;
             }
@@ -468,9 +470,11 @@ fn write_atomic(dir: &Path, entry: &Path, body: &str) -> std::io::Result<()> {
         f.write_all(body.as_bytes())?;
         f.write_all(&[END as u8])?;
         drop(f);
+        // SAFE: finishes an atomic write of FilePorter's own thumbnail cache entry
         std::fs::rename(&tmp, entry)
     })();
     if written.is_err() {
+        // SAFE: removes the temporary thumbnail file this write created
         let _ = std::fs::remove_file(&tmp);
     }
     written

@@ -188,7 +188,7 @@ def build_spec() -> dict:
         for dto in (request_type, response_type):
             if dto and not (ROOT / "bindings" / f"{dto}.ts").is_file():
                 raise ValueError(f"{name} references missing TypeScript binding: {dto}")
-        tag = "Storage" if name in {"space_insights", "space_insights_preview"} else TAGS.get(module, module.title())
+        tag = "Storage" if name in {"space_insights", "space_insights_preview", "junk_scan", "junk_preview", "junk_apply", "junk_undo", "junk_sweep", "junk_orphans_scan", "junk_system_scan", "junk_system_clean", "junk_index_refresh", "junk_index_status", "junk_nudge_set", "junk_optimize", "junk_cancel", "junk_history", "protected_paths_list", "protected_paths_add", "protected_paths_pick", "protected_paths_remove"} else TAGS.get(module, module.title())
         tag_names.add(tag)
         summary = name.replace("_", " ").capitalize()
         description = (

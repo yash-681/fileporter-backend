@@ -8,6 +8,7 @@ pub mod devices;
 pub mod dupes;
 pub mod files;
 pub mod folders;
+pub mod junk;
 mod migrations;
 pub mod ops;
 pub mod resume;
@@ -400,6 +401,7 @@ fn backup_before_migrating(conn: &Connection, path: &Path) -> StoreResult<()> {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "fileporter.db".into());
     let backup = path.with_file_name(format!("{name}.pre-{}.bak", migrations::LATEST));
+    // SAFE: replaces FilePorter's own database backup file
     let _ = std::fs::remove_file(&backup);
     // VACUUM INTO writes a consistent, compact copy (WAL contents included).
     match conn.execute("VACUUM INTO ?1", [backup.to_string_lossy()]) {
@@ -440,6 +442,7 @@ fn prune_backups(path: &Path, name: &str) {
         .collect();
     found.sort_by(|a, b| b.cmp(a));
     for (_, old) in found.into_iter().skip(BACKUPS_KEPT) {
+        // SAFE: prunes old backups of FilePorter's own database
         let _ = std::fs::remove_file(old);
     }
 }

@@ -1,0 +1,70 @@
+{
+  "command": "junk_optimize",
+  "cases": [
+    {
+      "name": "released expired items",
+      "response": {
+        "ranAt": "2026-12-22T10:30:00Z",
+        "steps": [
+          {
+            "id": "resolve-interrupted",
+            "label": "Check for interrupted cleanups",
+            "status": "nothingToDo",
+            "detail": "No cleanup was left half done."
+          },
+          {
+            "id": "release-expired",
+            "label": "Free space from expired undo copies",
+            "status": "done",
+            "detail": "Removed 12 items for good, freeing 300 MB."
+          },
+          {
+            "id": "remeasure",
+            "label": "Measure junk again",
+            "status": "done",
+            "detail": "Measured 4 locations again; 2.1 GB rebuildable junk found. Nothing was removed."
+          }
+        ],
+        "releasedItems": 12,
+        "freedBytes": 314572800,
+        "waitingItems": 3,
+        "waitingBytes": 52428800,
+        "nextReleaseAt": "2026-12-25T08:00:00Z",
+        "remeasuredLocations": 4,
+        "reclaimableBytes": 2254857830
+      }
+    },
+    {
+      "name": "nothing to do",
+      "response": {
+        "ranAt": "2026-12-22T10:31:00Z",
+        "steps": [
+          {
+            "id": "resolve-interrupted",
+            "label": "Check for interrupted cleanups",
+            "status": "nothingToDo",
+            "detail": "No cleanup was left half done."
+          },
+          {
+            "id": "release-expired",
+            "label": "Free space from expired undo copies",
+            "status": "nothingToDo",
+            "detail": "Nothing set aside had reached the end of its undo window."
+          },
+          {
+            "id": "remeasure",
+            "label": "Measure junk again",
+            "status": "nothingToDo",
+            "detail": "Every measurement was already up to date."
+          }
+        ],
+        "releasedItems": 0,
+        "freedBytes": 0,
+        "waitingItems": 0,
+        "waitingBytes": 0,
+        "remeasuredLocations": 0,
+        "reclaimableBytes": 0
+      }
+    }
+  ]
+}

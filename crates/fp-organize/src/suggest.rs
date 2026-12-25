@@ -15,6 +15,7 @@ use fp_store::suggestions::{SuggestionQuery, SuggestionRow};
 use fp_store::Store;
 
 use crate::plan::completed_scan;
+use crate::protect::Protected;
 
 const PAGE: u32 = 50;
 const PAGE_MAX: u32 = 200;
@@ -118,6 +119,44 @@ fn old_days(v: Option<u32>) -> Result<u32, AppError> {
     Ok(days)
 }
 
+const CHUNK: u32 = 1_000;
+
+/// Rows of one kind that are not protected: skip `skip` of them, take up to
+/// `want` (all when `None`). Walks the store in chunks so only protected rows
+/// are dropped.
+fn unprotected_rows(
+    store: &Store,
+    kind: SuggestionKind,
+    q: &SuggestionQuery,
+    prot: &Protected,
+    mut skip: u32,
+    want: Option<u32>,
+) -> Result<Vec<SuggestionRow>, AppError> {
+    let mut out = Vec::new();
+    let mut offset = 0u32;
+    loop {
+        let rows = store.suggestion_rows(kind, q, offset, CHUNK)?;
+        let n = rows.len() as u32;
+        for r in rows {
+            if prot.blocks_src(&r.abs_path()) {
+                continue;
+            }
+            if skip > 0 {
+                skip -= 1;
+                continue;
+            }
+            out.push(r);
+            if want.is_some_and(|w| out.len() as u32 >= w) {
+                return Ok(out);
+            }
+        }
+        if n < CHUNK {
+            return Ok(out);
+        }
+        offset += n;
+    }
+}
+
 /// Every kind's totals for one completed scan, in [`ALL`] order: what both
 /// `list` (for its `totals` field) and `suggestions_totals` report. Returns
 /// `(totals, duplicatesChecked)`.
@@ -127,6 +166,7 @@ fn scan_totals(
     large: u64,
     days: u32,
     now: SystemTime,
+    prot: &Protected,
 ) -> Result<(Vec<SuggestionTotal>, bool), AppError> {
     completed_scan(store, scan_id)?;
     let q = SuggestionQuery {
@@ -140,6 +180,9 @@ fn scan_totals(
     for &k in &ALL {
         let (count, bytes) = if k == SuggestionKind::Duplicates && !duplicates_checked {
             (0, 0)
+        } else if !prot.is_empty() {
+            let rows = unprotected_rows(store, k, &q, prot, 0, None)?;
+            (rows.len() as u32, rows.iter().map(|r| r.size).sum())
         } else {
             store.suggestion_totals(k, &q)?
         };
@@ -165,11 +208,12 @@ pub fn totals(
     let large = large_bytes(req.large_file_bytes)?;
     let days = old_days(req.older_than_days)?;
     let now = SystemTime::now();
+    let prot = Protected::load(store)?;
     Ok(req
         .scan_ids
         .iter()
         .map(
-            |scan_id| match scan_totals(store, scan_id, large, days, now) {
+            |scan_id| match scan_totals(store, scan_id, large, days, now, &prot) {
                 Ok((totals, duplicates_checked)) => ScanSuggestionTotals {
                     scan_id: scan_id.clone(),
                     totals: Some(totals),
@@ -208,13 +252,14 @@ pub fn list(store: &Store, req: &SuggestionsListRequest) -> Result<SuggestionsPa
     let offset = fp_store::files::parse_cursor(req.page.cursor.as_deref())?;
     let limit = req.page.limit.unwrap_or(PAGE).clamp(1, PAGE_MAX);
     let now = SystemTime::now();
+    let prot = Protected::load(store)?;
     let q = SuggestionQuery {
         scan_id: req.scan_id.clone(),
         large_bytes: large,
         old_before: time::to_rfc3339(now - Duration::from_secs(u64::from(days) * 86_400)),
         part_before: time::to_rfc3339(now - PART_MAX_AGE),
     };
-    let (all_totals, duplicates_checked) = scan_totals(store, &req.scan_id, large, days, now)?;
+    let (all_totals, duplicates_checked) = scan_totals(store, &req.scan_id, large, days, now, &prot)?;
     let totals: Vec<SuggestionTotal> = kinds
         .iter()
         .map(|k| {
@@ -241,7 +286,12 @@ pub fn list(store: &Store, req: &SuggestionsListRequest) -> Result<SuggestionsPa
             continue;
         }
         let want = limit - items.len() as u32;
-        for r in store.suggestion_rows(t.kind, &q, skip, want)? {
+        let rows = if prot.is_empty() {
+            store.suggestion_rows(t.kind, &q, skip, want)?
+        } else {
+            unprotected_rows(store, t.kind, &q, &prot, skip, Some(want))?
+        };
+        for r in rows {
             items.push(item(t.kind, r, days));
         }
         skip = 0;

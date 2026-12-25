@@ -49,6 +49,7 @@ mod imp {
     use std::path::{Path, PathBuf};
 
     pub fn trash(path: &Path) -> Result<Option<PathBuf>, String> {
+        // SAFE: sends the path to the OS Trash (recoverable); callers validate the path first
         trash::delete(path).map_err(|e| e.to_string())?;
         Ok(None)
     }

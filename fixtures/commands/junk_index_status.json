@@ -1,0 +1,30 @@
+{
+  "command": "junk_index_status",
+  "cases": [
+    {
+      "name": "nudge on",
+      "response": {
+        "entries": 42,
+        "staleCount": 3,
+        "oldestMeasuredAt": "2026-12-14T08:00:00Z",
+        "newestMeasuredAt": "2026-12-21T09:41:00Z",
+        "ttlDays": 7,
+        "safeReclaimableBytes": 2147483648,
+        "lastCleanedAt": "2026-12-01T10:00:00Z",
+        "nudgeEnabled": true,
+        "nudgeSuggested": true
+      }
+    },
+    {
+      "name": "never cleaned, nudge off",
+      "response": {
+        "entries": 0,
+        "staleCount": 0,
+        "ttlDays": 7,
+        "safeReclaimableBytes": 0,
+        "nudgeEnabled": false,
+        "nudgeSuggested": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "command": "junk_index_refresh",
+  "cases": [
+    {
+      "name": "measured",
+      "response": {
+        "supported": true,
+        "measuredAt": "2026-12-21T09:41:00Z",
+        "complete": false,
+        "totalBytes": 1073741824,
+        "reclaimableBytes": 805306368,
+        "items": [
+          {
+            "id": "user-caches",
+            "label": "User application caches",
+            "location": "~/Library/Caches",
+            "risk": "safe",
+            "mode": "quarantine",
+            "status": "measured",
+            "totalBytes": 805306368,
+            "reclaimableBytes": 805306368,
+            "fileCount": 4210,
+            "candidateCount": 63,
+            "sizeBasis": "allocated",
+            "rebuildNote": "Apps recreate their caches the next time they run.",
+            "minAgeDays": 0,
+            "accessDenied": false,
+            "measuredAt": "2026-12-21T09:41:00Z",
+            "cached": false
+          },
+          {
+            "id": "xcode-derived-data",
+            "label": "Xcode Derived Data",
+            "location": "~/Library/Developer/Xcode/DerivedData",
+            "risk": "safe",
+            "mode": "quarantine",
+            "status": "partial",
+            "totalBytes": 268435456,
+            "reclaimableBytes": 0,
+            "fileCount": 120,
+            "candidateCount": 2,
+            "sizeBasis": "allocated",
+            "rebuildNote": "Xcode rebuilds it on the next build; the first build is slower.",
+            "ownerApp": "com.apple.dt.Xcode",
+            "minAgeDays": 0,
+            "accessDenied": true,
+            "notes": [
+              "Some entries are protected; check Full Disk Access in System Settings."
+            ],
+            "measuredAt": "2026-12-21T09:41:00Z",
+            "cached": false
+          },
+          {
+            "id": "ios-backups",
+            "label": "iPhone and iPad backups",
+            "location": "~/Library/Application Support/MobileSync/Backup",
+            "risk": "review",
+            "mode": "trash",
+            "status": "unavailable",
+            "totalBytes": 0,
+            "reclaimableBytes": 0,
+            "fileCount": 0,
+            "candidateCount": 0,
+            "sizeBasis": "allocated",
+            "rebuildNote": "A deleted backup cannot be recreated if the device is lost.",
+            "minAgeDays": 0,
+            "accessDenied": false,
+            "notes": [
+              "Not present on this computer."
+            ],
+            "measuredAt": "2026-12-21T09:41:00Z",
+            "cached": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "unsupported",
+      "response": {
+        "supported": false,
+        "measuredAt": "2026-12-21T09:41:00Z",
+        "complete": false,
+        "totalBytes": 0,
+        "reclaimableBytes": 0,
+        "items": []
+      }
+    }
+  ]
+}

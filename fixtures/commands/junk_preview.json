@@ -1,0 +1,209 @@
+{
+  "command": "junk_preview",
+  "cases": [
+    {
+      "name": "safe-caches",
+      "request": {
+        "ids": [
+          "user-caches",
+          "xcode-derived-data"
+        ]
+      },
+      "response": {
+        "planId": "jplan_01HXYZ",
+        "expiresAt": "2026-12-21T10:11:00Z",
+        "itemCount": 64,
+        "totalBytes": 805306368,
+        "quarantineDays": 7,
+        "groups": [
+          {
+            "id": "user-caches",
+            "label": "User application caches",
+            "location": "~/Library/Caches",
+            "risk": "safe",
+            "mode": "quarantine",
+            "itemCount": 62,
+            "bytes": 734003200,
+            "sample": [
+              "com.apple.Safari",
+              "com.spotify.client",
+              "pip"
+            ],
+            "skippedCount": 3,
+            "ownerBusyCount": 2,
+            "busy": [
+              {
+                "name": "com.spotify.client",
+                "app": "com.spotify.client",
+                "bytes": 52428800,
+                "location": "~/Library/Caches/com.spotify.client",
+                "appName": "Spotify"
+              },
+              {
+                "name": "com.apple.Safari",
+                "app": "com.apple.Safari",
+                "bytes": 20971520,
+                "location": "~/Library/Caches/com.apple.Safari",
+                "appName": "Safari"
+              }
+            ]
+          },
+          {
+            "id": "xcode-derived-data",
+            "label": "Xcode Derived Data",
+            "location": "~/Library/Developer/Xcode/DerivedData",
+            "risk": "safe",
+            "mode": "quarantine",
+            "itemCount": 2,
+            "bytes": 71303168,
+            "sample": [
+              "MyApp-abc123"
+            ],
+            "skippedCount": 0,
+            "ownerBusyCount": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "tool-group",
+      "request": {
+        "ids": [
+          "homebrew-cache"
+        ]
+      },
+      "response": {
+        "planId": "jplan_01HXYZ2",
+        "expiresAt": "2026-12-21T10:11:00Z",
+        "itemCount": 1,
+        "totalBytes": 38524621,
+        "quarantineDays": 7,
+        "groups": [
+          {
+            "id": "homebrew-cache",
+            "label": "Homebrew downloads",
+            "location": "~/Library/Caches/Homebrew",
+            "risk": "safe",
+            "mode": "tool",
+            "itemCount": 1,
+            "bytes": 38524621,
+            "sample": [],
+            "skippedCount": 0,
+            "ownerBusyCount": 0,
+            "tool": "brew-cleanup"
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty-selection",
+      "request": {
+        "ids": []
+      },
+      "error": {
+        "code": "E_INVALID_INPUT",
+        "message": "Choose at least one distinct location.",
+        "retryable": false,
+        "details": {
+          "field": "ids"
+        }
+      }
+    },
+    {
+      "name": "leftover-apps",
+      "request": {
+        "ids": [],
+        "orphanApps": [
+          "com.googlecode.iterm2"
+        ]
+      },
+      "response": {
+        "planId": "jplan_01HXYZ3",
+        "expiresAt": "2026-12-21T10:11:00Z",
+        "itemCount": 2,
+        "totalBytes": 264827287,
+        "quarantineDays": 7,
+        "groups": [
+          {
+            "id": "com.googlecode.iterm2",
+            "label": "Leftover data of com.googlecode.iterm2",
+            "location": "2 location(s)",
+            "risk": "review",
+            "mode": "trash",
+            "itemCount": 2,
+            "bytes": 264827287,
+            "sample": [
+              "com.googlecode.iterm2"
+            ],
+            "skippedCount": 0,
+            "ownerBusyCount": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "to-trash",
+      "request": {
+        "ids": [
+          "user-caches"
+        ],
+        "handling": "trash"
+      },
+      "response": {
+        "planId": "jplan-01a2a7f6958c4406",
+        "expiresAt": "2026-12-21T10:11:00Z",
+        "itemCount": 62,
+        "totalBytes": 734003200,
+        "quarantineDays": 7,
+        "groups": [
+          {
+            "id": "user-caches",
+            "label": "App caches",
+            "location": "~/Library/Caches",
+            "risk": "safe",
+            "mode": "trash",
+            "itemCount": 62,
+            "bytes": 734003200,
+            "sample": [
+              "com.apple.Safari"
+            ],
+            "skippedCount": 0,
+            "ownerBusyCount": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "to-review-folder",
+      "request": {
+        "ids": [
+          "user-caches"
+        ],
+        "handling": "reviewFolder"
+      },
+      "response": {
+        "planId": "jplan-01a2a7f6958c4407",
+        "expiresAt": "2026-12-21T10:11:00Z",
+        "itemCount": 62,
+        "totalBytes": 734003200,
+        "quarantineDays": 7,
+        "groups": [
+          {
+            "id": "user-caches",
+            "label": "App caches",
+            "location": "~/Library/Caches",
+            "risk": "safe",
+            "mode": "reviewFolder",
+            "itemCount": 62,
+            "bytes": 734003200,
+            "sample": [
+              "com.apple.Safari"
+            ],
+            "skippedCount": 0,
+            "ownerBusyCount": 0
+          }
+        ]
+      }
+    }
+  ]
+}

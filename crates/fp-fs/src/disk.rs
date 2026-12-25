@@ -113,6 +113,7 @@ pub fn volumes() -> io::Result<VolumeStorageSummary> {
         let metrics = mac_volume_metrics(&path).ok();
         let important_usage_available_bytes =
             metrics.and_then(|_| mac_important_usage_available(&path));
+        let available_bytes_opt = metrics.map(|m| m.2);
         let snapshots = (metrics.is_some() && fs_type == b"apfs")
             .then(|| mac_apfs_snapshot_counts(&path, snapshot_deadline))
             .flatten();
@@ -124,7 +125,7 @@ pub fn volumes() -> io::Result<VolumeStorageSummary> {
             free_bytes: metrics.map(|m| m.1),
             available_bytes: metrics.map(|m| m.2),
             important_usage_available_bytes,
-            purgeable_bytes: None,
+            purgeable_bytes: purgeable_from(available_bytes_opt, important_usage_available_bytes),
             snapshot_count: snapshots.map(|stats| stats.total),
             purgeable_snapshot_count: snapshots.and_then(|stats| stats.purgeable),
         });
@@ -164,6 +165,20 @@ fn mac_volume_metrics(path: &Path) -> io::Result<(u64, u64, u64)> {
         (st.f_bfree as u64).saturating_mul(unit),
         (st.f_bavail as u64).saturating_mul(unit),
     ))
+}
+
+/// Space macOS can give back on demand (purgeable caches, local snapshots,
+/// iCloud copies): what Foundation counts as available for important
+/// resources beyond plain free space. Only when both numbers are known and
+/// the difference is positive. Snapshot sizes alone are not exposed by any
+/// public API, so this is the whole-volume figure, not a snapshot total.
+#[cfg(target_os = "macos")]
+fn purgeable_from(available: Option<u64>, important: Option<u64>) -> Option<u64> {
+    match (available, important) {
+        (Some(a), Some(i)) if i > a => Some(i - a),
+        (Some(_), Some(_)) => Some(0),
+        _ => None,
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -619,7 +634,17 @@ mod tests {
                 assert!(summary.volumes.iter().any(|v| v.is_startup));
             }
             for volume in summary.volumes {
-                assert!(volume.purgeable_bytes.is_none());
+                if cfg!(target_os = "macos") {
+                    if let (Some(a), Some(i), Some(p)) = (
+                        volume.available_bytes,
+                        volume.important_usage_available_bytes,
+                        volume.purgeable_bytes,
+                    ) {
+                        assert_eq!(p, i.saturating_sub(a));
+                    }
+                } else {
+                    assert!(volume.purgeable_bytes.is_none());
+                }
                 if !cfg!(target_os = "macos") {
                     assert!(volume.snapshot_count.is_none());
                     assert!(volume.purgeable_snapshot_count.is_none());
@@ -640,6 +665,16 @@ mod tests {
             assert!(!summary.supported);
             assert!(summary.volumes.is_empty());
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn purgeable_bytes_are_the_gap_between_important_and_plain_availability() {
+        assert_eq!(super::purgeable_from(Some(250), Some(400)), Some(150));
+        assert_eq!(super::purgeable_from(Some(250), Some(250)), Some(0));
+        assert_eq!(super::purgeable_from(Some(250), Some(100)), Some(0));
+        assert_eq!(super::purgeable_from(None, Some(400)), None);
+        assert_eq!(super::purgeable_from(Some(250), None), None);
     }
 
     #[cfg(target_os = "macos")]

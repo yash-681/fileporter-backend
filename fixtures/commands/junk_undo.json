@@ -1,0 +1,16 @@
+{
+  "command": "junk_undo",
+  "cases": [
+    {
+      "name": "restored",
+      "request": {
+        "opId": "op_01HABC"
+      },
+      "response": {
+        "restored": 62,
+        "notUndoable": 0,
+        "failed": 0
+      }
+    }
+  ]
+}

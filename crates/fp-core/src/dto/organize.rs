@@ -708,6 +708,11 @@ pub struct Plan {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub skipped_online_only: Option<u32>,
+    /// Files and folders left out because you protected them (Settings, protected paths),
+    /// or because they sit in or contain something you protected. Absent when none were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub skipped_user_protected: Option<u32>,
     /// `categorize_preview` only: per-kind breakdown of `actions`, in the
     /// same kind order as `categories_summary`. Counts and bytes use the
     /// same raw-size approximation as `actionCount` / `totalBytes` (a file

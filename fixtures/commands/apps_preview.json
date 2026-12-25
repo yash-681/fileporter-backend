@@ -1,0 +1,89 @@
+{
+  "command": "apps_preview",
+  "cases": [
+    {
+      "name": "one app to the Trash",
+      "request": {
+        "selections": [
+          {
+            "appId": "com.spotify.client",
+            "keys": [
+              "/Applications/Spotify.app",
+              "~/Library/Caches/com.spotify.client"
+            ]
+          }
+        ]
+      },
+      "response": {
+        "planId": "jplan-01a2a7f6958c4408",
+        "expiresAt": "2026-12-21T10:11:00Z",
+        "itemCount": 2,
+        "totalBytes": 1700490188,
+        "quarantineDays": 7,
+        "groups": [
+          {
+            "id": "com.spotify.client",
+            "label": "Spotify",
+            "location": "2 item(s)",
+            "risk": "review",
+            "mode": "trash",
+            "itemCount": 2,
+            "bytes": 1700490188,
+            "sample": [
+              "Spotify.app",
+              "com.spotify.client"
+            ],
+            "skippedCount": 0,
+            "ownerBusyCount": 1,
+            "busy": [
+              {
+                "name": "Spotify",
+                "app": "com.spotify.client",
+                "appName": "Spotify",
+                "location": "/Applications/Spotify.app",
+                "bytes": 1700490188
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "to the review folder",
+      "request": {
+        "selections": [
+          {
+            "appId": "com.example.neverused",
+            "keys": [
+              "/Applications/Never Used.app"
+            ]
+          }
+        ],
+        "handling": "reviewFolder"
+      },
+      "response": {
+        "planId": "jplan-01a2a7f6958c4409",
+        "expiresAt": "2026-12-21T10:11:00Z",
+        "itemCount": 1,
+        "totalBytes": 88000000,
+        "quarantineDays": 7,
+        "groups": [
+          {
+            "id": "com.example.neverused",
+            "label": "Never Used",
+            "location": "1 item(s)",
+            "risk": "review",
+            "mode": "reviewFolder",
+            "itemCount": 1,
+            "bytes": 88000000,
+            "sample": [
+              "Never Used.app"
+            ],
+            "skippedCount": 0,
+            "ownerBusyCount": 0
+          }
+        ]
+      }
+    }
+  ]
+}

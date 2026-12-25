@@ -33,6 +33,11 @@ skippedProjects?: number,
  */
 skippedOnlineOnly?: number, 
 /**
+ * Files and folders left out because you protected them (Settings, protected paths),
+ * or because they sit in or contain something you protected. Absent when none were.
+ */
+skippedUserProtected?: number, 
+/**
  * `categorize_preview` only: per-kind breakdown of `actions`, in the
  * same kind order as `categories_summary`. Counts and bytes use the
  * same raw-size approximation as `actionCount` / `totalBytes` (a file

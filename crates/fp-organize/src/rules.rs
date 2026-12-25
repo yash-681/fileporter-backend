@@ -273,6 +273,7 @@ fn build(
         RuleAction::Rename { .. } => (ActionKind::Rename, None, "renamed"),
     };
     let mut b = Builder::new(policy);
+    b.protect(store)?;
     let now = SystemTime::now();
     let mut n = 0u32;
     for f in store.files_iter(scan_id) {
@@ -302,7 +303,7 @@ fn build(
             }
             _ => continue,
         };
-        if b.skip_online_only(&f, kind, &src, &dst) {
+        if b.skip_protected(&src, Some(&dst)) || b.skip_online_only(&f, kind, &src, &dst) {
             continue;
         }
         b.add(&f, kind, src, Some(dst));

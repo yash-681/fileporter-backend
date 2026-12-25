@@ -38,6 +38,7 @@ fn settle_move<'a>(
             Err(e) => {
                 tracing::warn!(error = %e, "couldn't finish an interrupted rename");
                 if !exists(src) {
+                    // SAFE: crash recovery of FilePorter's own journaled temp and parked files
                     let _ = std::fs::rename(&parked, src);
                 }
                 (ItemOutcome::Failed, None)
@@ -56,12 +57,14 @@ fn settle_move<'a>(
         (false, true) => (ItemOutcome::Done, Some(dst)),
         // Linked but the old name not yet removed: undo the link.
         (true, true) if same_file(src, dst) => {
+            // SAFE: crash recovery of FilePorter's own journaled temp and parked files
             let _ = std::fs::remove_file(dst);
             (ItemOutcome::Failed, None)
         }
         // Copied to another drive but the original not yet removed: remove
         // the copy, so the file isn't left in two places unrecorded.
         (true, true) if leftover_copy(src, dst, started) => {
+            // SAFE: crash recovery of FilePorter's own journaled temp and parked files
             if let Err(e) = std::fs::remove_file(dst) {
                 tracing::warn!(error = %e, "couldn't remove the copy an interrupted move left");
             }
@@ -133,6 +136,7 @@ pub fn recover(store: &Store) -> usize {
                 (ActionKind::Copy, Some(dst)) => {
                     let mut tmp = dst.as_os_str().to_os_string();
                     tmp.push(fp_fs::ops::TMP_SUFFIX);
+                    // SAFE: crash recovery of FilePorter's own journaled temp and parked files
                     let _ = std::fs::remove_file(&tmp);
                     // A copy only appears under its name once complete.
                     if exists(dst) {
@@ -145,6 +149,7 @@ pub fn recover(store: &Store) -> usize {
                     // Leftover from a cross-volume copy.
                     let mut tmp = dst.as_os_str().to_os_string();
                     tmp.push(fp_fs::ops::TMP_SUFFIX);
+                    // SAFE: crash recovery of FilePorter's own journaled temp and parked files
                     let _ = std::fs::remove_file(&tmp);
                     settle_move(src, dst, started)
                 }

@@ -3,9 +3,10 @@
 use std::time::Instant;
 
 use fp_core::dto::{
-    CancelRequest, Capabilities, ComputerAccessStatus, JobStarted, OpenPrivacySettingsRequest,
+    CancelRequest, Capabilities, ComputerAccessStatus, JobStarted, JunkIndexStatus, JunkItem,
+    JunkMode, JunkNudgeRequest, JunkRisk, JunkScanSummary, JunkStatus, OpenPrivacySettingsRequest,
     OperationStatus, Os, PingResponse, Settings, SettingsPatch, SimulateJobRequest,
-    SpaceInsightsSummary, UpdateInfo, VolumeStorageSummary,
+    SpaceInsightSizeBasis, SpaceInsightsSummary, UpdateInfo, VolumeStorageSummary,
 };
 use fp_core::events::{self, OpCompleted, OpPhase, OpProgress};
 use fp_core::{ids, AppError, AppResult, ErrorCode};
@@ -124,6 +125,149 @@ pub async fn storage_volumes() -> AppResult<VolumeStorageSummary> {
 #[tauri::command]
 pub async fn space_insights() -> AppResult<SpaceInsightsSummary> {
     blocking(|| Ok(fp_fs::insights::measure())).await
+}
+
+#[tauri::command]
+pub async fn junk_scan(state: State<'_, AppState>) -> AppResult<JunkScanSummary> {
+    let store = state.store.clone();
+    let job = state.junk_jobs.begin();
+    blocking(move || junk_scan_summary(&store, false, job.flag())).await
+}
+
+/// Measure everything again, ignoring the index.
+#[tauri::command]
+pub async fn junk_index_refresh(state: State<'_, AppState>) -> AppResult<JunkScanSummary> {
+    let store = state.store.clone();
+    let job = state.junk_jobs.begin();
+    blocking(move || junk_scan_summary(&store, true, job.flag())).await
+}
+
+#[tauri::command]
+pub async fn junk_index_status(state: State<'_, AppState>) -> AppResult<JunkIndexStatus> {
+    let store = state.store.clone();
+    blocking(move || {
+        let st = fp_organize::junk_index::status(
+            &store,
+            fp_fs::junk_rules::current(),
+            std::time::SystemTime::now(),
+        )?;
+        Ok(JunkIndexStatus {
+            entries: st.entries,
+            stale_count: st.stale_count,
+            oldest_measured_at: st.oldest_measured_at,
+            newest_measured_at: st.newest_measured_at,
+            ttl_days: u32::try_from(fp_organize::junk_index::TTL.as_secs() / 86_400).unwrap_or(7),
+            safe_reclaimable_bytes: st.safe_reclaimable_bytes,
+            last_cleaned_at: st.last_cleaned_at,
+            nudge_enabled: st.nudge_enabled,
+            nudge_suggested: st.nudge_suggested,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn junk_nudge_set(
+    state: State<'_, AppState>,
+    req: JunkNudgeRequest,
+) -> AppResult<JunkIndexStatus> {
+    let store = state.store.clone();
+    store.junk_prefs_set(&fp_store::junk::JunkPrefs {
+        nudge_enabled: req.enabled,
+    })?;
+    junk_index_status(state).await
+}
+
+fn junk_scan_summary(
+    store: &fp_store::Store,
+    force: bool,
+    cancel: &std::sync::atomic::AtomicBool,
+) -> AppResult<JunkScanSummary> {
+    use fp_fs::junk_rules as jr;
+    use fp_fs::junk_scan::Status;
+    let measured_at = fp_core::time::now();
+    let unsupported = |at| JunkScanSummary {
+        supported: false,
+        measured_at: at,
+        complete: false,
+        total_bytes: 0,
+        reclaimable_bytes: 0,
+        items: Vec::new(),
+    };
+    let (Some(platform), Some(env)) = (jr::Platform::current(), jr::RuleEnv::current()) else {
+        return Ok(unsupported(measured_at));
+    };
+    let rules = jr::current();
+    let summaries = fp_organize::junk_index::summaries(
+        store,
+        rules,
+        &env,
+        std::time::SystemTime::now(),
+        force,
+        cancel,
+    )?;
+    if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err(AppError::cancelled());
+    }
+    let mut complete = true;
+    let mut total = 0u64;
+    let mut reclaimable = 0u64;
+    let mut items = Vec::with_capacity(summaries.len());
+    for r in summaries {
+        let Some(rule) = jr::find(rules, &r.rule_id) else {
+            continue;
+        };
+        let status = match r.status {
+            Status::Measured => JunkStatus::Measured,
+            Status::Partial => JunkStatus::Partial,
+            Status::Unavailable => JunkStatus::Unavailable,
+            Status::Cancelled => JunkStatus::Cancelled,
+        };
+        // A location that simply isn't installed doesn't make the scan incomplete.
+        complete &= matches!(status, JunkStatus::Measured)
+            || (matches!(status, JunkStatus::Unavailable) && !r.access_denied);
+        total = total.saturating_add(r.total_bytes);
+        reclaimable = reclaimable.saturating_add(r.reclaimable_bytes);
+        items.push(JunkItem {
+            id: rule.id.clone(),
+            label: rule.label.clone(),
+            location: jr::display_root(rule, platform),
+            risk: match rule.risk {
+                jr::Risk::Safe => JunkRisk::Safe,
+                jr::Risk::Review => JunkRisk::Review,
+            },
+            mode: match rule.mode {
+                jr::Mode::Quarantine => JunkMode::Quarantine,
+                jr::Mode::Trash => JunkMode::Trash,
+                jr::Mode::Tool => JunkMode::Tool,
+            },
+            status,
+            total_bytes: r.total_bytes,
+            reclaimable_bytes: r.reclaimable_bytes,
+            file_count: r.file_count,
+            candidate_count: r.candidate_count,
+            size_basis: if cfg!(unix) {
+                SpaceInsightSizeBasis::Allocated
+            } else {
+                SpaceInsightSizeBasis::Logical
+            },
+            rebuild_note: rule.rebuild_note.clone(),
+            owner_app: rule.owner.clone(),
+            min_age_days: rule.min_age_days,
+            access_denied: r.access_denied,
+            notes: r.notes,
+            measured_at: r.measured_at,
+            cached: r.from_cache,
+        });
+    }
+    Ok(JunkScanSummary {
+        supported: true,
+        measured_at,
+        complete,
+        total_bytes: total,
+        reclaimable_bytes: reclaimable,
+        items,
+    })
 }
 
 #[tauri::command]

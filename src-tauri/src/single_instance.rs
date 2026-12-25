@@ -97,6 +97,7 @@ fn listen(dir: &Path, on_show: Arc<Mutex<Option<ShowFn>>>) -> io::Result<()> {
     let token = fp_core::ids::new_id("show");
     let tmp = dir.join(format!("{PORT_FILE}.tmp"));
     std::fs::write(&tmp, format!("{port} {token}\n"))?;
+    // SAFE: renames FilePorter's own port file in its app-data folder
     std::fs::rename(&tmp, dir.join(PORT_FILE))?;
     let expected = format!("show {token}");
     std::thread::Builder::new()

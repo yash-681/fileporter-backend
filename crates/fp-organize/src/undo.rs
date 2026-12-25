@@ -28,6 +28,55 @@ use crate::plan::{
 /// Folder duplicates are moved to with "Move to review folder".
 pub const REVIEW_FOLDER: &str = "FilePorter Review";
 
+static REVIEW_PARENT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Where the review folder goes (the user's Desktop). Set once at startup; unset in tests.
+pub fn set_review_parent(parent: PathBuf) {
+    let _ = REVIEW_PARENT.set(parent);
+}
+
+/// The review folder inside the configured parent (the Desktop), if one is configured.
+pub fn review_dir_global() -> Option<PathBuf> {
+    REVIEW_PARENT.get().map(|p| p.join(REVIEW_FOLDER))
+}
+
+/// Where "Move to review folder" puts files: `<Desktop>/FilePorter Review` when the Desktop
+/// is inside a folder the user granted, otherwise `<root>/FilePorter Review` as before.
+/// Returns the folder and, when it is outside `root`, the grant that covers it.
+pub fn review_destination(
+    store: &fp_store::Store,
+    root: &std::path::Path,
+) -> (PathBuf, Option<String>) {
+    review_destination_in(store, root, REVIEW_PARENT.get().map(PathBuf::as_path))
+}
+
+fn review_destination_in(
+    store: &fp_store::Store,
+    root: &std::path::Path,
+    parent: Option<&std::path::Path>,
+) -> (PathBuf, Option<String>) {
+    let Some(dir) = parent.map(|p| p.join(REVIEW_FOLDER)) else {
+        return (root.join(REVIEW_FOLDER), None);
+    };
+    let Some(parent) = dir.parent() else {
+        return (root.join(REVIEW_FOLDER), None);
+    };
+    if parent.starts_with(root) {
+        return (dir, None);
+    }
+    let covering = store.folders_list().ok().and_then(|all| {
+        all.into_iter().find(|f| {
+            fp_fs::paths::canonicalize(&f.path)
+                .map(|c| parent.starts_with(&c))
+                .unwrap_or(false)
+        })
+    });
+    match covering {
+        Some(f) => (dir, Some(f.id)),
+        None => (root.join(REVIEW_FOLDER), None),
+    }
+}
+
 /// What undo would reverse, or why it can't.
 #[derive(Debug)]
 pub struct UndoCheck {
@@ -487,6 +536,7 @@ pub fn undo(
             }
             let src = Path::new(&r.src);
             if let Some(dst) = r.dst.as_deref().map(Path::new) {
+                // SAFE: undo cleans up only copies it verified and empty folders it created
                 if verified_leftover_copy(src, dst) && std::fs::remove_file(dst).is_ok() {
                     j.undid(r.seq);
                     j.changed(Change::Removed(dst.to_path_buf()));
@@ -515,11 +565,13 @@ pub fn undo(
             || name == UNDATED_FOLDER
             || is_month_folder(&name)
             || ALL_KINDS.iter().any(|k| name == category_folder(*k));
+        // SAFE: undo cleans up only copies it verified and empty folders it created
         if ours && std::fs::remove_dir(parent).is_ok() && is_month_folder(&name) {
             if let Some(year) = parent.parent().filter(|y| {
                 y.file_name()
                     .is_some_and(|n| is_year_folder(&n.to_string_lossy()))
             }) {
+                // SAFE: undo cleans up only copies it verified and empty folders it created
                 let _ = std::fs::remove_dir(year);
             }
         }
@@ -574,4 +626,36 @@ pub fn undo(
         "put back",
         &note,
     )
+}
+
+#[cfg(test)]
+mod review_destination_tests {
+    use super::*;
+
+    #[test]
+    fn review_folder_goes_to_the_desktop_when_it_is_granted_otherwise_next_to_the_files() {
+        let t = tempfile::tempdir().unwrap();
+        let base = fp_fs::paths::canonicalize(t.path()).unwrap();
+        let desktop = base.join("Desktop");
+        let downloads = base.join("Downloads");
+        std::fs::create_dir_all(&desktop).unwrap();
+        std::fs::create_dir_all(&downloads).unwrap();
+        let store = fp_store::Store::open_in_memory().unwrap();
+        let dl = store.folder_grant(&downloads, "Downloads").unwrap();
+        // Desktop is not granted: stay next to the files, as before.
+        let (dir, grant) = review_destination_in(&store, &downloads, Some(&desktop));
+        assert_eq!((dir, grant), (downloads.join(REVIEW_FOLDER), None));
+        // Nothing configured (tests, odd systems): same.
+        let (dir, _) = review_destination_in(&store, &downloads, None);
+        assert_eq!(dir, downloads.join(REVIEW_FOLDER));
+        // Desktop granted: the Desktop, and the covering grant is named so the plan may write there.
+        let d = store.folder_grant(&desktop, "Desktop").unwrap();
+        let (dir, grant) = review_destination_in(&store, &downloads, Some(&desktop));
+        assert_eq!(dir, desktop.join(REVIEW_FOLDER));
+        assert_eq!(grant.as_deref(), Some(d.id.as_str()));
+        // Scanning the Desktop itself needs no extra grant.
+        let (dir, grant) = review_destination_in(&store, &desktop, Some(&desktop));
+        assert_eq!((dir, grant), (desktop.join(REVIEW_FOLDER), None));
+        let _ = dl;
+    }
 }

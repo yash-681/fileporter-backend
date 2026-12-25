@@ -6,6 +6,9 @@
 	<!-- Shown when macOS asks to allow access to the local network (needed for discovery and sharing). -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>FilePorter uses your local network to find your other computers on this network and send files to them.</string>
+	<!-- Shown when macOS asks to allow FilePorter to control Finder (needed to remove apps that belong to the system). -->
+	<key>NSAppleEventsUsageDescription</key>
+	<string>FilePorter asks Finder to move apps you chose to the Trash when macOS needs an administrator password.</string>
 	<!-- The Bonjour service FilePorter advertises and browses (fp-net discovery: _fileporter._tcp). -->
 	<key>NSBonjourServices</key>
 	<array>

@@ -111,6 +111,7 @@ fn dupfix_bench() {
         return;
     };
     let work = std::path::PathBuf::from(work);
+    // SAFE: benchmark work folder created under the temp directory
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work).unwrap();
     let store = Arc::new(Store::open(&work.join("bench.db")).unwrap());

@@ -1,0 +1,11 @@
+# DEVELOPMENT ONLY. Compiled in only with the `sandbox` cargo feature, which
+# the app never enables (scripts/sandbox.sh check-release enforces it).
+# One dedicated folder, so a real administrator run can be tried without
+# touching any real system cache.
+
+[[rule]]
+id = "sys-sandbox"
+label = "Sandbox test folder (development only)"
+root = "/Library/Caches/FilePorterSandbox"
+min_age_days = 1
+rebuild_note = "Throwaway files made by the sandbox harness."

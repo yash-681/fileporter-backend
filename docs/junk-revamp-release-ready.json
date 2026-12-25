@@ -1,0 +1,1952 @@
+{
+  "updated": "2026-12-24 19:26:15 IST",
+  "items": [
+    {
+      "id": "R-001",
+      "area": "Frontend",
+      "priority": "P0",
+      "title": "Merge the UI branch with production and strip the development-only code",
+      "detail": "ui-ux-new-experience and production have diverged (10 and 12 commits). The UI branch still has the Mode/Platform top bar, preview-state switchers, sample data and “future” Insights pages that production removed (docs/production.md).",
+      "source": "Release review, 24 Dec",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [
+        {
+          "label": "UI page",
+          "href": "#ui"
+        }
+      ],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-002",
+      "area": "Frontend",
+      "priority": "P0",
+      "title": "Commit the UI work and push both repos",
+      "detail": "Junk-in-Clean and protected-paths work is uncommitted on ui-ux-new-experience; earlier production work is in a git stash. Decide which remote releases come from (yash-681 or rajbishaw).",
+      "source": "Release review, 24 Dec",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-003",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Replace “Free up space now” with the junk_optimize action",
+      "detail": "Backend now has junk_optimize (releases expired holding-folder items, refreshes the index, returns a plain summary). The UI still calls junk_sweep.",
+      "source": "Backend Phase 7 D9",
+      "status": "in-progress",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 15:00:52 IST",
+      "notes": [
+        "2026-12-24: Re-classified. Optimize button exists on History and is tested (K-02). The old 'Free up space now' button is still there, so the replacement is not finished."
+      ],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        },
+        {
+          "label": "UI page",
+          "href": "#ui"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-004",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Wire junk_cancel into running junk jobs",
+      "detail": "Replaces the “Stop after this step” label with a real stop for junk scans, previews, cleanups and Optimize.",
+      "source": "Backend Phase 7 D11",
+      "status": "tested",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 16:18:46 IST",
+      "notes": [
+        "2026-12-24: Re-classified. Stop is wired into the refresh and the clean-up dialog. No test yet that it really stops a running job (R-048).",
+        "2026-12-24: Tested: K-14 (refresh Cancel) and K-15 (dialog Stop). A real long scan is still R-048."
+      ],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        },
+        {
+          "label": "UI page",
+          "href": "#ui"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-005",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Show junk clean-ups in History through junk_history",
+      "detail": "Replaces the localStorage “recent” list and the undo notice on Ready to clean.",
+      "source": "Backend Phase 7 D12",
+      "status": "tested",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 15:00:52 IST",
+      "notes": [],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        },
+        {
+          "label": "UI page",
+          "href": "#ui"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-006",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Use protected_paths_pick for “Add folder… / Add file…” in Settings",
+      "detail": "The paste-a-path field and drag and drop stay as extras.",
+      "source": "Backend Phase 7 D11",
+      "status": "tested",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 15:00:52 IST",
+      "notes": [],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        },
+        {
+          "label": "UI page",
+          "href": "#ui"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-007",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Show junk results before the user has granted a folder",
+      "detail": "When Clean shows “choose what to scan”, junk results wait behind it.",
+      "source": "UI page, known issues",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [
+        {
+          "label": "UI page",
+          "href": "#ui"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-008",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Fix or retire the four failing older e2e checks (BUG-02, 06, 13, 14)",
+      "detail": "They fail with and without the junk work and target wording the new UI already changed.",
+      "source": "UI page, tests",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [
+        {
+          "label": "UI page",
+          "href": "#ui"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-009",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "Add a light theme, or confirm the product is dark-only",
+      "detail": "All seven themes are dark.",
+      "source": "Release review, 24 Dec",
+      "status": "done",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 14:50:27 IST",
+      "notes": [
+        "2026-12-24: Decided: dark-only, no light theme (see R-077)."
+      ],
+      "links": [],
+      "kind": "decision"
+    },
+    {
+      "id": "R-010",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "Check the new Settings and Clean screens on the other six themes",
+      "detail": "Only Graphite Dark was looked at.",
+      "source": "Release review, 24 Dec",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "manual"
+    },
+    {
+      "id": "R-011",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "Tell the user when protected paths don’t cover a plan",
+      "detail": "Until the backend extends protection to Organize/Duplicates, the Settings text says junk, leftover-app and system cleanups only. Update the wording once it does.",
+      "source": "Backend Phase 7 D1",
+      "status": "tested",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 15:00:52 IST",
+      "notes": [],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-012",
+      "area": "Backend",
+      "priority": "P0",
+      "title": "Commit and push the junk revamp",
+      "detail": "About 113 uncommitted files; production is 17 commits ahead of origin/production and nothing is pushed.",
+      "source": "Release review, 24 Dec",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-013",
+      "area": "Backend",
+      "priority": "P0",
+      "title": "Honour protected paths in Organize, Duplicates and folder-cleanup plans",
+      "detail": "Leave protected files out of previews and refuse them in check_ready. Today only junk, leftover-app and system cleanups honour the list.",
+      "source": "Backend Phase 7",
+      "status": "tested",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24T02:02:29+05:30",
+      "notes": [
+        "2026-12-24: Protected paths now honoured by Organize, Duplicates, file clean-up and folder clean-up (previews skip, apply refuses); Plan.skippedProtected added."
+      ],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-014",
+      "area": "Backend",
+      "priority": "P0",
+      "title": "Repo-wide delete audit (D17), policy property tests, per-rule fixture trees, performance gate",
+      "detail": "The remaining Phase 7 gates; every raw delete outside the sink needs an audited reason.",
+      "source": "Backend Phase 7",
+      "status": "tested",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24T02:02:29+05:30",
+      "notes": [
+        "2026-12-24: Repo-wide delete audit (+ self-test), policy property tests, per-rule fixture trees and perf gate (30,000 files in ~0.4 s) are in."
+      ],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-015",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "D5: Spotlight (mdfind) second check for installed apps",
+      "detail": "Fewer false leftovers.",
+      "source": "Backend Phase 7",
+      "status": "tested",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24T02:02:29+05:30",
+      "notes": [
+        "2026-12-24: mdfind second check added (see review items for follow-ups)."
+      ],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-016",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "D6: “looks like a library cache” label and known names for leftover results",
+      "detail": "",
+      "source": "Backend Phase 7",
+      "status": "tested",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24T02:02:29+05:30",
+      "notes": [
+        "2026-12-24: Label and known names added."
+      ],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-017",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "D7: test that no rule can reach Mail or Messages attachment stores",
+      "detail": "",
+      "source": "Backend Phase 7",
+      "status": "tested",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24T02:02:29+05:30",
+      "notes": [
+        "2026-12-24: Test added: no rule can reach Mail/Messages stores."
+      ],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-018",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "D8: Windows user-data items use the holding folder so undo works",
+      "detail": "Compile and lint checked only; needs a Windows machine to prove.",
+      "source": "Backend Phase 7",
+      "status": "tested",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24T02:02:29+05:30",
+      "notes": [
+        "2026-12-24: Windows user data now goes to the holding folder (see review item on other drives)."
+      ],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-019",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "D10: tool cleanups tested with stub tools",
+      "detail": "brew, simctl and docker cannot be isolated, so someone must run them once through the app.",
+      "source": "Backend Phase 7",
+      "status": "tested",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24T02:02:29+05:30",
+      "notes": [
+        "2026-12-24: Stub-tool tests pass; real brew/simctl/docker runs stay manual."
+      ],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-020",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "Run the real administrator cleanup of the sandbox folder, then once on a real Mac (UAC on Windows)",
+      "detail": "scripts/sandbox.sh admin-setup … admin-teardown. The admin helper has never been exercised for real.",
+      "source": "Backend Phase 7 D3",
+      "status": "coded",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [
+        "2026-12-24: Re-classified. Sandbox harness is built and tested. The real administrator run needs your password."
+      ],
+      "links": [
+        {
+          "label": "Phase 7",
+          "href": "#phase-7"
+        }
+      ],
+      "kind": "manual"
+    },
+    {
+      "id": "R-021",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "Phase 9: CI gates (tests, clippy, sink audit, Windows check, sandbox, drift gate, perf gate)",
+      "detail": "Today the junk safety gates run by hand. Includes a planted-delete negative test and a first green and a deliberately red run.",
+      "source": "Backend Phase 9",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [
+        {
+          "label": "Phase 9",
+          "href": "#phase-9"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-022",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "Windows runtime tests on a Windows runner",
+      "detail": "All Windows junk code is compile- and lint-checked only.",
+      "source": "Backend Phase 9",
+      "status": "coded",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [
+        "2026-12-24: Re-classified. Windows code compiles and lints clean; it has never been run on a Windows machine."
+      ],
+      "links": [
+        {
+          "label": "Phase 9",
+          "href": "#phase-9"
+        }
+      ],
+      "kind": "manual"
+    },
+    {
+      "id": "R-023",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "Windows watcher overflow and USB “safely remove”",
+      "detail": "Known, open: the file-watching library gives no overflow signal on Windows.",
+      "source": "backend-architecture.html",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-024",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "macOS version matrix for rules with min_os",
+      "detail": "",
+      "source": "Backend Phase 9",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [
+        {
+          "label": "Phase 9",
+          "href": "#phase-9"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-025",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "Incremental rescan (B-6) and true bytes-freed accounting",
+      "detail": "Open in the integration tracker (mole-integration.html).",
+      "source": "mole-integration.html",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-026",
+      "area": "Release",
+      "priority": "P0",
+      "title": "macOS Developer ID certificate, signing and notarization",
+      "detail": "Without it Gatekeeper warns on every download. Needs the paid Apple account and six GitHub secrets (see RELEASE_SIGNOFF.md).",
+      "source": "docs/legal/RELEASE_SIGNOFF.md",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-027",
+      "area": "Release",
+      "priority": "P0",
+      "title": "Windows code-signing certificate",
+      "detail": "Without it SmartScreen warns. Microsoft Store listing is the free alternative.",
+      "source": "docs/legal/RELEASE_SIGNOFF.md",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-028",
+      "area": "Release",
+      "priority": "P1",
+      "title": "Microsoft Store submission",
+      "detail": "Package builds automatically; account, listing and privacy-policy link are not done.",
+      "source": "launch-setup.html",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-029",
+      "area": "Release",
+      "priority": "P1",
+      "title": "Release version: set it in the app, the workspace and the tag",
+      "detail": "App is 0.2.3; the sign-off sheet still says 0.1.0.",
+      "source": "docs/legal/RELEASE_SIGNOFF.md",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 15:59:07 IST",
+      "notes": [],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-030",
+      "area": "Release",
+      "priority": "P1",
+      "title": "Decide the update policy and the support contact",
+      "detail": "",
+      "source": "docs/legal/RELEASE_SIGNOFF.md",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-031",
+      "area": "Release",
+      "priority": "P1",
+      "title": "Website: real contact email, privacy and licence pages, price statement",
+      "detail": "Footer still has # links and hello@example.com; FAQ says “free” without a decision.",
+      "source": "launch-setup.html",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-032",
+      "area": "Release",
+      "priority": "P2",
+      "title": "Intel Mac build",
+      "detail": "Only Apple silicon is built.",
+      "source": "launch-setup.html",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-033",
+      "area": "Legal",
+      "priority": "P0",
+      "title": "Legal review and approval of the EULA, then show it in the installers",
+      "detail": "docs/legal/EULA.md is a draft.",
+      "source": "docs/legal/RELEASE_SIGNOFF.md",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-034",
+      "area": "Legal",
+      "priority": "P0",
+      "title": "Approve and publish the privacy notice",
+      "detail": "docs/legal/PRIVACY.md is a draft; the Microsoft Store also needs a link.",
+      "source": "docs/legal/RELEASE_SIGNOFF.md",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-035",
+      "area": "Legal",
+      "priority": "P1",
+      "title": "Compile open-source licence notices (NOTICE) for bundled dependencies",
+      "detail": "",
+      "source": "docs/legal/RELEASE_SIGNOFF.md",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-036",
+      "area": "Legal",
+      "priority": "P1",
+      "title": "Privacy and retention settings for junk (how long the holding folder and journals are kept)",
+      "detail": "Part of Phase 9.",
+      "source": "Backend Phase 9",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 15:59:07 IST",
+      "notes": [],
+      "links": [
+        {
+          "label": "Phase 9",
+          "href": "#phase-9"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-037",
+      "area": "Testing",
+      "priority": "P0",
+      "title": "Clean Windows 10/11 and macOS 11+ install check with signed installers",
+      "detail": "",
+      "source": "docs/legal/RELEASE_SIGNOFF.md",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "manual"
+    },
+    {
+      "id": "R-038",
+      "area": "Testing",
+      "priority": "P0",
+      "title": "Two-computer sharing check over real Wi-Fi",
+      "detail": "CI only tests two instances on one machine.",
+      "source": "docs/legal/RELEASE_SIGNOFF.md",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "manual"
+    },
+    {
+      "id": "R-039",
+      "area": "Testing",
+      "priority": "P1",
+      "title": "Run a real junk clean-up and undo through the app window on a Mac and a Windows PC",
+      "detail": "The UI tests so far use a mock backend.",
+      "source": "UI page",
+      "status": "coded",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [
+        "2026-12-24: Re-classified. All pieces are built and tested separately; the full run through the app window on a real Mac/PC has not been done."
+      ],
+      "links": [
+        {
+          "label": "UI page",
+          "href": "#ui"
+        }
+      ],
+      "kind": "manual"
+    },
+    {
+      "id": "R-040",
+      "area": "Testing",
+      "priority": "P1",
+      "title": "Measure scan and duplicate-check timings on a Windows laptop",
+      "detail": "Never measured on Windows.",
+      "source": "backend-architecture.html",
+      "status": "open",
+      "added": "2026-12-24 01:41:50 IST",
+      "updated": "2026-12-24 01:41:50 IST",
+      "notes": [],
+      "links": [],
+      "kind": "manual"
+    },
+    {
+      "id": "R-041",
+      "area": "Frontend",
+      "priority": "P0",
+      "title": "Remove the silent junk_sweep after every scan (liveStore.ts)",
+      "detail": "The 7-day sweep must only run from the visible Optimize action (decision D9), never silently.",
+      "source": "Frontend review",
+      "status": "tested",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [
+        "2026-12-24: Re-classified. Checked against the code: nothing calls the sweep on its own now; check J-12 proves it."
+      ],
+      "links": [
+        {
+          "label": "D9",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-042",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Say what each recent run cleaned (RecentNotice.tsx says “of system junk” for every run)",
+      "detail": "Use the kind from junk_history: clean-up, leftovers or system.",
+      "source": "Frontend review",
+      "status": "tested",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [
+        "2026-12-24: Re-classified. Checked against the code: the notice now says what the run did; checks J-16 and K-06 prove it."
+      ],
+      "links": [
+        {
+          "label": "D12",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-043",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Offer Undo for every run that can be undone, not only when quarantinedBytes > 0",
+      "detail": "Trash-mode runs are undoable too.",
+      "source": "Frontend review",
+      "status": "tested",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [
+        "2026-12-24: Re-classified. Checked against the code: Undo shows for Trash-only runs on a Mac too (J-16)."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-044",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Update the purgeable-space note in VolumeStorage.tsx",
+      "detail": "The backend now reports real purgeable bytes on macOS.",
+      "source": "Frontend review",
+      "status": "open",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [
+        "2026-12-24: Re-classified. Not changed. The note still reads as before."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-045",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Add wrappers for the new commands: junk_optimize, junk_history, junk_cancel, junk_index_*, junk_nudge_set, protected_paths_*",
+      "detail": "Bindings are in fileporter-backend/bindings; prompt is in docs/ui-frontend-prompt.md.",
+      "source": "Frontend review",
+      "status": "tested",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24 15:00:57 IST",
+      "notes": [
+        "2026-12-24: Done: wrappers added in api.ts for all of them."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-046",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "Keep recent runs from junk_history instead of localStorage",
+      "detail": "",
+      "source": "Frontend review",
+      "status": "open",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [
+        "2026-12-24: Re-classified. Not changed. Recent runs still come from localStorage."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-047",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Settings place to protect files and folders from any clean or optimization run",
+      "detail": "Backend is done: protected_paths_list/add/pick/remove.",
+      "source": "User request",
+      "status": "tested",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24 15:00:58 IST",
+      "notes": [
+        "2026-12-24: Done: Settings list with Add folder / Add file / Remove (R-087)."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-048",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Test the Stop button end to end with a real long scan",
+      "detail": "Only checked in code so far.",
+      "source": "Frontend report",
+      "status": "coded",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [
+        "2026-12-24: Re-classified. Stop is wired in; not yet tested against a long scan."
+      ],
+      "links": [],
+      "kind": "manual"
+    },
+    {
+      "id": "R-049",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "Open and review the light-theme screenshot",
+      "detail": "Saved by the frontend session, never viewed.",
+      "source": "Frontend report",
+      "status": "done",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24 15:59:07 IST",
+      "notes": [
+        "2026-12-24: Not needed: dark-only decided (R-077)."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-050",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "D1: review the built-in protected-folder list",
+      "detail": "Mole’s own default list was not available, so it was not reused.",
+      "source": "Decisions page",
+      "status": "done",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [
+        "2026-12-24: Re-classified. D1 list was reviewed and approved by you; implemented and tested (R-070)."
+      ],
+      "links": [
+        {
+          "label": "D1",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "decision"
+    },
+    {
+      "id": "R-051",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "D4: document the Windows exposure and accept it in the privacy/support notes",
+      "detail": "",
+      "source": "Decisions page",
+      "status": "open",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [],
+      "links": [
+        {
+          "label": "D4",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-052",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "D13: confirm the nudge defaults (2 GiB of safe junk and 14 days) are both intended",
+      "detail": "",
+      "source": "Decisions page",
+      "status": "done",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [
+        "2026-12-24: Re-classified. D13 approved by you (2 GiB and 14 days)."
+      ],
+      "links": [
+        {
+          "label": "D13",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "decision"
+    },
+    {
+      "id": "R-053",
+      "area": "Release",
+      "priority": "P1",
+      "title": "D15: decide whether a plain .zip replaces the DMG for browser downloads, or the install script is the only Mac path",
+      "detail": "Remove the DMG either way; keep a short “how to open anyway” note.",
+      "source": "Decisions page",
+      "status": "done",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [
+        "2026-12-24: Re-classified. Decided in D15: no DMG (see R-074). Whether a plain .zip replaces it is still part of R-054 wording."
+      ],
+      "links": [
+        {
+          "label": "D15",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "decision"
+    },
+    {
+      "id": "R-054",
+      "area": "Release",
+      "priority": "P1",
+      "title": "Website wording: drop “no security warnings”; make the install script the recommended path",
+      "detail": "",
+      "source": "Decisions page",
+      "status": "open",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [],
+      "links": [
+        {
+          "label": "D16",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-055",
+      "area": "Legal",
+      "priority": "P1",
+      "title": "Update docs/mole-integration.html and NOTICE: licence statement and attribution for reused Mole ideas",
+      "detail": "The user confirmed reuse is allowed; the legal check stays with them.",
+      "source": "Plan",
+      "status": "open",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [],
+      "links": [],
+      "kind": "paperwork"
+    },
+    {
+      "id": "R-056",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "Cancel handling: add a mock that holds a running apply open and test Stop against it",
+      "detail": "Cancel is unit-tested only.",
+      "source": "Known limitations",
+      "status": "open",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-057",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "Nudge is only a flag: decide whether it should notify the user",
+      "detail": "",
+      "source": "Known limitations",
+      "status": "open",
+      "added": "2026-12-24T01:42:11+05:30",
+      "updated": "2026-12-24T01:42:11+05:30",
+      "notes": [],
+      "links": [],
+      "kind": "decision"
+    },
+    {
+      "id": "R-058",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "Delete audit stops reading a file at the first #[cfg(test)] item (thumbnail.rs, fp-store lib.rs)",
+      "detail": "Only stop at a test module; check the production deletes that were skipped.",
+      "source": "Independent code review (Phase 7)",
+      "status": "tested",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T02:05:21+05:30",
+      "notes": [
+        "2026-12-24: Fixed: only a test module ends the audit; the skipped production deletes were annotated."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-059",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "Delete audit: a SAFE note on the previous line excuses the next line; empty reasons are accepted",
+      "detail": "A SAFE note must be on its own comment line directly above, or on the same line, with a reason.",
+      "source": "Independent code review (Phase 7)",
+      "status": "tested",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T02:05:21+05:30",
+      "notes": [
+        "2026-12-24: Fixed: the note must be a comment on the line above or on the same line, with a reason; self-test plants both bad forms."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-060",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "Delete audit misses some forms: bare imported rename/remove_*, functions passed as values, trash::delete, libc unlink/rmdir, Command rm, Windows DeleteFileW/MoveFileExW, block comments",
+      "detail": "Widen the patterns and plant each form in the self-test.",
+      "source": "Independent code review (Phase 7)",
+      "status": "tested",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T02:05:21+05:30",
+      "notes": [
+        "2026-12-24: Fixed: bare imports, functions passed as values, trash::delete, libc/Windows delete calls, Command rm, block comments; self-test plants each."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-061",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "Delete audit: build paths with as_posix() so it also works on Windows",
+      "detail": "",
+      "source": "Independent code review (Phase 7)",
+      "status": "tested",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T02:05:21+05:30",
+      "notes": [
+        "2026-12-24: Fixed: paths use as_posix()."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-062",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "Leftover second check: Spotlight turned off gives an empty answer that reads as “not found” (false second confirmation)",
+      "detail": "Ask about a known app first; if Spotlight cannot find it, treat the check as unavailable.",
+      "source": "Independent code review (Phase 7)",
+      "status": "tested",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T02:05:21+05:30",
+      "notes": [
+        "2026-12-24: Fixed: the check asks about Finder first; if Spotlight cannot find it, no 'second confirmation' is claimed."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-063",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "Leftover second check: one failed lookup switches the check off for every later app; ids are matched case-sensitively; 1 MiB output cap",
+      "detail": "Retry per app after a timeout and match case-insensitively.",
+      "source": "Independent code review (Phase 7)",
+      "status": "tested",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T02:05:21+05:30",
+      "notes": [
+        "2026-12-24: Fixed: stops only after two failures in a row; matching is case-insensitive. (The 1 MiB output cap is left; it fails safe.)"
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-064",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "“Looks like a library cache” note is worded too strongly and matches broad words (imagecache, urlcache)",
+      "detail": "Soften the wording to “usually rebuilt”; keep it a note only.",
+      "source": "Independent code review (Phase 7)",
+      "status": "tested",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T02:05:21+05:30",
+      "notes": [
+        "2026-12-24: Fixed: wording softened to 'usually rebuilt; check before removing'. It stays a note only."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-065",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "Windows holding folder: items from other drives are skipped (cannot move across drives); the preview does not say so; items are purged after 7 days",
+      "detail": "Decision: say so in the preview, or fall back to the Recycle Bin on other drives. Probable solution: fall back to the Recycle Bin (not undoable) and label it in the preview.",
+      "source": "Independent code review (Phase 7)",
+      "status": "open",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T02:02:29+05:30",
+      "notes": [],
+      "links": [],
+      "kind": "decision"
+    },
+    {
+      "id": "R-066",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "Protected plans: “already in that folder” error hides that everything was protected; “everything protected” errors lack skippedProtected details",
+      "detail": "Return the protected message and details when protection is the reason.",
+      "source": "Independent code review (Phase 7)",
+      "status": "tested",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T02:05:21+05:30",
+      "notes": [
+        "2026-12-24: Fixed, with a test."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-067",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "Protected plans: suggestion totals still count protected files, so the number can differ from the preview",
+      "detail": "Exclude protected files from suggestion lists and totals.",
+      "source": "Independent code review (Phase 7)",
+      "status": "tested",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T12:02:07+05:30",
+      "notes": [
+        "2026-12-24: Fixed: suggestion lists and totals skip protected files (fails closed); test added."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-068",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "Protected paths: matching may fail on macOS for names that differ only in Unicode form (NFC/NFD) and on Windows for \\\\?\\ prefixed paths (unverified)",
+      "detail": "Normalise both sides before comparing; test on a Windows machine.",
+      "source": "Independent code review (Phase 7)",
+      "status": "tested",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T12:02:07+05:30",
+      "notes": [
+        "2026-12-24: Fixed: both matchers compare names in Unicode NFC and strip the Windows \\\\?\\ prefix; the Windows-only test is type-checked here, not run."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-069",
+      "area": "Backend",
+      "priority": "P0",
+      "title": "Decision: D3: Real administrator cleanup of system junk never tested",
+      "detail": "Decision needed. Cleaning system junk that needs administrator rights has never been run for real, so we do not know it works safely. Probable solution: run the dedicated sandbox folder test first with scripts/sandbox.sh (admin-setup, admin-status, admin-run, admin-verify, admin-teardown), then run it once on a real Mac, and once on Windows with the UAC prompt. This proves it safe before touching real files. Other options: Test only in the sandbox and ship with a warning; skip administrator cleanup for launch.",
+      "source": "D3",
+      "status": "blocked",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T12:21:49+05:30",
+      "notes": [
+        "2026-12-24: Decided: test in the sandbox first. The sandbox is built (scripts/sandbox.sh admin-setup, admin-status, admin-run, admin-verify, admin-teardown) but it needs an administrator password prompt, so it has to be run by you."
+      ],
+      "links": [
+        {
+          "label": "Decisions page",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "decision"
+    },
+    {
+      "id": "R-070",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "Decision: D1: Review the built-in protected-folder list",
+      "detail": "Decision needed. The app never deletes from a built-in list of protected folders: system folders, home, Documents, Desktop, Downloads, Pictures and Program Files. Please check the list is right. Probable solution: approve the list as it is, because it is cautious and users can already edit their own protect list. Other options: Add more folders (for example Music, Videos); make the built-in list shorter and rely on the user's own list.",
+      "source": "D1",
+      "status": "done",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T12:35:11+05:30",
+      "notes": [
+        "2026-12-24: Decided: protect /System, /Library, /usr, /bin, /sbin, /private and sensitive user folders (Keychains, Messages, Mail, Safari...) by default. Built in policy.rs with carve-outs for shipped rule roots; new tests written but NOT yet run (disk full). Run: cargo test -p fp-fs policy && scripts/phase_status.sh test 7",
+        "2026-12-24: Tests run and green in the full Phase 7 gate (759 workspace tests, 0 failures)."
+      ],
+      "links": [
+        {
+          "label": "Decisions page",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "decision"
+    },
+    {
+      "id": "R-071",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "Decision: D4: Windows helper program sits in a user-writable folder",
+      "detail": "Decision needed. On Windows the helper program lives in a folder the user can write to, so other software could in theory swap it. Probable solution: accept this for now and write it down in the docs, then move the helper to Program Files when the installer is built, because that needs the installer anyway. Other options: Move it to Program Files now with extra work; add a file check before every run.",
+      "source": "D4",
+      "status": "done",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T12:21:49+05:30",
+      "notes": [
+        "2026-12-24: Approved (accept and document the Windows exposure). Remaining: write it into the privacy/support notes."
+      ],
+      "links": [
+        {
+          "label": "Decisions page",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "decision"
+    },
+    {
+      "id": "R-072",
+      "area": "Testing",
+      "priority": "P1",
+      "title": "Decision: D10: Some real tool cleanups cannot be tested in a sandbox",
+      "detail": "Decision needed. Three cleanups cannot be safely isolated in a sandbox: real brew cleanup, xcrun simctl delete unavailable, and docker builder prune. Probable solution: the owner runs each one once by hand through the app and checks the result, because this is the only true test. Other options: Hide these three cleanups until tested; ship them marked as 'experimental'.",
+      "source": "D10",
+      "status": "done",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T12:35:11+05:30",
+      "notes": [
+        "2026-12-24: Decided: protect /System, /Library, /usr, /bin, /sbin, /private and sensitive user folders (Keychains, Messages, Mail, Safari...) by default. Built in policy.rs with carve-outs for shipped rule roots; new tests written but NOT yet run (disk full). Run: cargo test -p fp-fs policy && scripts/phase_status.sh test 7",
+        "2026-12-24: Tests run and green in the full Phase 7 gate (759 workspace tests, 0 failures)."
+      ],
+      "links": [
+        {
+          "label": "Decisions page",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "decision"
+    },
+    {
+      "id": "R-073",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "Decision: D13: Confirm reminder (nudge) defaults",
+      "detail": "Decision needed. The reminder nudge currently appears when there is 2 GiB of safe junk, or after 14 days. Please confirm both numbers. Probable solution: keep 2 GiB and 14 days, because they feel helpful without being nagging, and users can change them. Other options: Use a bigger size such as 5 GiB for fewer reminders; use 30 days for a calmer schedule.",
+      "source": "D13",
+      "status": "done",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T12:35:11+05:30",
+      "notes": [
+        "2026-12-24: Decided: protect /System, /Library, /usr, /bin, /sbin, /private and sensitive user folders (Keychains, Messages, Mail, Safari...) by default. Built in policy.rs with carve-outs for shipped rule roots; new tests written but NOT yet run (disk full). Run: cargo test -p fp-fs policy && scripts/phase_status.sh test 7",
+        "2026-12-24: Tests run and green in the full Phase 7 gate (759 workspace tests, 0 failures)."
+      ],
+      "links": [
+        {
+          "label": "Decisions page",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "decision"
+    },
+    {
+      "id": "R-074",
+      "area": "Release",
+      "priority": "P0",
+      "title": "Decision: D15: Browser download format for Mac (remove the DMG)",
+      "detail": "Decision needed. We plan to remove the DMG disk image from the browser download. Probable solution: ship a plain .zip plus the install script as the recommended Mac path, with a short 'how to open anyway' note, because it is simple and avoids DMG problems. Other options: Offer the install script only, with no browser download.",
+      "source": "D15",
+      "status": "done",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T12:35:11+05:30",
+      "notes": [
+        "2026-12-24: Decided: protect /System, /Library, /usr, /bin, /sbin, /private and sensitive user folders (Keychains, Messages, Mail, Safari...) by default. Built in policy.rs with carve-outs for shipped rule roots; new tests written but NOT yet run (disk full). Run: cargo test -p fp-fs policy && scripts/phase_status.sh test 7",
+        "2026-12-24: Tests run and green in the full Phase 7 gate (759 workspace tests, 0 failures)."
+      ],
+      "links": [
+        {
+          "label": "Decisions page",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "decision"
+    },
+    {
+      "id": "R-075",
+      "area": "Release",
+      "priority": "P1",
+      "title": "Decision: D16: Skip Apple notarization and Developer ID",
+      "detail": "Decision needed. We currently use ad-hoc signing and skip Apple notarization and a paid Developer ID. Probable solution: keep skipping for now, because the curl install path avoids the Gatekeeper warning and it saves the yearly fee. Other options: Pay for a Developer ID later, once the browser download grows and warnings hurt trust.",
+      "source": "D16",
+      "status": "done",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T12:35:11+05:30",
+      "notes": [
+        "2026-12-24: Decided: protect /System, /Library, /usr, /bin, /sbin, /private and sensitive user folders (Keychains, Messages, Mail, Safari...) by default. Built in policy.rs with carve-outs for shipped rule roots; new tests written but NOT yet run (disk full). Run: cargo test -p fp-fs policy && scripts/phase_status.sh test 7",
+        "2026-12-24: Tests run and green in the full Phase 7 gate (759 workspace tests, 0 failures)."
+      ],
+      "links": [
+        {
+          "label": "Decisions page",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "decision"
+    },
+    {
+      "id": "R-076",
+      "area": "Legal",
+      "priority": "P1",
+      "title": "Decision: Windows code-signing certificate and Microsoft Store",
+      "detail": "Decision needed. Windows shows a SmartScreen warning for unsigned installers, and a certificate and Microsoft Store listing cost money and time. Probable solution: ship the unsigned installer first with a SmartScreen 'run anyway' note, then buy a certificate before a wide launch, because it lets us launch now and spend later. Other options: Buy the certificate before any launch; publish to the Microsoft Store instead.",
+      "source": "Windows release",
+      "status": "blocked",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24T02:02:29+05:30",
+      "notes": [],
+      "links": [
+        {
+          "label": "Decisions page",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "decision"
+    },
+    {
+      "id": "R-077",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "Decision: Dark-only or add a light theme",
+      "detail": "Decision needed. The app looks dark only right now. Should it stay that way or also get a light theme? Probable solution: confirm dark-only for launch, because it is finished and tested, and a light theme means redoing every screen check. Other options: Add a light theme after launch; follow the computer's light or dark setting.",
+      "source": "Frontend theme",
+      "status": "done",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24 14:50:26 IST",
+      "notes": [
+        "2026-12-24: Decided by you: dark-only for launch. No light theme."
+      ],
+      "links": [
+        {
+          "label": "Decisions page",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "decision"
+    },
+    {
+      "id": "R-078",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "Decision: Optimize schedule and 'Optimize suggested' reminder",
+      "detail": "Decision needed. Optimize is a visible action the user starts, and nothing runs silently (already decided in D9). Do you also want a gentle 'Optimize suggested' reminder? Probable solution: send the reminder only through the existing nudge, which is off by default, because it respects the no-silent-work rule. Other options: No reminder at all; a small in-app badge shown only when the app is open.",
+      "source": "D9",
+      "status": "tested",
+      "added": "2026-12-24T02:02:29+05:30",
+      "updated": "2026-12-24 16:18:46 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Approved: reminder only through the existing nudge (off by default).",
+        "2026-12-24: Done: 'Optimize suggested' reminder with an Optimize button shows only when the nudge is on and due (off by default).",
+        "2026-12-24: Re-classified. Built, not yet covered by a UI check for the 'Optimize suggested' banner.",
+        "2026-12-24: Tested: K-11 (banner and Optimize only when on and due; runs only on click) and K-12 (hidden when off or not due)."
+      ],
+      "links": [
+        {
+          "label": "Decisions page",
+          "href": "junk-revamp-decisions.html"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-079",
+      "area": "Testing",
+      "priority": "P1",
+      "title": "Existing UI works with the current backend: type-check clean, no stale or removed commands called",
+      "detail": "TypeScript check of the frontend against the current backend bindings passes with no errors (including the new Plan.skippedProtected field). Every command the UI calls still exists; unknown enum values do not crash it. Nothing in the UI was changed.",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24T12:38:34+05:30",
+      "notes": [],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-080",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "UI change: Friendly message when your protected files block an action",
+      "detail": "Today: If everything you picked is protected, you see a technical error with a code (E_PATH_NOT_ALLOWED). Suggested: Show: \"Everything you picked is protected, so nothing was changed.\" with a button \"Open protected list\". If a file was protected after the preview, show \"Preview again\".",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 15:00:52 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Built: friendly protected-files message, skipped-count line, and counts that match the preview. Typecheck clean for these files; not yet run in the app or e2e."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. Today: preview/apply failures show backend message plus raw code, e.g. '... (E_PATH_NOT_ALLOWED)' in Organize banner, or 'Couldn't complete that' in PlanStatus. No 'Preview again' button (only E_PLAN_STALE/E_NOT_FOUND/retryable), no link to Protected folders, details.skippedUserProtected never read. Recommend: map E_PATH_NOT_ALLOWED to 'Everything you chose is protected' (preview) / 'Something you protected changed since the preview' (apply) with Preview again + 'Review protected folders' (go settings/folders) and list details.skippedUserProtected. Files: fileporter-frontend/src/pages/LivePlan.tsx:114-118, fileporter-frontend/src/pages/LiveCategories.tsx:402,409,576, fileporter-frontend/src/components/clean/CleanupDialog.tsx:247,285,305, fileporter-frontend/src/pages/LiveDuplicates.tsx:53-54",
+      "kind": "code"
+    },
+    {
+      "id": "R-081",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "UI change: Say how many items were left out because you protected them",
+      "detail": "Today: Plan summaries (Organize, Duplicates, clean-ups) do not mention protected items, so counts can look too small. Suggested: Add one line under the summary: \"3 items skipped because you protected them\", linking to the protected list.",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 16:18:46 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Built: friendly protected-files message, skipped-count line, and counts that match the preview. Typecheck clean for these files; not yet run in the app or e2e.",
+        "2026-12-24: Re-classified. Built, no UI check yet for the 'N items skipped' line (the mock for it exists).",
+        "2026-12-24: Tested: checks K-09 (line shown, link opens the list) and K-10 (no line at zero). Found that the Organize-tab version of this line is unreachable (that tab redirects into Scan); the Scan/Duplicates/Storage plan card is where users see it."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. Today nothing reads plan.skippedProtected (grep: only scan summary skippedProtectedCount in LiveScan). Organize/Duplicates/Cleanup say 'N files will move' with no hint some were left out for being protected. Add a note 'N protected files left alone' with link to Settings > Protected folders in PlanCard, Organize confirm line, Cleanup dialog (alongside skippedOnlineOnly). Files: fileporter-frontend/src/pages/LivePlan.tsx, fileporter-frontend/src/pages/LiveCategories.tsx:456-462, fileporter-frontend/src/components/clean/CleanupDialog.tsx:131",
+      "kind": "code"
+    },
+    {
+      "id": "R-082",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "UI change: Counts on Organize and Scan chips can disagree with the preview",
+      "detail": "Today: A chip may say 12 files while the preview now says everything is protected. Suggested: Use the backend count that already excludes protected files; show the protected note when the preview is refused.",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 15:00:52 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Built: friendly protected-files message, skipped-count line, and counts that match the preview. Typecheck clean for these files; not yet run in the app or e2e."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. organizeCounts swallows the rejected categorizePreview (E_PATH_NOT_ALLOWED) so the chip shows no count (acceptable) but tab body then shows the raw error banner. Treat E_PATH_NOT_ALLOWED as count 0 / 'All protected' and render a friendly empty state. Counts otherwise match since chips use the same backend sources (suggestions totals, duplicatesList). Files: fileporter-frontend/src/backend/organizeCounts.ts:24-39",
+      "kind": "code"
+    },
+    {
+      "id": "R-083",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "UI change: Windows wording: one leftover “Trash” label",
+      "detail": "Today: On Windows, personal files now wait in a 7-day holding folder so Undo works. A few texts still say \"Trash\" or \"Rebuildable caches\". Suggested: Follow the mode the backend sends: \"Kept for 7 days. You can undo.\" for the holding folder, \"Moved to Trash\" only for Trash.",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 15:00:53 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Built: wording now follows the mode the backend sends ('Kept for N days. You can undo.' vs 'Moved to <Trash/Recycle Bin>'). One leftover: the progress label 'Moving to the Trash' in LivePlan.tsx is still generic.",
+        "2026-12-24: Updated the two e2e checks (J-04, J-16) that looked for the old 'set aside' wording."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. CleanupDialog uses group.mode and shows 'set aside for N days' for quarantine and 'move to {trashLabel}' for trash, so (c) displays correctly. But RecentNotice/Impact copy and PlanCard flow text hardcode 'Trash'/'Moving to Trash' for junk and leftovers; Impact comment says 'Trash only'. Use quarantine wording when plan modes are quarantine; use capabilities.trashLabel (Recycle Bin). Files: fileporter-frontend/src/components/clean/CleanupDialog.tsx:305-308, fileporter-frontend/src/components/SpaceInsights.tsx:72, fileporter-frontend/src/pages/LiveHistory.tsx:62, fileporter-frontend/src/components/Impact.tsx:49, fileporter-frontend/src/pages/Settings.tsx:145",
+      "kind": "code"
+    },
+    {
+      "id": "R-084",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "UI change: Clearer leftover-app cards",
+      "detail": "Today: The reasons we think an app was uninstalled show as plain text and may be cut off. The new \"looks like a library cache\" and Spotlight notes are not styled. Suggested: Show each reason as a short line with a small tag; make a library cache look different from a real leftover app.",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 16:18:46 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Built: each reason has a small tag (Evidence / Weaker evidence / Library cache); matched by text, not order.",
+        "2026-12-24: Re-classified. Built, no UI check yet for the leftover-app tags.",
+        "2026-12-24: Tested: K-13 (tags, library cache look, weaker-evidence warning)."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. Works: orphanItems puts evidence[0] as the reason and rest as caution, so 'Looks like a library cache...' / 'Spotlight also finds no installed app...' appear. Issue: ordering is not guaranteed, 'Spotlight could not be asked' (weaker evidence) is not styled as a warning, and the caution may be truncated in list. Recommend showing all evidence lines in the detail panel, with a warning tone when Spotlight was unavailable; keep items unselected. Files: fileporter-frontend/src/components/clean/junkData.ts:38-48, fileporter-frontend/src/components/clean/ReviewParts.tsx:119",
+      "kind": "code"
+    },
+    {
+      "id": "R-085",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "UI change: Explain the built-in protected places",
+      "detail": "Today: Some previews return fewer items because system folders (/System, /Library, Keychains, Messages, Mail, Safari…) are always protected. Nothing says so. Suggested: In the protected list show a \"Built in\" note: \"System folders and sensitive Library folders are always protected.\"",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 15:00:52 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Built: static 'Built in' note under the protected list. Typecheck clean; not yet checked in the app."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. Smaller results are shown silently. Protected paths list has no 'built-in' vs user distinction (verify whether protected_paths_list marks defaults); removing a built-in should be blocked/explained. Add a 'Built in' badge and hint 'System folders are always protected'. Files: fileporter-frontend/src/components/settings/ProtectedPaths.tsx:69-71",
+      "kind": "code"
+    },
+    {
+      "id": "R-086",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "UI change: Show “measured 2 hours ago” and a Refresh button",
+      "detail": "Today: Sizes come from a saved index but the screen does not say how fresh they are. Suggested: Show the measured time and the cached flag; Refresh calls the index refresh.",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 16:18:46 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Re-classified. Built, no UI check yet for the Cancel link.",
+        "2026-12-24: Tested: K-14. The test found that Updating… and Cancel only showed during the folder scan, not the junk refresh. Fixed in liveStore/useClean."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. measuredAt and cached are shown ('Measured 3h ago · from the last scan') and Refresh uses junk_index_refresh; fine. Missing: junk_cancel (long refresh cannot be cancelled), junk_optimize and junk_history have no UI or api.ts wrappers. Add Cancel button on refresh, an optional 'Optimize' action and a Clean history list in History; or defer and document as not shipped. Files: fileporter-frontend/src/backend/api.ts:109-111, fileporter-frontend/src/components/clean/liveStore.ts:166-200,285,301, fileporter-frontend/src/components/junk/JunkTidy.tsx:22-35",
+      "kind": "code"
+    },
+    {
+      "id": "R-087",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "UI change: Settings: Add folder / Add file buttons for protected files",
+      "detail": "Today: There is no place to protect a file or folder. The backend is finished. Suggested: A list with Add folder, Add file and Remove. The buttons open the system picker through the backend. Empty state: \"Nothing is protected yet.\"",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 15:00:52 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Built: Add folder / Add file / Remove buttons and the empty state. Typecheck clean; not yet run in the app or e2e."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. ProtectedPaths supports typed path and drag-drop, but no native folder picker button, and api.ts lacks protectedPathsPick. Add 'Choose folder…' button calling protected_paths_pick (gated by hasCommand). Files: fileporter-frontend/src/backend/api.ts:112-114, fileporter-frontend/src/components/settings/ProtectedPaths.tsx:44",
+      "kind": "code"
+    },
+    {
+      "id": "R-088",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "UI change: connect the new clean-up commands to buttons",
+      "detail": "Today: the backend can optimize, stop a run and list past clean-ups, but no button uses these yet. Suggested: add the buttons listed in “UI changes to review”.",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 16:18:46 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Done and tested: History list with Undo, Optimize button (step-by-step result), Cancel/Stop wired into the clean-up dialog and the refresh. 24/24 junk UI checks pass.",
+        "2026-12-24: Re-classified. History and Optimize are tested (K-01, K-02). Stop in the clean-up dialog is not tested yet.",
+        "2026-12-24: Tested: K-15. The test found the 'Stopped. Items already moved can still be undone.' text was never shown. Fixed in CleanupDialog."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. junk_history, junk_optimize, junk_cancel have no wrapper: no junk history list (JunkHistory/JunkOperation, JunkOperationKind cleanup|leftovers|system never rendered), no 'Optimize' (JunkOptimizeResult/Step) and no way to cancel a running junk_apply/scan. History page (LiveHistory.tsx) only shows OperationKind + transfers, so junk cleanups and their undo window/undoUntil/canUndo are invisible except RecentNotice (local-storage only). Files: fileporter-frontend/src/backend/api.ts, fileporter-frontend/src/pages/LiveHistory.tsx, fileporter-frontend/src/components/junk/RecentNotice.tsx",
+      "kind": "code"
+    },
+    {
+      "id": "R-089",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "UI change: connect a few smaller commands",
+      "detail": "Today: a few backend features (scan lists, counts, access prompts) are not connected in the app. Suggested: connect them only when a screen needs them; no visible change now.",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "coded",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 14:50:26 IST",
+      "notes": [
+        "2026-12-24: Approved. Connected the small commands as ready-to-use wrappers in api.ts (categorize_count, suggestions_totals, protected_paths_pick, junk history/optimize/cancel). No visible change; typecheck is clean.",
+        "2026-12-24: Re-classified. Wrappers exist and compile; no screen uses categorize_count / suggestions_totals yet, so they are not exercised."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. scans_list, categorize_count, suggestions_totals, files_list? (files_list present) -> missing: scans_list, categorize_count, suggestions_totals. computer_access_propose/grant/status and open_privacy_settings are not in api.ts but are used elsewhere (ComputerAccess.tsx:22 lists them; verify it calls invoke directly/ via another path). apply_transfer_settings in lib.rs is a helper fn, not a command. Files: fileporter-frontend/src/backend/api.ts, fileporter-frontend/src/components/ComputerAccess.tsx:22",
+      "kind": "code"
+    },
+    {
+      "id": "R-090",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "UI change: Windows wording: “kept for 7 days” instead of “Trash”",
+      "detail": "Today: On Windows, personal files now wait in a 7-day holding folder so Undo works. A few texts still say \"Trash\" or \"Rebuildable caches\". Suggested: Follow the mode the backend sends: \"Kept for 7 days. You can undo.\" for the holding folder, \"Moved to Trash\" only for Trash.",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 15:00:52 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Built: wording now follows the mode the backend sends ('Kept for N days. You can undo.' vs 'Moved to <Trash/Recycle Bin>'). One leftover: the progress label 'Moving to the Trash' in LivePlan.tsx is still generic."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. CleanupDialog.tsx JunkNotes shows 'Rebuildable caches are set aside for N days' whenever any group mode==='quarantine'; with Windows user-data groups (risk 'review') that is wrong. Also junkData.ts:12 handlingFor hardcodes QUARANTINE_DAYS=7 instead of plan.quarantineDays, and ruleItems preselect = risk safe && mode quarantine (OK: review items stay unselected). JunkTidy.tsx:16 and sweepMessage also use hardcoded 7 days. Unknown future mode falls through to 'Runs a cleanup tool. This can't be undone.' (handlingFor:14) - misleading for any new value. Files: fileporter-frontend/src/components/clean/CleanupDialog.tsx:307, fileporter-frontend/src/components/clean/junkData.ts:12, fileporter-frontend/src/components/junk/JunkTidy.tsx:16",
+      "kind": "code"
+    },
+    {
+      "id": "R-091",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "UI change: show the extra notes the backend sends for each junk item",
+      "detail": "Today: notes such as “partly measured” are ignored. Suggested: show them as small grey text under the item.",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 15:00:52 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Built: item notes, 'estimate' size caveat and 'Partly measured' now show in the item's details panel (list rows have no room for them)."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. junkData.ts ruleItems builds caution only from ownerApp/status/minAge; backend's optional item.notes (likely user-data warnings) and sizeBasis (estimate vs exact) are never shown, so user-data groups on Windows get no extra warning. Files: fileporter-frontend/src/components/clean/junkData.ts:22-34",
+      "kind": "code"
+    },
+    {
+      "id": "R-092",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "UI change: update the test mock backend",
+      "detail": "Today: the fake backend used for UI tests does not know the new commands. Suggested: add them so the UI can be tested without the real backend.",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24 15:00:52 IST",
+      "notes": [
+        "2026-12-24: Approved by you. Being built now by a parallel agent.",
+        "2026-12-24: Done: mock backend now serves history, optimize, cancel and the folder/file picker, plus Windows-style review groups and an all-protected error. Not yet used by dedicated tests (see R-094)."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "tech": "Decision needed. e2e/harness.js mocks protected_paths_list/add/remove and junk_index_status/nudge_set only; e2e/junk.mjs JUNK_COMMANDS (line 9) omits junk_history/optimize/cancel/protected_paths_pick, so the ping fixture never advertises them and mock 'quarantine' user-data/review groups and Plan.skippedUserProtected are not covered. Files: fileporter-frontend/e2e/harness.js, fileporter-frontend/e2e/junk.mjs:9",
+      "kind": "code"
+    },
+    {
+      "id": "R-093",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "UI change for your decision: Name clash: scan skippedProtected vs user-protected",
+      "detail": "Decision needed. LiveScan.tsx:458-462 'skippedProtected' (ScanSummary, reasons tcc|permission|unavailable|cloud) is OS-protected folders, unrelated to the new user ProtectedPaths/Plan.skippedProtected; all four reason values are handled, but an unknown reason would produce an empty note box. Files: fileporter-frontend/src/pages/LiveScan.tsx:458",
+      "source": "UI vs backend check (no UI changes made)",
+      "status": "tested",
+      "added": "2026-12-24T12:38:34+05:30",
+      "updated": "2026-12-24T12:39:35+05:30",
+      "notes": [
+        "2026-12-24: Resolved in the backend: the plan field is now Plan.skippedUserProtected (error details key skippedUserProtected), so it no longer clashes with ScanSummary.skippedProtected. The UI does not use either name for plans yet."
+      ],
+      "links": [
+        {
+          "label": "UI recommendation",
+          "href": "ui-recommendation-protected-paths.html"
+        }
+      ],
+      "kind": "code"
+    },
+    {
+      "id": "R-094",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "Progress label still says 'Moving to the Trash' on Windows",
+      "detail": "LivePlan.tsx shows a fixed 'Moving to the Trash' while an action runs; on Windows it should say Recycle Bin. Small wording fix, left over from R-083/R-090.",
+      "source": "UI review",
+      "status": "coded",
+      "added": "2026-12-24 15:00:53 IST",
+      "updated": "2026-12-24 15:43:58 IST",
+      "notes": [
+        "2026-12-24: Fixed: the progress label now says Recycle Bin on Windows (and Trash on Mac).",
+        "2026-12-24: Re-classified. Fixed in code; the progress label is not covered by a check."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-095",
+      "area": "Testing",
+      "priority": "P2",
+      "title": "Add UI checks that use the new mocks",
+      "detail": "The mock backend now has history, optimize, cancel, picker, Windows review groups and the all-protected error, but no check exercises them yet. Add checks for R-078 to R-092.",
+      "source": "UI review",
+      "status": "tested",
+      "added": "2026-12-24 15:00:53 IST",
+      "updated": "2026-12-24 15:44:01 IST",
+      "notes": [
+        "2026-12-24: Done: 8 new checks (K-01 to K-08) cover History and Undo, Optimize, the old-backend case, the folder/file picker, Windows holding-folder wording, Recycle Bin wording, item notes and the all-protected message. Junk UI suite: 32/32. Writing them found one real bug (a raw error code in a Suggestions toast), now fixed."
+      ],
+      "links": [],
+      "kind": "code"
+    },
+    {
+      "id": "R-096",
+      "area": "Testing",
+      "priority": "P1",
+      "title": "After a fresh scan, compare the app's file counts and sizes with the disk",
+      "detail": "Checked 2026-12-24: the junk sizes in the saved index match the disk byte for byte (7 of 7 locations). The folder scans in the app are from 22 Dec and are marked out of date, so they differ from the disk now (Downloads 384,885 files then, 253,012 now). Run a fresh scan in the app and compare again.",
+      "source": "data check",
+      "status": "coded",
+      "added": "2026-12-24 16:19:44 IST",
+      "updated": "2026-12-24 17:39:01 IST",
+      "notes": [
+        "2026-12-24: 2026-12-24 fresh scan of your home folder (done by you in the live app): app says 224,131 files / 27,648 folders; the disk says 225,562 / 27,972 for the same rules (hidden files and ~/Library are skipped by design). Difference about 0.6% / 1.2%, explained by files created since the scan (builds and test runs). Counts match. Byte totals not yet compared."
+      ],
+      "links": [],
+      "kind": "manual"
+    },
+    {
+      "id": "R-097",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "Dependency-folder clean-ups are recorded as 'Duplicates' in the log and History",
+      "detail": "Seen in live testing 2026-12-24: moving a __pycache__ folder to Trash worked, but the operation is stored with kind 'duplicates' (the contract fixture does the same). History may group it under Duplicates. Check how History labels it and decide whether it needs its own kind.",
+      "source": "live test",
+      "status": "open",
+      "added": "2026-12-24 17:43:13 IST",
+      "updated": "2026-12-24 17:43:13 IST",
+      "notes": [],
+      "links": []
+    },
+    {
+      "id": "R-098",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Blocked-items info panel shows app name, location and size (backend lists everything)",
+      "detail": "Checks: M-02",
+      "source": "user testing",
+      "status": "tested",
+      "added": "2026-12-24 18:38:13 IST",
+      "updated": "2026-12-24 18:38:14 IST",
+      "notes": [],
+      "links": []
+    },
+    {
+      "id": "R-099",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Clean-up goes to Trash or to a FilePorter Review folder on the Desktop, never a hidden holding folder",
+      "detail": "Checks: M-01 and Rust tests",
+      "source": "user testing",
+      "status": "tested",
+      "added": "2026-12-24 18:38:14 IST",
+      "updated": "2026-12-24 18:38:14 IST",
+      "notes": [],
+      "links": []
+    },
+    {
+      "id": "R-100",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Three options always shown (Trash / review folder / Zip), then a confirmation",
+      "detail": "Checks: M-01",
+      "source": "user testing",
+      "status": "tested",
+      "added": "2026-12-24 18:38:14 IST",
+      "updated": "2026-12-24 18:38:19 IST",
+      "notes": [],
+      "links": []
+    },
+    {
+      "id": "R-101",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Delete now for items already held in the old holding folder",
+      "detail": "Checks: D-01 to D-03",
+      "source": "user testing",
+      "status": "tested",
+      "added": "2026-12-24 18:38:14 IST",
+      "updated": "2026-12-24 18:38:19 IST",
+      "notes": [],
+      "links": []
+    },
+    {
+      "id": "R-102",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Loading indicators across the app",
+      "detail": "Checks: L-01 to L-04",
+      "source": "user testing",
+      "status": "tested",
+      "added": "2026-12-24 18:38:14 IST",
+      "updated": "2026-12-24 18:38:19 IST",
+      "notes": [],
+      "links": []
+    },
+    {
+      "id": "R-103",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "Apps page: list installed apps and their leftover files, remove to Trash or review folder, undo (macOS)",
+      "detail": "Backend apps_list / apps_preview reuse junk_apply and junk_undo. Tested on the real Applications folder and a real Trash round trip.",
+      "source": "user testing",
+      "status": "tested",
+      "added": "2026-12-24 19:11:13 IST",
+      "updated": "2026-12-24 19:11:16 IST",
+      "notes": [],
+      "links": []
+    },
+    {
+      "id": "R-104",
+      "area": "Frontend",
+      "priority": "P1",
+      "title": "Apps page uses real data on desktop (list, confirm, remove, undo)",
+      "detail": "Checks: e2e/apps.mjs A-01 to A-17 (mock backend)",
+      "source": "user testing",
+      "status": "tested",
+      "added": "2026-12-24 19:11:13 IST",
+      "updated": "2026-12-24 19:11:16 IST",
+      "notes": [],
+      "links": []
+    },
+    {
+      "id": "R-105",
+      "area": "Backend",
+      "priority": "P1",
+      "title": "Windows: list and remove installed apps",
+      "detail": "Not built. Needs the registry list and the official uninstaller, and a Windows machine to test. The page says it is not supported there.",
+      "source": "user testing",
+      "status": "open",
+      "added": "2026-12-24 19:11:13 IST",
+      "updated": "2026-12-24 19:26:15 IST",
+      "notes": [
+        "2026-12-24: TODO (your call, later): list installed apps from the Windows registry (Uninstall keys), their icons, and remove them by running each app's own uninstaller plus leftover files in AppData/ProgramData, with undo where possible. Needs a Windows machine to test. The page says 'not supported' there until then."
+      ],
+      "links": []
+    },
+    {
+      "id": "R-106",
+      "area": "Backend",
+      "priority": "P2",
+      "title": "Startup items (what opens at login) have no backend; the Startup tab is hidden on desktop",
+      "detail": "",
+      "source": "user testing",
+      "status": "open",
+      "added": "2026-12-24 19:11:13 IST",
+      "updated": "2026-12-24 19:11:13 IST",
+      "notes": [],
+      "links": []
+    },
+    {
+      "id": "R-107",
+      "area": "Frontend",
+      "priority": "P2",
+      "title": "Apps page shows the real app icons (backend apps_icons, letter tile as fallback)",
+      "detail": "Checks: A-18, A-19; icon conversion tested on a real icns",
+      "source": "user testing",
+      "status": "tested",
+      "added": "2026-12-24 19:24:41 IST",
+      "updated": "2026-12-24 19:24:45 IST",
+      "notes": [],
+      "links": []
+    }
+  ]
+}

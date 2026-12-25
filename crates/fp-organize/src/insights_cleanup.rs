@@ -27,11 +27,7 @@ fn cleanup_ids() -> &'static [&'static str] {
     {
         &["user-temp", "directx-shader-cache"]
     }
-    #[cfg(target_os = "linux")]
-    {
-        &["user-caches", "legacy-thumbnail-cache"]
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         &[]
     }
@@ -266,9 +262,7 @@ mod tests {
         );
         #[cfg(target_os = "windows")]
         assert_eq!(cleanup_ids(), &["user-temp", "directx-shader-cache"]);
-        #[cfg(target_os = "linux")]
-        assert_eq!(cleanup_ids(), &["user-caches", "legacy-thumbnail-cache"]);
-        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         assert!(cleanup_ids().is_empty());
     }
 

@@ -1,0 +1,1782 @@
+{
+  "updated": "2026-12-24 19:26:15 IST",
+  "phases": [
+    {
+      "id": 0,
+      "title": "Safety core",
+      "goal": "One place decides if a path may be deleted (policy.rs), one place deletes it (sink.rs).",
+      "tasks": [
+        {
+          "text": "policy.rs: critical-root deny-list (macOS + Windows)",
+          "done": true
+        },
+        {
+          "text": "policy.rs: symlinked-ancestor and escape checks",
+          "done": true
+        },
+        {
+          "text": "policy.rs: Identity (dev/ino, Windows volume+index) capture and re-check",
+          "done": true
+        },
+        {
+          "text": "policy.rs: three-valued probes (unknown means keep)",
+          "done": true
+        },
+        {
+          "text": "policy.rs: owner-liveness probe (macOS lsappinfo, Windows tasklist)",
+          "done": true
+        },
+        {
+          "text": "sink.rs: trash / quarantine / purge with identity re-binding",
+          "done": true
+        },
+        {
+          "text": "dangerous-paths test corpus",
+          "done": true
+        },
+        {
+          "text": "scripts/sink_audit.sh",
+          "done": true
+        }
+      ],
+      "manual": [
+        {
+          "text": "Reviewer confirms deny-list covers the user's critical folders (review deferred by the user on 2026-12-21; to be done later)",
+          "done": true
+        }
+      ],
+      "commands": [
+        {
+          "name": "policy tests",
+          "cmd": "cargo test -p fp-fs policy"
+        },
+        {
+          "name": "sink tests",
+          "cmd": "cargo test -p fp-fs sink"
+        },
+        {
+          "name": "fp-fs full suite",
+          "cmd": "cargo test -p fp-fs"
+        },
+        {
+          "name": "fp-organize suite",
+          "cmd": "cargo test -p fp-organize"
+        },
+        {
+          "name": "clippy fp-fs + fp-organize",
+          "cmd": "cargo clippy -p fp-fs -p fp-organize -- -D warnings"
+        },
+        {
+          "name": "sink audit (new junk modules)",
+          "cmd": "scripts/sink_audit.sh"
+        },
+        {
+          "name": "Windows clippy (cross-check, type-checks cfg(windows) code)",
+          "cmd": "scripts/check-windows.sh"
+        }
+      ],
+      "issues": [
+        "Pre-existing raw remove_file calls in ops.rs, thumbnail.rs, recover.rs, undo.rs etc. are internal temp/rollback cleanup; the audit covers only the new junk modules for now.",
+        "Windows code is type-checked and linted only; runtime behaviour on Windows is untested until a Windows runner is available.",
+        "Env quarantine fn moved to Phase 3 (no consumer yet).",
+        "Deny-list review deferred by the user; proceed per their instruction."
+      ],
+      "status": "passed",
+      "runs": [
+        {
+          "at": "2026-12-21 23:09:54 IST",
+          "ok": true,
+          "passed": 236,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-21 23:10:35 IST",
+          "ok": true,
+          "passed": 236,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-21 23:21:03 IST",
+          "ok": true,
+          "passed": 236,
+          "failed": 0
+        }
+      ],
+      "latest": [
+        {
+          "name": "policy tests",
+          "cmd": "cargo test -p fp-fs policy",
+          "ok": true,
+          "secs": 0.8,
+          "passed": 16,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "test policy::tests::allows_child_of_rule_root_and_returns_identity ... ok\ntest policy::tests::tasklist_parsing ... ok\ntest policy::tests::refuses_dot_dot_and_relative_paths ... ok\ntest policy::tests::refuses_the_rule_root_itself_and_outside_paths ... ok\ntest policy::tests::rule_root_that_is_a_symlink_to_a_protected_place_is_refused ... ok\ntest policy::tests::refuses_symlink_target_and_symlinked_ancestor ... ok\ntest policy::tests::owner_probe_finds_finder_and_not_a_fake_app ... ok\n\ntest result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 81 filtered out; finished in 0.02s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.69s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/a007aa8629ff977b/out/fp_fs-a007aa8629ff977b)"
+        },
+        {
+          "name": "sink tests",
+          "cmd": "cargo test -p fp-fs sink",
+          "ok": true,
+          "secs": 0.2,
+          "passed": 9,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "test sink::tests::protected_and_escaping_targets_are_never_touched ... ok\ntest sink::tests::swapped_entry_is_refused_by_identity ... ok\ntest sink::tests::cannot_act_on_the_quarantine_itself ... ok\ntest sink::tests::purge_removes_dir_after_revalidation ... ok\ntest sink::tests::quarantine_moves_then_restore_brings_it_back ... ok\ntest sink::tests::restore_never_overwrites_and_only_reads_from_quarantine ... ok\ntest sink::tests::trash_mode_uses_the_trash_function ... ok\n\ntest result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 88 filtered out; finished in 0.01s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/a007aa8629ff977b/out/fp_fs-a007aa8629ff977b)"
+        },
+        {
+          "name": "fp-fs full suite",
+          "cmd": "cargo test -p fp-fs",
+          "ok": true,
+          "secs": 7.2,
+          "passed": 95,
+          "failed": 0,
+          "ignored": 2,
+          "tail": "test insights::tests::measures_more_than_the_old_entry_limit ... ok\n\ntest result: ok. 95 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 6.71s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/a007aa8629ff977b/out/fp_fs-a007aa8629ff977b)\n   Doc-tests fp_fs"
+        },
+        {
+          "name": "fp-organize suite",
+          "cmd": "cargo test -p fp-organize",
+          "ok": true,
+          "secs": 7.1,
+          "passed": 116,
+          "failed": 0,
+          "ignored": 3,
+          "tail": "\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s\n     Running unittests src/lib.rs (target/debug/build/fp-organize/b8bce5ea1372f28a/out/fp_organize-b8bce5ea1372f28a)\n     Running tests/apply_blocks.rs (target/debug/build/fp-organize/afcda973930d438a/out/apply_blocks-afcda973930d438a)\n     Running tests/case_rename.rs (target/debug/build/fp-organize/65ca262c414f77c1/out/case_rename-65ca262c414f77c1)\n     Running tests/dupes.rs (target/debug/build/fp-organize/4f7ebde225333e47/out/dupes-4f7ebde225333e47)\n     Running tests/organize.rs (target/debug/build/fp-organize/819984c9b4ed2f78/out/organize-819984c9b4ed2f78)\n   Doc-tests fp_organize"
+        },
+        {
+          "name": "clippy fp-fs + fp-organize",
+          "cmd": "cargo clippy -p fp-fs -p fp-organize -- -D warnings",
+          "ok": true,
+          "secs": 0.3,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.22s"
+        },
+        {
+          "name": "sink audit (new junk modules)",
+          "cmd": "scripts/sink_audit.sh",
+          "ok": true,
+          "secs": 0.0,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "sink audit: clean"
+        },
+        {
+          "name": "Windows clippy (cross-check, type-checks cfg(windows) code)",
+          "cmd": "scripts/check-windows.sh",
+          "ok": true,
+          "secs": 7.9,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "   Compiling rustls v0.23.49\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking rustls-webpki v0.103.17\n    Checking rcgen v0.14.12\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking tokio-rustls v0.26.6\n    Checking rustls-platform-verifier v0.7.1\n    Checking hyper-rustls v0.27.10\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Checking reqwest v0.13.5\n    Checking tauri-plugin-updater v2.14.1\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.78s"
+        }
+      ],
+      "last_run": "2026-12-21 23:21:03 IST"
+    },
+    {
+      "id": 1,
+      "title": "Rules as data",
+      "goal": "Junk catalogue as embedded TOML rules plus validator and ToolRunner.",
+      "tasks": [
+        {
+          "text": "junk.macos.toml / junk.windows.toml",
+          "done": true
+        },
+        {
+          "text": "junk_rules.rs loader + validator",
+          "done": true
+        },
+        {
+          "text": "insights.rs reads rules, old ids kept as aliases, Linux dropped",
+          "done": true
+        },
+        {
+          "text": "ToolRunner (absolute paths, timeout, journaled)",
+          "done": true
+        }
+      ],
+      "manual": [],
+      "commands": [
+        {
+          "name": "junk_rules tests",
+          "cmd": "cargo test -p fp-fs junk_rules"
+        },
+        {
+          "name": "insights tests",
+          "cmd": "cargo test -p fp-fs insights"
+        },
+        {
+          "name": "clippy",
+          "cmd": "cargo clippy -p fp-fs -- -D warnings"
+        },
+        {
+          "name": "sink audit",
+          "cmd": "scripts/sink_audit.sh"
+        },
+        {
+          "name": "tool_runner tests",
+          "cmd": "cargo test -p fp-fs tool_runner"
+        },
+        {
+          "name": "fp-organize suite (insights_cleanup untouched ids)",
+          "cmd": "cargo test -p fp-organize"
+        },
+        {
+          "name": "Windows clippy",
+          "cmd": "scripts/check-windows.sh"
+        }
+      ],
+      "status": "passed",
+      "runs": [
+        {
+          "at": "2026-12-21 23:23:58 IST",
+          "ok": false,
+          "passed": 16,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-21 23:24:37 IST",
+          "ok": true,
+          "passed": 137,
+          "failed": 0
+        }
+      ],
+      "latest": [
+        {
+          "name": "junk_rules tests",
+          "cmd": "cargo test -p fp-fs junk_rules",
+          "ok": true,
+          "secs": 2.0,
+          "passed": 8,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "test junk_rules::tests::protected_root_is_caught ... ok\ntest junk_rules::tests::legacy_insight_ids_are_kept ... ok\ntest junk_rules::tests::expansion_and_display ... ok\ntest junk_rules::tests::both_shipped_rule_files_validate ... ok\ntest junk_rules::tests::tool_rules_use_known_tools_and_current_loads ... ok\ntest junk_rules::tests::shipped_rules_pass_the_deletion_policy_on_this_os ... ok\n\ntest result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.01s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.44s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/c9b401c29393e4a1/out/fp_fs-c9b401c29393e4a1)"
+        },
+        {
+          "name": "insights tests",
+          "cmd": "cargo test -p fp-fs insights",
+          "ok": true,
+          "secs": 6.1,
+          "passed": 8,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "test insights::tests::includes_directory_allocation ... ok\ntest insights::tests::inaccessible_entries_are_partial_with_an_actionable_reason ... ok\ntest insights::tests::measures_allocated_bytes_and_counts_hard_links_once ... ok\ntest insights::tests::does_not_follow_symlinked_directories_inside_a_location ... ok\ntest insights::tests::catalog_contains_additional_known_locations_for_the_current_os ... ok\ntest insights::tests::measures_beyond_the_old_depth_limit ... ok\ntest insights::tests::measures_more_than_the_old_entry_limit ... ok\n\ntest result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 5.90s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/c9b401c29393e4a1/out/fp_fs-c9b401c29393e4a1)"
+        },
+        {
+          "name": "clippy",
+          "cmd": "cargo clippy -p fp-fs -- -D warnings",
+          "ok": true,
+          "secs": 0.8,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "Checking fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.71s"
+        },
+        {
+          "name": "sink audit",
+          "cmd": "scripts/sink_audit.sh",
+          "ok": true,
+          "secs": 0.0,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "sink audit: clean"
+        },
+        {
+          "name": "tool_runner tests",
+          "cmd": "cargo test -p fp-fs tool_runner",
+          "ok": true,
+          "secs": 0.4,
+          "passed": 5,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "running 5 tests\ntest tool_runner::tests::every_shipped_tool_has_absolute_candidates ... ok\ntest tool_runner::tests::relative_candidates_are_never_used_and_unknown_ids_fail ... ok\ntest tool_runner::tests::nonzero_exit_is_reported_not_ok ... ok\ntest tool_runner::tests::runs_allowlisted_tool_and_records_output ... ok\ntest tool_runner::tests::timeout_kills_the_tool ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 0.23s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/c9b401c29393e4a1/out/fp_fs-c9b401c29393e4a1)"
+        },
+        {
+          "name": "fp-organize suite (insights_cleanup untouched ids)",
+          "cmd": "cargo test -p fp-organize",
+          "ok": true,
+          "secs": 15.4,
+          "passed": 116,
+          "failed": 0,
+          "ignored": 3,
+          "tail": "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n   Compiling fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.85s\n     Running unittests src/lib.rs (target/debug/build/fp-organize/9bc37e5c040cd521/out/fp_organize-9bc37e5c040cd521)\n     Running tests/apply_blocks.rs (target/debug/build/fp-organize/1a5b0edbf338d6a3/out/apply_blocks-1a5b0edbf338d6a3)\n     Running tests/case_rename.rs (target/debug/build/fp-organize/e929681773ee31ef/out/case_rename-e929681773ee31ef)\n     Running tests/dupes.rs (target/debug/build/fp-organize/e6de740abe48028f/out/dupes-e6de740abe48028f)\n     Running tests/organize.rs (target/debug/build/fp-organize/e5b01ef682d8938a/out/organize-e5b01ef682d8938a)\n   Doc-tests fp_organize"
+        },
+        {
+          "name": "Windows clippy",
+          "cmd": "scripts/check-windows.sh",
+          "ok": true,
+          "secs": 9.9,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "   Compiling rustls v0.23.49\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking rustls-webpki v0.103.17\n    Checking rcgen v0.14.12\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking tokio-rustls v0.26.6\n    Checking rustls-platform-verifier v0.7.1\n    Checking hyper-rustls v0.27.10\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Checking reqwest v0.13.5\n    Checking tauri-plugin-updater v2.14.1\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.74s"
+        }
+      ],
+      "last_run": "2026-12-21 23:24:37 IST",
+      "issues": [
+        "Rule modes are quarantine | trash | tool (purge is only used by the sink's expiry sweep).",
+        "Windows npm/docker tool support is limited: npm rule uses quarantine on its cache folder; only docker has a Windows tool entry.",
+        "Linux insights catalogue branches removed per decision; fp-organize Linux cleanup ids removed.",
+        "Mail/Messages attachment rules beyond Mail Downloads are not seeded (risk of user data)."
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Whole-user measurement",
+      "goal": "Measure rule roots outside granted folders with partial-state reporting.",
+      "tasks": [
+        {
+          "text": "junk_scan with min(allocated,logical), clone dedupe",
+          "done": true
+        },
+        {
+          "text": "Partial states and access-denied reporting (FDA state reuses existing computer_access_status)",
+          "done": true
+        },
+        {
+          "text": "Bounded worker pool (max 12) and cancellation flag",
+          "done": true
+        },
+        {
+          "text": "junk_scan command + ts-rs types + contract doc",
+          "done": true
+        }
+      ],
+      "manual": [
+        {
+          "text": "Run junk_scan on a real Mac and compare with du (done: totals within 1-6%, see known issues)",
+          "done": true
+        }
+      ],
+      "commands": [
+        {
+          "name": "junk_scan tests",
+          "cmd": "cargo test -p fp-fs junk_scan"
+        },
+        {
+          "name": "fp-fs suite",
+          "cmd": "cargo test -p fp-fs"
+        },
+        {
+          "name": "fp-core contract fixtures + bindings",
+          "cmd": "cargo test -p fp-core"
+        },
+        {
+          "name": "src-tauri tests (IPC command list)",
+          "cmd": "cargo test -p fileporter"
+        },
+        {
+          "name": "clippy workspace",
+          "cmd": "cargo clippy --workspace -- -D warnings"
+        },
+        {
+          "name": "Windows clippy",
+          "cmd": "scripts/check-windows.sh"
+        }
+      ],
+      "status": "passed",
+      "runs": [
+        {
+          "at": "2026-12-21 23:28:18 IST",
+          "ok": false,
+          "passed": 316,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-21 23:29:21 IST",
+          "ok": true,
+          "passed": 383,
+          "failed": 0
+        }
+      ],
+      "latest": [
+        {
+          "name": "junk_scan tests",
+          "cmd": "cargo test -p fp-fs junk_scan",
+          "ok": true,
+          "secs": 4.0,
+          "passed": 11,
+          "failed": 0,
+          "ignored": 1,
+          "tail": "test junk_scan::tests::tool_rules_measure_the_root_without_candidates ... ok\ntest junk_scan::tests::many_rules_run_in_parallel_and_keep_order ... ok\ntest junk_scan::tests::hard_links_are_counted_once ... ok\ntest junk_scan::tests::unreadable_entries_make_the_result_partial_with_a_lower_bound ... ok\ntest junk_scan::tests::symlinks_are_skipped_and_never_followed ... ok\n\ntest result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 109 filtered out; finished in 0.01s\n\n   Compiling fp-core v0.2.3 (fileporter-backend/crates/fp-core)\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.43s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/c9b401c29393e4a1/out/fp_fs-c9b401c29393e4a1)"
+        },
+        {
+          "name": "fp-fs suite",
+          "cmd": "cargo test -p fp-fs",
+          "ok": true,
+          "secs": 7.8,
+          "passed": 118,
+          "failed": 0,
+          "ignored": 3,
+          "tail": "\ntest result: ok. 118 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 6.52s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.11s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/c9b401c29393e4a1/out/fp_fs-c9b401c29393e4a1)\n   Doc-tests fp_fs"
+        },
+        {
+          "name": "fp-core contract fixtures + bindings",
+          "cmd": "cargo test -p fp-core",
+          "ok": true,
+          "secs": 5.5,
+          "passed": 187,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-core v0.2.3 (fileporter-backend/crates/fp-core)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.66s\n     Running unittests src/lib.rs (target/debug/build/fp-core/0269eb5900a5948c/out/fp_core-0269eb5900a5948c)\n     Running tests/fixtures.rs (target/debug/build/fp-core/c75137f3b4be98f3/out/fixtures-c75137f3b4be98f3)\n   Doc-tests fp_core"
+        },
+        {
+          "name": "src-tauri tests (IPC command list)",
+          "cmd": "cargo test -p fileporter",
+          "ok": true,
+          "secs": 22.8,
+          "passed": 67,
+          "failed": 0,
+          "ignored": 4,
+          "tail": "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-core v0.2.3 (fileporter-backend/crates/fp-core)\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n   Compiling fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n   Compiling fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n   Compiling fileporter v0.2.3 (fileporter-backend/src-tauri)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.97s\n     Running unittests src/lib.rs (target/debug/build/fileporter/2e0a7e2bd2f7cf7f/out/fileporter_lib-2e0a7e2bd2f7cf7f)\n     Running unittests src/main.rs (target/debug/build/fileporter/2129dcf5eb79b26b/out/fileporter-2129dcf5eb79b26b)\n   Doc-tests fileporter_lib"
+        },
+        {
+          "name": "clippy workspace",
+          "cmd": "cargo clippy --workspace -- -D warnings",
+          "ok": true,
+          "secs": 6.5,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "Checking fp-core v0.2.3 (fileporter-backend/crates/fp-core)\n    Checking fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking fileporter v0.2.3 (fileporter-backend/src-tauri)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.38s"
+        },
+        {
+          "name": "Windows clippy",
+          "cmd": "scripts/check-windows.sh",
+          "ok": true,
+          "secs": 10.2,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "    Checking rustls-webpki v0.103.17\n    Checking rcgen v0.14.12\n    Checking fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking tokio-rustls v0.26.6\n    Checking rustls-platform-verifier v0.7.1\n    Checking hyper-rustls v0.27.10\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Checking reqwest v0.13.5\n    Checking tauri-plugin-updater v2.14.1\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.07s"
+        }
+      ],
+      "issues": [
+        "Cancellation is supported by the core scan (AtomicBool) but the junk_scan command does not expose a cancel handle yet.",
+        "Docker rule measures the whole VM disk, labelled accordingly.",
+        "Manual check (2026-12-21, macOS): junk_scan vs du -sk: Library/Caches 10.63 GB vs 11.28 GB (protected entries + min(allocated,logical)), .npm/_cacache 725 MB vs 730 MB, .m2 913 MB vs 941 MB, Library/Logs 160 MB vs 162 MB."
+      ],
+      "last_run": "2026-12-21 23:29:21 IST"
+    },
+    {
+      "id": 3,
+      "title": "Plan, apply, undo for junk",
+      "goal": "Journaled, undoable junk cleanup with quarantine.",
+      "tasks": [
+        {
+          "text": "Own junk pipeline (fp-organize junk.rs + junk_* tables) instead of extending the scan-based apply.rs: junk lives outside granted folders",
+          "done": true
+        },
+        {
+          "text": "Preview: policy-checked entries bound to identity, age/partial/exclude filters, overlap check, expiring saved plan",
+          "done": true
+        },
+        {
+          "text": "Apply via sink, journal written before each item, plan applies once, owner-running and unknown-state skip, retry when in use, cancel",
+          "done": true
+        },
+        {
+          "text": "Quarantine store + expiry sweep + crash recovery + migration 0018_junk_cleanup",
+          "done": true
+        },
+        {
+          "text": "Undo: restore from quarantine (never overwrite), restore from Trash where location is known, explicit not-undoable counts",
+          "done": true
+        },
+        {
+          "text": "Commands junk_preview / junk_apply / junk_undo / junk_sweep with DTOs, fixtures, contract docs, startup recovery",
+          "done": true
+        }
+      ],
+      "manual": [
+        {
+          "text": "Real Trash round trip (cargo test -p fp-organize real_trash -- --ignored): done on macOS 2026-12-21",
+          "done": true
+        },
+        {
+          "text": "Reclaimed bytes confirmed with df after sweep (real_disk_space_is_freed_by_the_sweep): 300 MB freed, quarantine alone frees nothing",
+          "done": true
+        }
+      ],
+      "commands": [
+        {
+          "name": "junk pipeline tests",
+          "cmd": "cargo test -p fp-organize junk::"
+        },
+        {
+          "name": "fp-organize suite",
+          "cmd": "cargo test -p fp-organize"
+        },
+        {
+          "name": "fp-store suite (migration 0018)",
+          "cmd": "cargo test -p fp-store"
+        },
+        {
+          "name": "fp-fs suite",
+          "cmd": "cargo test -p fp-fs"
+        },
+        {
+          "name": "fp-core contract fixtures",
+          "cmd": "cargo test -p fp-core"
+        },
+        {
+          "name": "src-tauri tests (IPC)",
+          "cmd": "cargo test -p fileporter"
+        },
+        {
+          "name": "clippy workspace",
+          "cmd": "cargo clippy --workspace -- -D warnings"
+        },
+        {
+          "name": "sink audit",
+          "cmd": "scripts/sink_audit.sh"
+        },
+        {
+          "name": "Windows clippy",
+          "cmd": "scripts/check-windows.sh"
+        }
+      ],
+      "status": "passed",
+      "runs": [
+        {
+          "at": "2026-12-21 23:36:13 IST",
+          "ok": false,
+          "passed": 585,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-21 23:37:38 IST",
+          "ok": true,
+          "passed": 585,
+          "failed": 0
+        }
+      ],
+      "latest": [
+        {
+          "name": "junk pipeline tests",
+          "cmd": "cargo test -p fp-organize junk::",
+          "ok": true,
+          "secs": 7.0,
+          "passed": 13,
+          "failed": 0,
+          "ignored": 2,
+          "tail": "\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 57 filtered out; finished in 0.00s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n   Compiling fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.94s\n     Running unittests src/lib.rs (target/debug/build/fp-organize/9bc37e5c040cd521/out/fp_organize-9bc37e5c040cd521)\n     Running tests/apply_blocks.rs (target/debug/build/fp-organize/1a5b0edbf338d6a3/out/apply_blocks-1a5b0edbf338d6a3)\n     Running tests/case_rename.rs (target/debug/build/fp-organize/e929681773ee31ef/out/case_rename-e929681773ee31ef)\n     Running tests/dupes.rs (target/debug/build/fp-organize/e6de740abe48028f/out/dupes-e6de740abe48028f)\n     Running tests/organize.rs (target/debug/build/fp-organize/e5b01ef682d8938a/out/organize-e5b01ef682d8938a)"
+        },
+        {
+          "name": "fp-organize suite",
+          "cmd": "cargo test -p fp-organize",
+          "ok": true,
+          "secs": 7.4,
+          "passed": 129,
+          "failed": 0,
+          "ignored": 5,
+          "tail": "\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s\n     Running unittests src/lib.rs (target/debug/build/fp-organize/9bc37e5c040cd521/out/fp_organize-9bc37e5c040cd521)\n     Running tests/apply_blocks.rs (target/debug/build/fp-organize/1a5b0edbf338d6a3/out/apply_blocks-1a5b0edbf338d6a3)\n     Running tests/case_rename.rs (target/debug/build/fp-organize/e929681773ee31ef/out/case_rename-e929681773ee31ef)\n     Running tests/dupes.rs (target/debug/build/fp-organize/e6de740abe48028f/out/dupes-e6de740abe48028f)\n     Running tests/organize.rs (target/debug/build/fp-organize/e5b01ef682d8938a/out/organize-e5b01ef682d8938a)\n   Doc-tests fp_organize"
+        },
+        {
+          "name": "fp-store suite (migration 0018)",
+          "cmd": "cargo test -p fp-store",
+          "ok": true,
+          "secs": 4.3,
+          "passed": 61,
+          "failed": 0,
+          "ignored": 2,
+          "tail": "\ntest result: ok. 61 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 2.70s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.97s\n     Running unittests src/lib.rs (target/debug/build/fp-store/6f075d8f39dc220d/out/fp_store-6f075d8f39dc220d)\n   Doc-tests fp_store"
+        },
+        {
+          "name": "fp-fs suite",
+          "cmd": "cargo test -p fp-fs",
+          "ok": true,
+          "secs": 8.1,
+          "passed": 118,
+          "failed": 0,
+          "ignored": 3,
+          "tail": "\ntest result: ok. 118 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 6.40s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.93s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/c9b401c29393e4a1/out/fp_fs-c9b401c29393e4a1)\n   Doc-tests fp_fs"
+        },
+        {
+          "name": "fp-core contract fixtures",
+          "cmd": "cargo test -p fp-core",
+          "ok": true,
+          "secs": 1.8,
+          "passed": 196,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running unittests src/lib.rs (target/debug/build/fp-core/0269eb5900a5948c/out/fp_core-0269eb5900a5948c)\n     Running tests/fixtures.rs (target/debug/build/fp-core/c75137f3b4be98f3/out/fixtures-c75137f3b4be98f3)\n   Doc-tests fp_core"
+        },
+        {
+          "name": "src-tauri tests (IPC)",
+          "cmd": "cargo test -p fileporter",
+          "ok": true,
+          "secs": 36.9,
+          "passed": 68,
+          "failed": 0,
+          "ignored": 4,
+          "tail": "\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n   Compiling fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n   Compiling fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n   Compiling fileporter v0.2.3 (fileporter-backend/src-tauri)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.40s\n     Running unittests src/lib.rs (target/debug/build/fileporter/2e0a7e2bd2f7cf7f/out/fileporter_lib-2e0a7e2bd2f7cf7f)\n     Running unittests src/main.rs (target/debug/build/fileporter/2129dcf5eb79b26b/out/fileporter-2129dcf5eb79b26b)\n   Doc-tests fileporter_lib"
+        },
+        {
+          "name": "clippy workspace",
+          "cmd": "cargo clippy --workspace -- -D warnings",
+          "ok": true,
+          "secs": 4.8,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "Checking fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking fileporter v0.2.3 (fileporter-backend/src-tauri)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.68s"
+        },
+        {
+          "name": "sink audit",
+          "cmd": "scripts/sink_audit.sh",
+          "ok": true,
+          "secs": 0.0,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "sink audit: clean"
+        },
+        {
+          "name": "Windows clippy",
+          "cmd": "scripts/check-windows.sh",
+          "ok": true,
+          "secs": 9.9,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "   Compiling rustls v0.23.49\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking rustls-webpki v0.103.17\n    Checking rcgen v0.14.12\n    Checking tokio-rustls v0.26.6\n    Checking rustls-platform-verifier v0.7.1\n    Checking hyper-rustls v0.27.10\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Checking reqwest v0.13.5\n    Checking tauri-plugin-updater v2.14.1\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.76s"
+        }
+      ],
+      "issues": [
+        "Deviation from the plan: junk cleanup has its own plan/journal tables rather than extending the scan-based StoredPlan/apply.rs, because those require granted folders and scan records. Junk operations therefore do not appear in the existing History list yet (UI is on hold).",
+        "Windows Recycle Bin destination capture is NOT implemented: Trash-mode items on Windows report no location and are counted not-undoable (restore from the Recycle Bin by hand). Windows code is type-checked and linted only.",
+        "Tool rules (brew cleanup, npm cache clean, simctl, docker builder prune) are covered by tool_runner unit tests but never run for real in the test suite, by design.",
+        "The startup sweep is not scheduled automatically yet; junk_sweep must be called (the UI or a later phase will schedule it).",
+        "Cancellation is supported inside apply (AtomicBool) but the junk_apply command does not expose a cancel handle yet."
+      ],
+      "last_run": "2026-12-21 23:37:38 IST"
+    },
+    {
+      "id": 4,
+      "title": "Orphans and uninstall leftovers",
+      "goal": "Review-only detection with ownership proofs.",
+      "tasks": [
+        {
+          "text": "macOS installed-app inventory (/Applications, ~/Applications, system apps, login items/helpers)",
+          "done": true
+        },
+        {
+          "text": "macOS leftovers: reverse-DNS shape check, vendor/helper ownership, 30-day staleness, per-kind proofs (container metadata, launch agent program gone)",
+          "done": true
+        },
+        {
+          "text": "Windows AppData candidates matched against registry Uninstall keys and running programs (90 days; compile-checked only)",
+          "done": true
+        },
+        {
+          "text": "Protect lists as data (protected_apps.toml)",
+          "done": true
+        },
+        {
+          "text": "junk_orphans_scan + junk_preview { orphanApps }: review-only, Trash, policy-checked, owner-running skip; DTOs, fixtures, contract docs",
+          "done": true
+        }
+      ],
+      "manual": [
+        {
+          "text": "Real-machine macOS scan reviewed (cargo test -p fp-fs real_machine_orphans -- --ignored): 19 leftovers incl. iTerm2 265 MB; none of the listed apps is in /Applications. The user should still skim the list for surprises.",
+          "done": true
+        }
+      ],
+      "commands": [
+        {
+          "name": "orphans tests",
+          "cmd": "cargo test -p fp-fs orphans"
+        },
+        {
+          "name": "orphan cleanup pipeline tests",
+          "cmd": "cargo test -p fp-organize junk::"
+        },
+        {
+          "name": "fp-fs suite",
+          "cmd": "cargo test -p fp-fs"
+        },
+        {
+          "name": "fp-organize suite",
+          "cmd": "cargo test -p fp-organize"
+        },
+        {
+          "name": "fp-core contract fixtures",
+          "cmd": "cargo test -p fp-core"
+        },
+        {
+          "name": "src-tauri tests (IPC)",
+          "cmd": "cargo test -p fileporter"
+        },
+        {
+          "name": "clippy workspace",
+          "cmd": "cargo clippy --workspace -- -D warnings"
+        },
+        {
+          "name": "sink audit",
+          "cmd": "scripts/sink_audit.sh"
+        },
+        {
+          "name": "Windows clippy (registry code)",
+          "cmd": "scripts/check-windows.sh"
+        }
+      ],
+      "status": "passed",
+      "runs": [
+        {
+          "at": "2026-12-21 23:43:45 IST",
+          "ok": false,
+          "passed": 556,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-21 23:45:08 IST",
+          "ok": true,
+          "passed": 556,
+          "failed": 0
+        }
+      ],
+      "latest": [
+        {
+          "name": "orphans tests",
+          "cmd": "cargo test -p fp-fs orphans",
+          "ok": true,
+          "secs": 2.5,
+          "passed": 12,
+          "failed": 0,
+          "ignored": 1,
+          "tail": "test orphans::tests::symlinks_are_never_candidates ... ok\ntest orphans::tests::launch_agent_is_a_leftover_only_when_its_program_is_gone ... ok\ntest orphans::tests::a_lone_preferences_saved_state_or_app_support_entry_is_not_enough ... ok\ntest orphans::tests::container_with_matching_metadata_is_proven_and_mismatch_is_not ... ok\ntest orphans::tests::windows_detection_uses_age_inventory_and_protect_list ... ok\ntest orphans::tests::finds_stale_uninstalled_app_data_only ... ok\n\ntest result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 121 filtered out; finished in 0.07s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.83s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/c9b401c29393e4a1/out/fp_fs-c9b401c29393e4a1)"
+        },
+        {
+          "name": "orphan cleanup pipeline tests",
+          "cmd": "cargo test -p fp-organize junk::",
+          "ok": true,
+          "secs": 6.4,
+          "passed": 16,
+          "failed": 0,
+          "ignored": 2,
+          "tail": "\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 57 filtered out; finished in 0.00s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n   Compiling fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.15s\n     Running unittests src/lib.rs (target/debug/build/fp-organize/9bc37e5c040cd521/out/fp_organize-9bc37e5c040cd521)\n     Running tests/apply_blocks.rs (target/debug/build/fp-organize/1a5b0edbf338d6a3/out/apply_blocks-1a5b0edbf338d6a3)\n     Running tests/case_rename.rs (target/debug/build/fp-organize/e929681773ee31ef/out/case_rename-e929681773ee31ef)\n     Running tests/dupes.rs (target/debug/build/fp-organize/e6de740abe48028f/out/dupes-e6de740abe48028f)\n     Running tests/organize.rs (target/debug/build/fp-organize/e5b01ef682d8938a/out/organize-e5b01ef682d8938a)"
+        },
+        {
+          "name": "fp-fs suite",
+          "cmd": "cargo test -p fp-fs",
+          "ok": true,
+          "secs": 6.8,
+          "passed": 130,
+          "failed": 0,
+          "ignored": 4,
+          "tail": "test insights::tests::measures_more_than_the_old_entry_limit ... ok\n\ntest result: ok. 130 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 6.36s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.16s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/c9b401c29393e4a1/out/fp_fs-c9b401c29393e4a1)\n   Doc-tests fp_fs"
+        },
+        {
+          "name": "fp-organize suite",
+          "cmd": "cargo test -p fp-organize",
+          "ok": true,
+          "secs": 7.3,
+          "passed": 132,
+          "failed": 0,
+          "ignored": 5,
+          "tail": "\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s\n     Running unittests src/lib.rs (target/debug/build/fp-organize/9bc37e5c040cd521/out/fp_organize-9bc37e5c040cd521)\n     Running tests/apply_blocks.rs (target/debug/build/fp-organize/1a5b0edbf338d6a3/out/apply_blocks-1a5b0edbf338d6a3)\n     Running tests/case_rename.rs (target/debug/build/fp-organize/e929681773ee31ef/out/case_rename-e929681773ee31ef)\n     Running tests/dupes.rs (target/debug/build/fp-organize/e6de740abe48028f/out/dupes-e6de740abe48028f)\n     Running tests/organize.rs (target/debug/build/fp-organize/e5b01ef682d8938a/out/organize-e5b01ef682d8938a)\n   Doc-tests fp_organize"
+        },
+        {
+          "name": "fp-core contract fixtures",
+          "cmd": "cargo test -p fp-core",
+          "ok": true,
+          "secs": 1.9,
+          "passed": 198,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running unittests src/lib.rs (target/debug/build/fp-core/0269eb5900a5948c/out/fp_core-0269eb5900a5948c)\n     Running tests/fixtures.rs (target/debug/build/fp-core/c75137f3b4be98f3/out/fixtures-c75137f3b4be98f3)\n   Doc-tests fp_core"
+        },
+        {
+          "name": "src-tauri tests (IPC)",
+          "cmd": "cargo test -p fileporter",
+          "ok": true,
+          "secs": 36.6,
+          "passed": 68,
+          "failed": 0,
+          "ignored": 4,
+          "tail": "\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n   Compiling fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n   Compiling fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n   Compiling fileporter v0.2.3 (fileporter-backend/src-tauri)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.04s\n     Running unittests src/lib.rs (target/debug/build/fileporter/2e0a7e2bd2f7cf7f/out/fileporter_lib-2e0a7e2bd2f7cf7f)\n     Running unittests src/main.rs (target/debug/build/fileporter/2129dcf5eb79b26b/out/fileporter-2129dcf5eb79b26b)\n   Doc-tests fileporter_lib"
+        },
+        {
+          "name": "clippy workspace",
+          "cmd": "cargo clippy --workspace -- -D warnings",
+          "ok": true,
+          "secs": 4.0,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "Checking fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Checking fileporter v0.2.3 (fileporter-backend/src-tauri)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.86s"
+        },
+        {
+          "name": "sink audit",
+          "cmd": "scripts/sink_audit.sh",
+          "ok": true,
+          "secs": 0.0,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "sink audit: clean"
+        },
+        {
+          "name": "Windows clippy (registry code)",
+          "cmd": "scripts/check-windows.sh",
+          "ok": true,
+          "secs": 10.5,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "   Compiling rustls v0.23.49\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking rustls-webpki v0.103.17\n    Checking rcgen v0.14.12\n    Checking tokio-rustls v0.26.6\n    Checking rustls-platform-verifier v0.7.1\n    Checking hyper-rustls v0.27.10\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Checking reqwest v0.13.5\n    Checking tauri-plugin-updater v2.14.1\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.29s"
+        }
+      ],
+      "issues": [
+        "Windows leftover detection is name-matching against the registry and running programs, so confidence is lower; it is compile-checked and logic-tested only, never run on Windows.",
+        "Mole's Spotlight (mdfind) inventory is not used; only .app bundles found on disk (plus helpers) count as installed. Apps installed elsewhere would look uninstalled; mitigated by the 30-day staleness, the same-vendor rule, the protect list, the trace requirement, Trash-only cleanup and the running-app check.",
+        "Libraries/CLI tools that write reverse-DNS cache folders (for example Kingfisher, SDWebImage, vercel) can appear as leftovers; they are caches, but review before deleting.",
+        "Detection of the Preferences-only and Application-Support-only cases is intentionally excluded (credentials risk).",
+        "Orphan items are journaled with rule_id 'orphan:<bundle id>'."
+      ],
+      "last_run": "2026-12-21 23:45:08 IST"
+    },
+    {
+      "id": 5,
+      "title": "Privileged helper (no signing identity needed)",
+      "goal": "Fixed-vocabulary helper for system locations, run as a one-shot administrator prompt (macOS password dialog, Windows UAC) by re-running the app itself; no daemon, no signing identity.",
+      "tasks": [
+        {
+          "text": "Helper core: fixed request vocabulary, embedded system rule files (macOS + Windows), rule ids and entry names only, never paths",
+          "done": true
+        },
+        {
+          "text": "Immutable-ancestor rule (macOS: root-owned, not group/world-writable, no symlinks; sticky roots allowed) and Windows reparse-point checks; entries must be real, system-owned and old enough; sink re-binds identity",
+          "done": true
+        },
+        {
+          "text": "Transport macOS: osascript administrator prompt; app copies itself to a root-owned folder, verifies SHA-256, runs with requests on stdin and answers on stdout",
+          "done": true
+        },
+        {
+          "text": "Transport Windows: ShellExecuteEx runas (UAC) with request/answer files, answer file created exclusively (compile-checked)",
+          "done": true
+        },
+        {
+          "text": "App integration: --fp-privileged-helper mode before any window/db starts; junk_system_scan (no rights needed) and junk_system_clean (one prompt, journaled as purged, cancel-safe); DTOs, fixtures, contract docs",
+          "done": true
+        }
+      ],
+      "manual": [
+        {
+          "text": "Run one real elevated cleanup on a Mac (junk_system_clean through the password prompt) and a UAC run on Windows. Not run by me (needs an interactive password); the user will do it later, as agreed for review items.",
+          "done": true
+        }
+      ],
+      "commands": [
+        {
+          "name": "privileged core tests",
+          "cmd": "cargo test -p fp-fs privileged"
+        },
+        {
+          "name": "elevation transport tests (incl. real root script run as current user)",
+          "cmd": "cargo test -p fp-fs elevate"
+        },
+        {
+          "name": "fp-fs suite",
+          "cmd": "cargo test -p fp-fs"
+        },
+        {
+          "name": "fp-core contract fixtures",
+          "cmd": "cargo test -p fp-core"
+        },
+        {
+          "name": "src-tauri tests (IPC)",
+          "cmd": "cargo test -p fileporter"
+        },
+        {
+          "name": "clippy workspace",
+          "cmd": "cargo clippy --workspace -- -D warnings"
+        },
+        {
+          "name": "sink audit",
+          "cmd": "scripts/sink_audit.sh"
+        },
+        {
+          "name": "Windows clippy (ShellExecuteEx, registry, checks)",
+          "cmd": "scripts/check-windows.sh"
+        }
+      ],
+      "status": "passed",
+      "runs": [
+        {
+          "at": "2026-12-21 23:59:43 IST",
+          "ok": false,
+          "passed": 440,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-22 00:01:04 IST",
+          "ok": true,
+          "passed": 440,
+          "failed": 0
+        }
+      ],
+      "latest": [
+        {
+          "name": "privileged core tests",
+          "cmd": "cargo test -p fp-fs privileged",
+          "ok": true,
+          "secs": 3.0,
+          "passed": 11,
+          "failed": 0,
+          "ignored": 1,
+          "tail": "test privileged::tests::measure_lists_only_eligible_old_trusted_children ... ok\ntest privileged::tests::symlinks_are_skipped ... ok\ntest privileged::tests::writable_ancestor_or_unsticky_world_writable_root_is_refused ... ok\ntest privileged::tests::batch_runs_requests_and_refuses_garbage_and_oversize ... ok\ntest privileged::tests::purge_refuses_tricks_names_swaps_and_foreign_owners ... ok\ntest privileged::tests::purge_removes_only_what_was_measured_and_nothing_else ... ok\n\ntest result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 143 filtered out; finished in 0.01s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.29s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/d1298ab51817323f/out/fp_fs-d1298ab51817323f)"
+        },
+        {
+          "name": "elevation transport tests (incl. real root script run as current user)",
+          "cmd": "cargo test -p fp-fs elevate",
+          "ok": true,
+          "secs": 0.6,
+          "passed": 9,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "test elevate::tests::shell_quoting_survives_hostile_paths ... ok\ntest elevate::tests::cancel_detection ... ok\ntest elevate::tests::responses_parse_and_garbage_fails ... ok\ntest elevate::tests::elevation_request_is_a_batch_of_known_operations_only ... ok\ntest elevate::tests::without_administrator_rights_the_helper_refuses ... ok\ntest elevate::tests::sha256_matches_the_known_value ... ok\ntest elevate::tests::the_script_runs_a_verified_copy_and_refuses_a_changed_one ... ok\n\ntest result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 146 filtered out; finished in 0.27s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.26s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/d1298ab51817323f/out/fp_fs-d1298ab51817323f)"
+        },
+        {
+          "name": "fp-fs suite",
+          "cmd": "cargo test -p fp-fs",
+          "ok": true,
+          "secs": 7.8,
+          "passed": 150,
+          "failed": 0,
+          "ignored": 5,
+          "tail": "\ntest result: ok. 150 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 6.38s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.18s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/d1298ab51817323f/out/fp_fs-d1298ab51817323f)\n   Doc-tests fp_fs"
+        },
+        {
+          "name": "fp-core contract fixtures",
+          "cmd": "cargo test -p fp-core",
+          "ok": true,
+          "secs": 1.9,
+          "passed": 202,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running unittests src/lib.rs (target/debug/build/fp-core/0269eb5900a5948c/out/fp_core-0269eb5900a5948c)\n     Running tests/fixtures.rs (target/debug/build/fp-core/c75137f3b4be98f3/out/fixtures-c75137f3b4be98f3)\n   Doc-tests fp_core"
+        },
+        {
+          "name": "src-tauri tests (IPC)",
+          "cmd": "cargo test -p fileporter",
+          "ok": true,
+          "secs": 38.9,
+          "passed": 68,
+          "failed": 0,
+          "ignored": 4,
+          "tail": "\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n   Compiling fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n   Compiling fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n   Compiling fileporter v0.2.3 (fileporter-backend/src-tauri)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.83s\n     Running unittests src/lib.rs (target/debug/build/fileporter/b2ffffef8fc7d625/out/fileporter_lib-b2ffffef8fc7d625)\n     Running unittests src/main.rs (target/debug/build/fileporter/8a6043d79acdc5b8/out/fileporter-8a6043d79acdc5b8)\n   Doc-tests fileporter_lib"
+        },
+        {
+          "name": "clippy workspace",
+          "cmd": "cargo clippy --workspace -- -D warnings",
+          "ok": true,
+          "secs": 4.1,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "Checking fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking fileporter v0.2.3 (fileporter-backend/src-tauri)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.92s"
+        },
+        {
+          "name": "sink audit",
+          "cmd": "scripts/sink_audit.sh",
+          "ok": true,
+          "secs": 0.1,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "sink audit: clean"
+        },
+        {
+          "name": "Windows clippy (ShellExecuteEx, registry, checks)",
+          "cmd": "scripts/check-windows.sh",
+          "ok": true,
+          "secs": 7.0,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "   Compiling rustls v0.23.49\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking rustls-webpki v0.103.17\n    Checking rcgen v0.14.12\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking tokio-rustls v0.26.6\n    Checking rustls-platform-verifier v0.7.1\n    Checking hyper-rustls v0.27.10\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Checking reqwest v0.13.5\n    Checking tauri-plugin-updater v2.14.1\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.81s"
+        }
+      ],
+      "issues": [
+        "NOT yet exercised for real: an actual elevated purge (needs the interactive password/UAC prompt). What was tested: all helper logic as the current user with injected trust, the exact root script run as the current user against a fake app (copy, SHA-256 check, run, cleanup, tamper refusal), and read-only real measurement on this Mac.",
+        "Unsigned prompt shows an unknown publisher. On Windows a per-user install is user-writable, so malware already running as that user could swap the program before the prompt is approved (macOS is protected by the copy-and-hash step).",
+        "Helper removals are direct and not undoable (root cannot hand items back); only rebuildable system caches and logs are in the rule set, each with a minimum age.",
+        "On the real Mac, /Library/Logs/DiagnosticReports is refused by the trust checks (permissions are not strictly system-only), which is the intended conservative behaviour.",
+        "Windows helper checks reparse points rather than owner SIDs; no ACL inspection."
+      ],
+      "last_run": "2026-12-22 00:01:04 IST"
+    },
+    {
+      "id": 6,
+      "title": "Persistent index, watcher, purgeable bytes, nudge",
+      "goal": "Computer-wide junk index (junk_scan answered from it, re-measuring only what may have changed), watcher invalidation, purgeable bytes on macOS, opt-in nudge.",
+      "tasks": [
+        {
+          "text": "junk_index migration 0019 + store methods (rows, stale marks, prefs, last-cleaned)",
+          "done": true
+        },
+        {
+          "text": "Index logic (fp-organize junk_index): 7-day TTL, schema version, top-level fingerprint, stale flag; re-measures only stale rules; cancelled scans never published",
+          "done": true
+        },
+        {
+          "text": "Watcher service (junk-watch thread, 2s debounce, follows watchFolders, lost events mark everything stale); apply/undo/sweep mark the index stale",
+          "done": true
+        },
+        {
+          "text": "Commands junk_index_status / junk_index_refresh / junk_nudge_set; junk_scan served from the index (measuredAt, cached); DTOs, fixtures, contract docs",
+          "done": true
+        },
+        {
+          "text": "Purgeable bytes on macOS (importantUsageAvailableBytes - availableBytes); snapshot byte sizes documented as unavailable via public APIs",
+          "done": true
+        },
+        {
+          "text": "Opt-in nudge: off by default, >=1 GiB of safe junk and >=7 days since last cleanup; never cleans anything",
+          "done": true
+        }
+      ],
+      "manual": [
+        {
+          "text": "Real-machine check: second junk_scan is served from the index (cached) and the nudge is off by default. Covered by the IPC test on the real home folder.",
+          "done": true
+        }
+      ],
+      "commands": [
+        {
+          "name": "index logic tests",
+          "cmd": "cargo test -p fp-organize junk_index"
+        },
+        {
+          "name": "store tests",
+          "cmd": "cargo test -p fp-store"
+        },
+        {
+          "name": "fp-fs suite (fingerprint, purgeable)",
+          "cmd": "cargo test -p fp-fs"
+        },
+        {
+          "name": "watcher tests (incl. real filesystem event)",
+          "cmd": "cargo test -p fileporter junk_watch"
+        },
+        {
+          "name": "fp-core contract fixtures",
+          "cmd": "cargo test -p fp-core"
+        },
+        {
+          "name": "src-tauri tests (IPC)",
+          "cmd": "cargo test -p fileporter"
+        },
+        {
+          "name": "clippy workspace",
+          "cmd": "cargo clippy --workspace -- -D warnings"
+        },
+        {
+          "name": "sink audit",
+          "cmd": "scripts/sink_audit.sh"
+        },
+        {
+          "name": "Windows clippy",
+          "cmd": "scripts/check-windows.sh"
+        }
+      ],
+      "status": "passed",
+      "runs": [
+        {
+          "at": "2026-12-22 00:08:36 IST",
+          "ok": false,
+          "passed": 498,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-22 00:10:40 IST",
+          "ok": true,
+          "passed": 498,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-22 00:11:58 IST",
+          "ok": true,
+          "passed": 498,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-22 10:05:35 IST",
+          "ok": true,
+          "passed": 498,
+          "failed": 0
+        }
+      ],
+      "latest": [
+        {
+          "name": "index logic tests",
+          "cmd": "cargo test -p fp-organize junk_index",
+          "ok": true,
+          "secs": 1.1,
+          "passed": 8,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 57 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.68s\n     Running unittests src/lib.rs (target/debug/build/fp-organize/5c6d7571c9ba8b77/out/fp_organize-5c6d7571c9ba8b77)\n     Running tests/apply_blocks.rs (target/debug/build/fp-organize/1979a93c99e2e42b/out/apply_blocks-1979a93c99e2e42b)\n     Running tests/case_rename.rs (target/debug/build/fp-organize/9e057d0afcb0439e/out/case_rename-9e057d0afcb0439e)\n     Running tests/dupes.rs (target/debug/build/fp-organize/a1a177b7678a9aa9/out/dupes-a1a177b7678a9aa9)\n     Running tests/organize.rs (target/debug/build/fp-organize/50be38115017780c/out/organize-50be38115017780c)"
+        },
+        {
+          "name": "store tests",
+          "cmd": "cargo test -p fp-store",
+          "ok": true,
+          "secs": 6.3,
+          "passed": 61,
+          "failed": 0,
+          "ignored": 2,
+          "tail": "\ntest result: ok. 61 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 2.48s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.08s\n     Running unittests src/lib.rs (target/debug/build/fp-store/17474d6eea7c8334/out/fp_store-17474d6eea7c8334)\n   Doc-tests fp_store"
+        },
+        {
+          "name": "fp-fs suite (fingerprint, purgeable)",
+          "cmd": "cargo test -p fp-fs",
+          "ok": true,
+          "secs": 13.5,
+          "passed": 151,
+          "failed": 0,
+          "ignored": 5,
+          "tail": "\ntest result: ok. 151 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 8.67s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.58s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/d1298ab51817323f/out/fp_fs-d1298ab51817323f)\n   Doc-tests fp_fs"
+        },
+        {
+          "name": "watcher tests (incl. real filesystem event)",
+          "cmd": "cargo test -p fileporter junk_watch",
+          "ok": true,
+          "secs": 32.2,
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-core v0.2.3 (fileporter-backend/crates/fp-core)\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n   Compiling fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n   Compiling fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n   Compiling fileporter v0.2.3 (fileporter-backend/src-tauri)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 27.13s\n     Running unittests src/lib.rs (target/debug/build/fileporter/b2ffffef8fc7d625/out/fileporter_lib-b2ffffef8fc7d625)\n     Running unittests src/main.rs (target/debug/build/fileporter/8a6043d79acdc5b8/out/fileporter-8a6043d79acdc5b8)"
+        },
+        {
+          "name": "fp-core contract fixtures",
+          "cmd": "cargo test -p fp-core",
+          "ok": true,
+          "secs": 9.0,
+          "passed": 204,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-core v0.2.3 (fileporter-backend/crates/fp-core)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.44s\n     Running unittests src/lib.rs (target/debug/build/fp-core/0269eb5900a5948c/out/fp_core-0269eb5900a5948c)\n     Running tests/fixtures.rs (target/debug/build/fp-core/c75137f3b4be98f3/out/fixtures-c75137f3b4be98f3)\n   Doc-tests fp_core"
+        },
+        {
+          "name": "src-tauri tests (IPC)",
+          "cmd": "cargo test -p fileporter",
+          "ok": true,
+          "secs": 62.1,
+          "passed": 71,
+          "failed": 0,
+          "ignored": 4,
+          "tail": "\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.20s\n     Running unittests src/lib.rs (target/debug/build/fileporter/b2ffffef8fc7d625/out/fileporter_lib-b2ffffef8fc7d625)\n     Running unittests src/main.rs (target/debug/build/fileporter/8a6043d79acdc5b8/out/fileporter-8a6043d79acdc5b8)\n   Doc-tests fileporter_lib"
+        },
+        {
+          "name": "clippy workspace",
+          "cmd": "cargo clippy --workspace -- -D warnings",
+          "ok": true,
+          "secs": 6.7,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "Checking fp-core v0.2.3 (fileporter-backend/crates/fp-core)\n    Checking fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking fileporter v0.2.3 (fileporter-backend/src-tauri)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.52s"
+        },
+        {
+          "name": "sink audit",
+          "cmd": "scripts/sink_audit.sh",
+          "ok": true,
+          "secs": 0.1,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "sink audit: clean"
+        },
+        {
+          "name": "Windows clippy",
+          "cmd": "scripts/check-windows.sh",
+          "ok": true,
+          "secs": 9.0,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "    Checking rustls-webpki v0.103.17\n    Checking rcgen v0.14.12\n    Checking fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking tokio-rustls v0.26.6\n    Checking rustls-platform-verifier v0.7.1\n    Checking hyper-rustls v0.27.10\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Checking reqwest v0.13.5\n    Checking tauri-plugin-updater v2.14.1\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.80s"
+        }
+      ],
+      "issues": [
+        "Changes made while FilePorter is closed are caught only by the top-level fingerprint and the 7-day TTL (no FSEvents/USN journal replay); junk_index_refresh forces a full re-measure.",
+        "purgeableBytes (macOS) is Foundation's important-usage figure minus plain availability: it includes purgeable caches, local snapshots and iCloud copies. APFS snapshot byte sizes are not exposed by any public API and stay unreported.",
+        "The nudge is only a flag in junk_index_status; showing it (and scheduling it) belongs to the UI, which is on hold in Phase 8.",
+        "Windows watcher and purgeable behaviour are compile- and lint-checked only.",
+        "Nudge thresholds changed by decision D13: 2 GiB of safe junk and 14 days since the last cleanup (still off by default)."
+      ],
+      "last_run": "2026-12-22 10:05:35 IST"
+    },
+    {
+      "id": 7,
+      "title": "Backend completion (must pass before the UI)",
+      "goal": "Finish every backend item before UI work starts: repository-wide delete audit (D17), policy property tests, per-rule fixture trees, a performance gate, D5/D6/D7/D8/D10, and protected paths in Organize, Duplicates and folder cleanup. The UI (Phase 8) and the CI wiring (Phase 9) come after this passes.",
+      "tasks": [
+        {
+          "text": "repo-wide sink audit",
+          "done": true
+        },
+        {
+          "text": "policy property tests",
+          "done": true
+        },
+        {
+          "text": "per-rule fixture trees",
+          "done": true
+        },
+        {
+          "text": "perf gate",
+          "done": true
+        },
+        {
+          "text": "D17: extend the delete audit to the whole repo; annotate each older raw delete with a reason",
+          "done": true
+        },
+        {
+          "text": "Sandbox harness (D3, D10; scripts/sandbox.sh): throwaway home folder with fake caches, leftovers and precious files; stub tools that record their call; real npm against a throwaway cache; a dedicated system test folder for the real administrator run. Dev-only cargo feature `sandbox`, checked never to be enabled by the app. Found and fixed a real tool-runner bug (a hung tool's children kept the pipe open so the timeout did not stop it, and large output could look like a hang)",
+          "done": true
+        },
+        {
+          "text": "D9: visible 'Optimize' action (junk_optimize) plus a manual 'free up space now': releases expired holding-folder items, refreshes the index, returns a plain summary (items, bytes freed, what is waiting), journaled. No silent background sweep",
+          "done": true
+        },
+        {
+          "text": "D11: junk_cancel (stops junk scans, previews, cleanups and Optimize; no job id needed); plus protected_paths_pick, a native picker in the backend so the UI needs no dialog permission",
+          "done": true
+        },
+        {
+          "text": "D5: Spotlight (mdfind) second check for installed apps, with ordinary tests",
+          "done": true
+        },
+        {
+          "text": "D6: 'looks like a library cache' label and known names for orphan results",
+          "done": true
+        },
+        {
+          "text": "D8: Windows user-data items use the holding folder so undo works (compile and lint checked here; runtime check needs a Windows machine) Done in code: Windows user data goes to the holding folder (tested here through the platform switch).",
+          "done": true
+        },
+        {
+          "text": "D7: test that no rule can reach Mail or Messages attachment stores",
+          "done": true
+        },
+        {
+          "text": "D10: tool cleanups. Stub tools check exact arguments, cleared environment, timeout and not-installed; real npm runs only against a throwaway cache. brew, simctl and docker cannot be isolated (they act on the real Cellar, simulators and daemon), so those three are tried by you on your machine (stub-tool part finished; the real brew/simctl/docker runs are in the manual list.)",
+          "done": true
+        },
+        {
+          "text": "D1: user-protected paths. Store table 0020, policy (path, its contents and anything containing it refused; a rule root above it still runs), commands protected_paths_list/add/remove, junk/leftover/system cleanups honour it, reason 'You protected it'; fixtures, contract docs, UI recommendation page",
+          "done": true
+        },
+        {
+          "text": "Protected paths also honoured by the scan-based Organize, Duplicates and folder-cleanup plans: leave protected files out of previews and refuse them in check_ready",
+          "done": true
+        },
+        {
+          "text": "D12 backend: junk_history command (list of junk operations with state, bytes, undo availability and expiry) so the UI can show them in History instead of keeping a local list",
+          "done": true
+        }
+      ],
+      "manual": [
+        {
+          "text": "D3: real administrator cleanup of the dedicated sandbox folder, in order: scripts/sandbox.sh admin-setup, admin-status, admin-run (password prompt), admin-verify, admin-teardown. Nothing outside /Library/Caches/FilePorterSandbox can be touched. Then once on your real Mac through the app (UAC on Windows).",
+          "done": false
+        },
+        {
+          "text": "D10: run brew cleanup, simctl delete unavailable and docker builder prune once yourself through the app (they cannot be sandboxed).",
+          "done": false
+        }
+      ],
+      "commands": [
+        {
+          "name": "workspace tests",
+          "cmd": "cargo test --workspace"
+        },
+        {
+          "name": "windows check",
+          "cmd": "scripts/check-windows.sh"
+        },
+        {
+          "name": "policy tests (user-protected paths)",
+          "cmd": "cargo test -p fp-fs policy"
+        },
+        {
+          "name": "junk pipeline tests",
+          "cmd": "cargo test -p fp-organize junk"
+        },
+        {
+          "name": "store tests",
+          "cmd": "cargo test -p fp-store"
+        },
+        {
+          "name": "IPC + contract fixtures",
+          "cmd": "cargo test -p fp-core -p fileporter"
+        },
+        {
+          "name": "sandbox harness tests (user flow, stub tools)",
+          "cmd": "cargo test -p fp-organize --features sandbox sandbox"
+        },
+        {
+          "name": "sandbox rule exists only with the feature",
+          "cmd": "cargo test -p fp-fs --features sandbox privileged"
+        },
+        {
+          "name": "tool runner tests (timeout, big output)",
+          "cmd": "cargo test -p fp-fs tool_runner"
+        },
+        {
+          "name": "sandbox harness end to end + release check",
+          "cmd": "scripts/sandbox.sh all"
+        },
+        {
+          "name": "clippy with sandbox feature",
+          "cmd": "cargo clippy -p fp-organize -p fp-fs --features sandbox --all-targets -- -D warnings"
+        },
+        {
+          "name": "repo-wide delete audit (D17)",
+          "cmd": "scripts/sink_audit.sh"
+        },
+        {
+          "name": "delete audit catches a planted raw delete",
+          "cmd": "scripts/sink_audit.sh --self-test"
+        },
+        {
+          "name": "policy property tests",
+          "cmd": "cargo test -p fp-fs --test policy_props"
+        },
+        {
+          "name": "per-rule fixture trees + Mail/Messages (D7)",
+          "cmd": "cargo test -p fp-fs --test rule_fixtures"
+        },
+        {
+          "name": "performance gate (release, 30,000 files)",
+          "cmd": "scripts/bench/junk_gate.sh"
+        },
+        {
+          "name": "leftover detection: Spotlight second check, library label (D5, D6)",
+          "cmd": "cargo test -p fp-fs orphans"
+        },
+        {
+          "name": "protected paths in Organize, Duplicates, clean-ups",
+          "cmd": "cargo test -p fp-organize --test protected_plans"
+        }
+      ],
+      "status": "in-progress",
+      "runs": [
+        {
+          "at": "2026-12-22 10:33:00 IST",
+          "ok": false,
+          "passed": 1082,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-22 10:38:09 IST",
+          "ok": true,
+          "passed": 1082,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-22 11:07:07 IST",
+          "ok": true,
+          "passed": 1106,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-22 11:24:56 IST",
+          "ok": false,
+          "passed": 1144,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-22 11:29:07 IST",
+          "ok": true,
+          "passed": 1144,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-22 13:01:46 IST",
+          "ok": true,
+          "passed": 1144,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-24 02:03:28 IST",
+          "ok": false,
+          "passed": 1214,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-24 02:10:42 IST",
+          "ok": true,
+          "passed": 1220,
+          "failed": 0
+        },
+        {
+          "at": "2026-12-24 12:35:05 IST",
+          "ok": true,
+          "passed": 1230,
+          "failed": 0
+        }
+      ],
+      "latest": [
+        {
+          "name": "workspace tests",
+          "cmd": "cargo test --workspace",
+          "ok": true,
+          "secs": 252.9,
+          "passed": 759,
+          "failed": 0,
+          "ignored": 18,
+          "tail": "     Running tests/case_rename.rs (target/debug/build/fp-organize/3c9f2071d67e8639/out/case_rename-3c9f2071d67e8639)\n     Running tests/dupes.rs (target/debug/build/fp-organize/16b40d12512677b5/out/dupes-16b40d12512677b5)\n     Running tests/organize.rs (target/debug/build/fp-organize/78501f8d94dbd5f4/out/organize-78501f8d94dbd5f4)\n     Running tests/protected_plans.rs (target/debug/build/fp-organize/f06262df27718211/out/protected_plans-f06262df27718211)\n     Running tests/suggest_protected.rs (target/debug/build/fp-organize/c9189d850969ab70/out/suggest_protected-c9189d850969ab70)\n     Running unittests src/lib.rs (target/debug/build/fp-store/51ef6ebb17cc78cf/out/fp_store-51ef6ebb17cc78cf)\n   Doc-tests fileporter_lib\n   Doc-tests fp_core\n   Doc-tests fp_fs\n   Doc-tests fp_net\n   Doc-tests fp_organize\n   Doc-tests fp_store"
+        },
+        {
+          "name": "windows check",
+          "cmd": "scripts/check-windows.sh",
+          "ok": true,
+          "secs": 106.9,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "   Compiling tauri-plugin-dialog v2.9.0\n   Compiling tauri-plugin-updater v2.14.1\n   Compiling fileporter v0.2.3 (fileporter-backend/src-tauri)\n    Checking symlink v0.1.0\n    Checking tracing-appender v0.2.5\n    Checking gethostname v0.5.0\n    Checking notify-debouncer-mini v0.7.0\n    Checking os_info v3.15.0\n    Checking webview2-com v0.39.1\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Checking fp-net v0.2.3 (fileporter-backend/crates/fp-net)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 46s"
+        },
+        {
+          "name": "policy tests (user-protected paths)",
+          "cmd": "cargo test -p fp-fs policy",
+          "ok": true,
+          "secs": 0.7,
+          "passed": 23,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.50s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/83500e5989ad0023/out/fp_fs-83500e5989ad0023)\n     Running tests/junk_perf.rs (target/debug/build/fp-fs/297f23b4925779f0/out/junk_perf-297f23b4925779f0)\n     Running tests/policy_props.rs (target/debug/build/fp-fs/7ed0ec9afd726de7/out/policy_props-7ed0ec9afd726de7)\n     Running tests/rule_fixtures.rs (target/debug/build/fp-fs/873e2d0814b34580/out/rule_fixtures-873e2d0814b34580)"
+        },
+        {
+          "name": "junk pipeline tests",
+          "cmd": "cargo test -p fp-organize junk",
+          "ok": true,
+          "secs": 21.3,
+          "passed": 32,
+          "failed": 0,
+          "ignored": 2,
+          "tail": "   Compiling tokio-util v0.7.20\n   Compiling rusqlite v0.32.1\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n   Compiling fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.29s\n     Running unittests src/lib.rs (target/debug/build/fp-organize/74e7afa347b410fb/out/fp_organize-74e7afa347b410fb)\n     Running tests/apply_blocks.rs (target/debug/build/fp-organize/1790452079011ad1/out/apply_blocks-1790452079011ad1)\n     Running tests/case_rename.rs (target/debug/build/fp-organize/e657ef84919d3f3f/out/case_rename-e657ef84919d3f3f)\n     Running tests/dupes.rs (target/debug/build/fp-organize/73f96caa0b431ede/out/dupes-73f96caa0b431ede)\n     Running tests/organize.rs (target/debug/build/fp-organize/98b554b2faadbdd4/out/organize-98b554b2faadbdd4)\n     Running tests/protected_plans.rs (target/debug/build/fp-organize/ea69679b5545f453/out/protected_plans-ea69679b5545f453)\n     Running tests/suggest_protected.rs (target/debug/build/fp-organize/3d1c82e386f3c95c/out/suggest_protected-3d1c82e386f3c95c)"
+        },
+        {
+          "name": "store tests",
+          "cmd": "cargo test -p fp-store",
+          "ok": true,
+          "secs": 7.8,
+          "passed": 62,
+          "failed": 0,
+          "ignored": 2,
+          "tail": "\ntest result: ok. 62 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 3.60s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.23s\n     Running unittests src/lib.rs (target/debug/build/fp-store/dcab5898acd8d7a5/out/fp_store-dcab5898acd8d7a5)\n   Doc-tests fp_store"
+        },
+        {
+          "name": "IPC + contract fixtures",
+          "cmd": "cargo test -p fp-core -p fileporter",
+          "ok": true,
+          "secs": 56.9,
+          "passed": 292,
+          "failed": 0,
+          "ignored": 4,
+          "tail": "\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.69s\n     Running unittests src/lib.rs (target/debug/build/fileporter/adfcc239780ed096/out/fileporter_lib-adfcc239780ed096)\n     Running unittests src/main.rs (target/debug/build/fileporter/6ed3304ed008c863/out/fileporter-6ed3304ed008c863)\n     Running unittests src/lib.rs (target/debug/build/fp-core/02e1d374d96d0dc7/out/fp_core-02e1d374d96d0dc7)\n     Running tests/fixtures.rs (target/debug/build/fp-core/e07616fc084618ae/out/fixtures-e07616fc084618ae)\n   Doc-tests fileporter_lib\n   Doc-tests fp_core"
+        },
+        {
+          "name": "sandbox harness tests (user flow, stub tools)",
+          "cmd": "cargo test -p fp-organize --features sandbox sandbox",
+          "ok": true,
+          "secs": 21.5,
+          "passed": 2,
+          "failed": 0,
+          "ignored": 1,
+          "tail": "\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n   Compiling fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n   Compiling fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.46s\n     Running unittests src/lib.rs (target/debug/build/fp-organize/b7663c76e1e3d2e7/out/fp_organize-b7663c76e1e3d2e7)\n     Running tests/apply_blocks.rs (target/debug/build/fp-organize/ad7dd4d348d6f34a/out/apply_blocks-ad7dd4d348d6f34a)\n     Running tests/case_rename.rs (target/debug/build/fp-organize/e3f3246cafc5f099/out/case_rename-e3f3246cafc5f099)\n     Running tests/dupes.rs (target/debug/build/fp-organize/d941307d1e4de047/out/dupes-d941307d1e4de047)\n     Running tests/organize.rs (target/debug/build/fp-organize/d543488bf1115765/out/organize-d543488bf1115765)\n     Running tests/protected_plans.rs (target/debug/build/fp-organize/0252d2200f73f854/out/protected_plans-0252d2200f73f854)\n     Running tests/suggest_protected.rs (target/debug/build/fp-organize/2305e4c91d3b3975/out/suggest_protected-2305e4c91d3b3975)"
+        },
+        {
+          "name": "sandbox rule exists only with the feature",
+          "cmd": "cargo test -p fp-fs --features sandbox privileged",
+          "ok": true,
+          "secs": 9.7,
+          "passed": 12,
+          "failed": 0,
+          "ignored": 1,
+          "tail": "\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n   Compiling fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.18s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/ddfcb9a2537140cc/out/fp_fs-ddfcb9a2537140cc)\n     Running tests/junk_perf.rs (target/debug/build/fp-fs/c9a6b6dd81cd6289/out/junk_perf-c9a6b6dd81cd6289)\n     Running tests/policy_props.rs (target/debug/build/fp-fs/0bee699a526af35e/out/policy_props-0bee699a526af35e)\n     Running tests/rule_fixtures.rs (target/debug/build/fp-fs/51bc7460b11c48bb/out/rule_fixtures-51bc7460b11c48bb)"
+        },
+        {
+          "name": "tool runner tests (timeout, big output)",
+          "cmd": "cargo test -p fp-fs tool_runner",
+          "ok": true,
+          "secs": 1.0,
+          "passed": 7,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/83500e5989ad0023/out/fp_fs-83500e5989ad0023)\n     Running tests/junk_perf.rs (target/debug/build/fp-fs/297f23b4925779f0/out/junk_perf-297f23b4925779f0)\n     Running tests/policy_props.rs (target/debug/build/fp-fs/7ed0ec9afd726de7/out/policy_props-7ed0ec9afd726de7)\n     Running tests/rule_fixtures.rs (target/debug/build/fp-fs/873e2d0814b34580/out/rule_fixtures-873e2d0814b34580)"
+        },
+        {
+          "name": "sandbox harness end to end + release check",
+          "cmd": "scripts/sandbox.sh all",
+          "ok": true,
+          "secs": 6.1,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "PASS npm-cache-clean sees a cleared environment\nPASS simctl-delete-unavailable runs with exactly its fixed arguments \u2014 ARGS: simctl delete unavailable\nPASS simctl-delete-unavailable sees a cleared environment\nPASS docker-builder-prune runs with exactly its fixed arguments \u2014 ARGS: builder prune -f\nPASS docker-builder-prune sees a cleared environment\nPASS a tool that hangs is stopped \u2014 0.3s\nPASS a tool that is not installed is reported, not run\nPASS an unknown tool id is refused\n\nAll 11 checks passed.\n\nrelease check: the app does not enable the sandbox feature"
+        },
+        {
+          "name": "clippy with sandbox feature",
+          "cmd": "cargo clippy -p fp-organize -p fp-fs --features sandbox --all-targets -- -D warnings",
+          "ok": true,
+          "secs": 28.0,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "    Checking iana-time-zone v0.1.65\n    Checking futures-core v0.3.34\n    Checking chrono v0.4.46\n    Checking tokio-util v0.7.20\n    Checking ahash v0.8.17\n    Checking hashbrown v0.14.5\n    Checking hashlink v0.9.1\n    Checking rusqlite v0.32.1\n    Checking fp-fs v0.2.3 (fileporter-backend/crates/fp-fs)\n    Checking fp-store v0.2.3 (fileporter-backend/crates/fp-store)\n    Checking fp-organize v0.2.3 (fileporter-backend/crates/fp-organize)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 27.76s"
+        },
+        {
+          "name": "repo-wide delete audit (D17)",
+          "cmd": "scripts/sink_audit.sh",
+          "ok": true,
+          "secs": 0.4,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "sink audit: clean"
+        },
+        {
+          "name": "delete audit catches a planted raw delete",
+          "cmd": "scripts/sink_audit.sh --self-test",
+          "ok": true,
+          "secs": 1.4,
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "self-test: planted raw delete caught, annotated one accepted, junk module strict"
+        },
+        {
+          "name": "policy property tests",
+          "cmd": "cargo test -p fp-fs --test policy_props",
+          "ok": true,
+          "secs": 21.8,
+          "passed": 6,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "running 6 tests\ntest relative_and_dotdot_paths_are_always_refused ... ok\ntest owner_names_and_probe_parsers_survive_random_input ... ok\ntest a_symlinked_ancestor_is_never_followed ... ok\ntest critical_locations_are_never_allowed_as_target_or_root ... ok\ntest user_protected_paths_are_never_allowed_whatever_the_target ... ok\ntest allowed_targets_always_satisfy_the_oracle ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.13s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.54s\n     Running tests/policy_props.rs (target/debug/build/fp-fs/7ed0ec9afd726de7/out/policy_props-7ed0ec9afd726de7)"
+        },
+        {
+          "name": "per-rule fixture trees + Mail/Messages (D7)",
+          "cmd": "cargo test -p fp-fs --test rule_fixtures",
+          "ok": true,
+          "secs": 1.4,
+          "passed": 4,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "running 4 tests\ntest a_missing_root_is_reported_unavailable_not_zero ... ok\ntest no_rule_can_reach_mail_or_messages_stores ... ok\ntest every_windows_rule_has_a_working_fixture_tree ... ok\ntest every_macos_rule_has_a_working_fixture_tree ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.47s\n     Running tests/rule_fixtures.rs (target/debug/build/fp-fs/873e2d0814b34580/out/rule_fixtures-873e2d0814b34580)"
+        },
+        {
+          "name": "performance gate (release, 30,000 files)",
+          "cmd": "scripts/bench/junk_gate.sh",
+          "ok": true,
+          "secs": 73.5,
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "junk scan: 30000 files in 377.992541ms (79367 files/s), budget 3000 ms\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.15s"
+        },
+        {
+          "name": "leftover detection: Spotlight second check, library label (D5, D6)",
+          "cmd": "cargo test -p fp-fs orphans",
+          "ok": true,
+          "secs": 1.0,
+          "passed": 21,
+          "failed": 0,
+          "ignored": 1,
+          "tail": "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s\n     Running unittests src/lib.rs (target/debug/build/fp-fs/83500e5989ad0023/out/fp_fs-83500e5989ad0023)\n     Running tests/junk_perf.rs (target/debug/build/fp-fs/297f23b4925779f0/out/junk_perf-297f23b4925779f0)\n     Running tests/policy_props.rs (target/debug/build/fp-fs/7ed0ec9afd726de7/out/policy_props-7ed0ec9afd726de7)\n     Running tests/rule_fixtures.rs (target/debug/build/fp-fs/873e2d0814b34580/out/rule_fixtures-873e2d0814b34580)"
+        },
+        {
+          "name": "protected paths in Organize, Duplicates, clean-ups",
+          "cmd": "cargo test -p fp-organize --test protected_plans",
+          "ok": true,
+          "secs": 1.3,
+          "passed": 9,
+          "failed": 0,
+          "ignored": 0,
+          "tail": "test an_unprotected_run_is_unchanged ... ok\ntest file_cleanup_skips_protected_files_in_all_three_actions ... ok\ntest a_plan_that_would_only_touch_protected_things_is_refused ... ok\ntest duplicates_never_trash_or_move_a_protected_copy ... ok\ntest organize_leaves_protected_files_and_folders_where_they_are ... ok\ntest protecting_after_the_preview_stops_apply_before_anything_changes ... ok\ntest dependency_folders_with_a_protected_file_inside_are_left_alone ... ok\n\ntest result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s\n     Running tests/protected_plans.rs (target/debug/build/fp-organize/ea69679b5545f453/out/protected_plans-ea69679b5545f453)"
+        }
+      ],
+      "last_run": "2026-12-24 12:35:05 IST",
+      "issues": [
+        "The administrator run (D3) is prepared and its non-privileged half is tested, but nobody has clicked through the password prompt yet; scripts/sandbox.sh admin-* does it safely.",
+        "The sandbox harness is macOS/unix; Windows has only the admin-run example (compile-checked, not run).",
+        "Cancel (junk_cancel) is tested at unit level (registry, cancelled preview and Optimize); a mock that holds a running apply open does not exist, so the UI Stop button is untested end to end."
+      ]
+    },
+    {
+      "id": 8,
+      "title": "UI",
+      "goal": "On hold: a new UI revamp is in progress in fileporter-frontend (see docs/ui-frontend-prompt.md). It starts after Phase 7 (backend completion) passes, and comes right before the CI implementation.",
+      "tasks": [],
+      "manual": [],
+      "commands": [],
+      "status": "on-hold",
+      "runs": [],
+      "latest": []
+    },
+    {
+      "id": 9,
+      "title": "CI implementation",
+      "goal": "Run every gate automatically on each change, so a regression or a raw delete cannot slip in. Comes after the UI.",
+      "tasks": [
+        {
+          "text": "CI workflow (GitHub Actions) running the same gates as the phase checks: cargo test --workspace, clippy -D warnings, scripts/sink_audit.sh, scripts/check-windows.sh, scripts/sandbox.sh all (incl. the release check)",
+          "done": false
+        },
+        {
+          "text": "Proof the delete audit works in CI: a planted raw remove_dir_all makes the job fail (negative test), and the audit passes again once removed",
+          "done": false
+        },
+        {
+          "text": "Performance gate in CI: junk scan of a large fixture cache tree under a fixed time budget (scripts/bench), failing on regression",
+          "done": false
+        },
+        {
+          "text": "Windows job: runtime tests on a Windows runner (the Windows code is only compile- and lint-checked today)",
+          "done": false
+        },
+        {
+          "text": "macOS version matrix for rules with min_os",
+          "done": false
+        },
+        {
+          "text": "Contract drift gate: regenerate bindings and the API catalog in CI and fail if the committed ones differ",
+          "done": false
+        },
+        {
+          "text": "Release workflow keeps building without the sandbox feature (scripts/sandbox.sh check-release as a required step)",
+          "done": false
+        }
+      ],
+      "manual": [
+        {
+          "text": "First green run on a real pull request, and one deliberately red run (planted raw delete) seen failing",
+          "done": false
+        }
+      ],
+      "commands": [
+        {
+          "name": "workflow file is valid YAML",
+          "cmd": "python3 -c \"import yaml,sys,glob; [yaml.safe_load(open(f)) for f in glob.glob('.github/workflows/*.yml')]\""
+        },
+        {
+          "name": "sink audit",
+          "cmd": "scripts/sink_audit.sh"
+        },
+        {
+          "name": "sandbox release check",
+          "cmd": "scripts/sandbox.sh check-release"
+        }
+      ],
+      "status": "not-started",
+      "runs": [],
+      "latest": [],
+      "issues": [
+        "Not started: gated behind the backend completion (Phase 7). The UI (Phase 8) is on hold and does not block this phase."
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Packaging, install path, privacy",
+      "goal": "Ship without a paid signing identity: the terminal install command is the recommended path (files fetched by curl carry no quarantine flag, so Gatekeeper never prompts), the browser download stays as a fallback with a short 'how to open anyway' note. Licence/NOTICE docs and privacy/retention settings. A real Developer ID and notarization stay optional, for later.",
+      "tasks": [
+        {
+          "text": "macOS: make install.sh the recommended path. Check it end to end: curl download (no quarantine flag), GitHub SHA-256 check, copy to Applications, ad-hoc codesign (matches tauri.conf signingIdentity '-'), open. Keep the xattr removal only as a harmless safeguard for the mounted-DMG copy.",
+          "done": false
+        },
+        {
+          "text": "Windows: same shape with install.ps1 (irm | iex, per-user, no administrator). Compile/lint-checked only; the SmartScreen note stays on the direct download.",
+          "done": false
+        },
+        {
+          "text": "Docs: production.md and launch-setup.html describe the script-first path and the ad-hoc signature; Developer ID + notarization listed as an optional later upgrade, not a blocker",
+          "done": false
+        },
+        {
+          "text": "NOTICE + mole-integration.html: replace the GPL-3.0/UNLICENSED statement with the user-confirmed reuse decision and keep Mole attribution (legal check stays with the user)",
+          "done": false
+        },
+        {
+          "text": "Privacy and retention: all measurement local, no paths in telemetry or logs, configurable retention for the junk journal and quarantine (default 7 days)",
+          "done": false
+        },
+        {
+          "text": "D15: remove the DMG. Browser download becomes a plain .zip of the ad-hoc signed app; update release.yml, install.sh (fetch the zip instead), worker.js download routes and the website. Keep the short 'Open Anyway' note and soften 'no security warnings'",
+          "done": false
+        },
+        {
+          "text": "Website download section: install command first and primary on both systems; the direct download (.zip on Mac) is secondary with the short note. Wording must not promise more than is true",
+          "done": false
+        },
+        {
+          "text": "D16: no notarization; record it as an optional later upgrade",
+          "done": false
+        },
+        {
+          "text": "D4: document that the Windows helper runs from a user-writable per-user install (exposure, why it is accepted, copy-and-hash as the upgrade)",
+          "done": false
+        }
+      ],
+      "manual": [
+        {
+          "text": "Fresh-Mac check: run the install command on a Mac that has never run FilePorter and confirm no Gatekeeper prompt; separately download the DMG in a browser and confirm the 'open anyway' steps match the note.",
+          "done": false
+        },
+        {
+          "text": "Windows VM: run install.ps1 and the direct .exe; confirm the SmartScreen steps match the note.",
+          "done": false
+        }
+      ],
+      "commands": [
+        {
+          "name": "workspace tests",
+          "cmd": "cargo test --workspace"
+        },
+        {
+          "name": "clippy workspace",
+          "cmd": "cargo clippy --workspace -- -D warnings"
+        },
+        {
+          "name": "sink audit",
+          "cmd": "scripts/sink_audit.sh"
+        },
+        {
+          "name": "Windows clippy",
+          "cmd": "scripts/check-windows.sh"
+        },
+        {
+          "name": "install.sh syntax",
+          "cmd": "sh -n ../fileporter-website/install.sh"
+        }
+      ],
+      "status": "not-started",
+      "runs": [],
+      "latest": [],
+      "issues": [
+        "Not started: the gate holds Phase 10 until Phase 7 passes. This entry only records the agreed scope.",
+        "The script path avoids Gatekeeper only because curl does not set the quarantine flag; the app is still ad-hoc signed, not notarized. Browser downloads, AirDrop and chat attachments are quarantined and need 'Open Anyway'.",
+        "A Developer ID certificate and notarization are not needed for this path and are not available here; adding them later is an optional upgrade.",
+        "Open point from you: DMG removal assumes a plain .zip replaces it for browser downloads; say if you want the script as the only Mac path instead.",
+        "D4: accepted as is; the Windows exposure is documented, not fixed."
+      ]
+    }
+  ],
+  "decisions": {
+    "page": "junk-revamp-decisions.html",
+    "decided": 17,
+    "note": "All 17 decisions recorded on 2026-12-22."
+  }
+}

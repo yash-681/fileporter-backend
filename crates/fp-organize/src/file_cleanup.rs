@@ -37,7 +37,6 @@ use crate::apply::{
     finished, mtime_of, run_tasks, Change, Counts, Env, Journal, Step, Task, Throttle,
 };
 use crate::plan::{completed_scan, dest_folder, Builder, StoredPlan};
-use crate::undo::REVIEW_FOLDER;
 
 /// Most files one cleanup may change.
 pub const MAX_CLEANUP_FILES: usize = 10_000;
@@ -154,28 +153,44 @@ pub(crate) fn preview_with_insight_roots(
         }
         None => None,
     };
-    let n = files.len();
     let count = |n: usize| format!("{n} file{}", if n == 1 { "" } else { "s" });
     let mut b = Builder::new(ConflictPolicy::KeepBoth);
+    b.protect(store)?;
     b.insight_roots = insight_roots;
     b.insight_policy_version = insight_policy_version;
     let (title, verb) = match req.action {
         CleanupAction::Trash => {
+            let mut trashed = 0;
             for f in &files {
                 let src = if b.insight_roots.is_empty() {
                     f.abs_path()
                 } else {
                     fp_fs::scan::rel_to_path(&root, &f.rel_path)
                 };
+                if b.skip_protected(&src, None) {
+                    continue;
+                }
                 b.add(f, ActionKind::Trash, src, None);
+                trashed += 1;
             }
             (
-                format!("Move {} to Trash", count(n)),
+                format!("Move {} to Trash", count(trashed)),
                 "moved to the Trash".to_string(),
             )
         }
         CleanupAction::MoveToFolder => {
-            let to = dest.unwrap_or_else(|| root.join(REVIEW_FOLDER));
+            let to = match dest {
+                Some(d) => d,
+                None => {
+                    let (dir, grant) = crate::undo::review_destination(store, &root);
+                    if let Some(id) = grant {
+                        if !folder_ids.contains(&id) {
+                            folder_ids.push(id);
+                        }
+                    }
+                    dir
+                }
+            };
             let mut moved = 0;
             for f in &files {
                 let src = f.abs_path();
@@ -186,8 +201,19 @@ pub(crate) fn preview_with_insight_roots(
                 if in_to {
                     continue; // already there
                 }
-                b.add(f, ActionKind::Move, src, Some(to.join(&f.item.name)));
+                let dst = to.join(&f.item.name);
+                if b.skip_protected(&src, Some(&dst)) {
+                    continue;
+                }
+                b.add(f, ActionKind::Move, src, Some(dst));
                 moved += 1;
+            }
+            if moved == 0 && b.protected_skipped() > 0 {
+                return Err(AppError::new(
+                    ErrorCode::PathNotAllowed,
+                    "Everything chosen is in or around something you protected, so nothing would change.",
+                )
+                .with_details(serde_json::json!({ "skippedUserProtected": b.protected_skipped() })));
             }
             if moved == 0 {
                 return Err(invalid(
@@ -220,11 +246,16 @@ pub(crate) fn preview_with_insight_roots(
                 .file_name()
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_default();
+            let mut archived = 0;
             for f in &files {
+                if b.skip_protected(&f.abs_path(), Some(&zip)) {
+                    continue;
+                }
                 b.add_archive(f, f.abs_path(), &zip);
+                archived += 1;
             }
             (
-                format!("Archive {} into “{zip_name}”", count(n)),
+                format!("Archive {} into “{zip_name}”", count(archived)),
                 format!("archived into “{zip_name}”"),
             )
         }
@@ -493,6 +524,7 @@ pub(crate) fn run_archive(
 /// already under its real name was verified before it got that name.
 pub(crate) fn recover_archive_row(store: &Store, op: &str, r: &JournalRow) {
     let zip = PathBuf::from(r.dst.as_deref().unwrap_or(&r.src));
+    // SAFE: removes the temporary zip this cleanup created itself
     let _ = std::fs::remove_file(archive::temp_path(&zip));
     if std::fs::metadata(&zip).is_ok_and(|m| m.is_file()) {
         let size = std::fs::metadata(&zip).map(|m| m.len()).unwrap_or(0);

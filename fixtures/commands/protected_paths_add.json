@@ -1,0 +1,28 @@
+{
+  "command": "protected_paths_add",
+  "cases": [
+    {
+      "name": "protect a folder",
+      "request": {
+        "path": "/Users/sam/Projects/thesis"
+      },
+      "response": {
+        "items": [
+          {
+            "path": "/Users/sam/Projects/thesis",
+            "addedAt": "2026-12-22T09:00:00Z",
+            "exists": true,
+            "isFolder": true
+          },
+          {
+            "path": "/Users/sam/Documents/contract.pdf",
+            "addedAt": "2026-12-22T09:05:00Z",
+            "exists": false,
+            "isFolder": false
+          }
+        ],
+        "limit": 500
+      }
+    }
+  ]
+}

@@ -18,7 +18,10 @@ availableBytes: number | null,
  */
 importantUsageAvailableBytes: number | null, 
 /**
- * Reclaimable space, when provided by the operating system.
+ * macOS: `importantUsageAvailableBytes - availableBytes` (space the system can give
+ * back on demand: purgeable caches, local snapshots, iCloud copies), 0 when not
+ * positive. Not a snapshot total: no public API reports snapshot byte sizes. Null
+ * when either input is unknown and on Windows.
  */
 purgeableBytes: number | null, 
 /**

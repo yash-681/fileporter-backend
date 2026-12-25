@@ -23,6 +23,9 @@
       "name": "Files & scanning"
     },
     {
+      "name": "Junk"
+    },
+    {
       "name": "Organize"
     },
     {
@@ -127,6 +130,639 @@
         "responses": {
           "200": {
             "description": "Tauri IPC result: SpaceInsightsSummary. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_scan": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk scan",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: —. Response: JunkScanSummary (read-only measurement of rule-defined app-cache, log, crash and developer-cache locations for the whole user profile, independent of granted folders). Errors: —. Contract status: ✅\n\nResponse DTO: [`JunkScanSummary`](../bindings/JunkScanSummary.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_scan",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "JunkScanSummary",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: JunkScanSummary. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_index_refresh": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk index refresh",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: —. Response: JunkScanSummary (measures every location again, ignoring the index). Errors: —. Contract status: ✅\n\nResponse DTO: [`JunkScanSummary`](../bindings/JunkScanSummary.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_index_refresh",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "JunkScanSummary",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: JunkScanSummary. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_index_status": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk index status",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: —. Response: JunkIndexStatus. Errors: —. Contract status: ✅\n\nResponse DTO: [`JunkIndexStatus`](../bindings/JunkIndexStatus.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_index_status",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "JunkIndexStatus",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: JunkIndexStatus. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_nudge_set": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk nudge set",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: JunkNudgeRequest. Response: JunkIndexStatus. Errors: —. Contract status: ✅\n\nRequest DTO: [`JunkNudgeRequest`](../bindings/JunkNudgeRequest.ts).\n\nResponse DTO: [`JunkIndexStatus`](../bindings/JunkIndexStatus.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_nudge_set",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": "JunkNudgeRequest",
+        "x-fileporter-response-type": "JunkIndexStatus",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: JunkIndexStatus. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "Tauri invoke argument `req`, typed as `JunkNudgeRequest`. See the generated binding linked below.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "See ../bindings/JunkNudgeRequest.ts for the exact DTO.",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/protected_paths_list": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Protected paths list",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: —. Response: ProtectedPaths. Errors: —. Contract status: ✅\n\nResponse DTO: [`ProtectedPaths`](../bindings/ProtectedPaths.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "protected_paths_list",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "ProtectedPaths",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: ProtectedPaths. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/protected_paths_add": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Protected paths add",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: ProtectedPathRequest. Response: ProtectedPaths (the whole list after the change). Errors: E_INVALID_INPUT. Contract status: ✅\n\nRequest DTO: [`ProtectedPathRequest`](../bindings/ProtectedPathRequest.ts).\n\nResponse DTO: [`ProtectedPaths`](../bindings/ProtectedPaths.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "protected_paths_add",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": "ProtectedPathRequest",
+        "x-fileporter-response-type": "ProtectedPaths",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: ProtectedPaths. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "Tauri invoke argument `req`, typed as `ProtectedPathRequest`. See the generated binding linked below.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "See ../bindings/ProtectedPathRequest.ts for the exact DTO.",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/protected_paths_pick": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Protected paths pick",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: `ProtectedPickRequest { kind: files \\. Response: folder, title? }`: backend opens the native picker. Errors: ProtectedPicked { added, list } (added empty if the picker was closed or everything was already protected). Contract status: ✅\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "protected_paths_pick",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": null,
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: see contract. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/protected_paths_remove": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Protected paths remove",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: ProtectedPathRequest. Response: ProtectedPaths. Errors: —. Contract status: ✅\n\nRequest DTO: [`ProtectedPathRequest`](../bindings/ProtectedPathRequest.ts).\n\nResponse DTO: [`ProtectedPaths`](../bindings/ProtectedPaths.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "protected_paths_remove",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": "ProtectedPathRequest",
+        "x-fileporter-response-type": "ProtectedPaths",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: ProtectedPaths. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "Tauri invoke argument `req`, typed as `ProtectedPathRequest`. See the generated binding linked below.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "See ../bindings/ProtectedPathRequest.ts for the exact DTO.",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_orphans_scan": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk orphans scan",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: —. Response: OrphanScanSummary (data left by apps that are no longer installed; review-only, never preselected). Errors: E_PERMISSION_DENIED. Contract status: ✅\n\nResponse DTO: [`OrphanScanSummary`](../bindings/OrphanScanSummary.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_orphans_scan",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "OrphanScanSummary",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: OrphanScanSummary. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_preview": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk preview",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: JunkPreviewRequest { ids }. Response: JunkPlan (saved, expiring 30 min; grouped by rule, no paths). Errors: E_INVALID_INPUT, E_PATH_NOT_ALLOWED. Contract status: ✅\n\nResponse DTO: [`JunkPlan`](../bindings/JunkPlan.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_preview",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "JunkPlan",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: JunkPlan. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/apps_list": {
+      "post": {
+        "tags": [
+          "Junk"
+        ],
+        "summary": "[Implemented] Apps list",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: none. Response: AppsList (installed apps, each with the files it leaves behind). Errors: none. Contract status: ✅\n\nResponse DTO: [`AppsList`](../bindings/AppsList.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "apps_list",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "AppsList",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: AppsList. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/apps_preview": {
+      "post": {
+        "tags": [
+          "Junk"
+        ],
+        "summary": "[Implemented] Apps preview",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: AppsPreviewRequest { selections: [{ appId, keys }], handling? } (1 to 50 apps). Response: JunkPlan. Errors: E_INVALID_INPUT. Contract status: ✅\n\nResponse DTO: [`JunkPlan`](../bindings/JunkPlan.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "apps_preview",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "JunkPlan",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: JunkPlan. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/apps_icons": {
+      "post": {
+        "tags": [
+          "Junk"
+        ],
+        "summary": "[Implemented] Apps icons",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: AppIconsRequest { appIds } (1 to 100 ids from apps_list). Response: AppIcons { icons: [{ appId, dataUrl }] } (PNG data URLs, 64 px; apps without a readable icon are left out). Errors: E_INVALID_INPUT. Contract status: ✅\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "apps_icons",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": null,
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: see contract. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_apply": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk apply",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: JunkApplyRequest { planId }. Response: JunkApplyResult. Errors: E_NOT_FOUND, E_PLAN_STALE, E_INTERNAL. Contract status: ✅\n\nResponse DTO: [`JunkApplyResult`](../bindings/JunkApplyResult.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_apply",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "JunkApplyResult",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: JunkApplyResult. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_undo": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk undo",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: JunkUndoRequest { opId }. Response: JunkUndoResult. Errors: E_NOT_FOUND. Contract status: ✅\n\nResponse DTO: [`JunkUndoResult`](../bindings/JunkUndoResult.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_undo",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "JunkUndoResult",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: JunkUndoResult. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_sweep": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk sweep",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: —. Response: JunkSweepResult. Errors: —. Contract status: ✅\n\nResponse DTO: [`JunkSweepResult`](../bindings/JunkSweepResult.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_sweep",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "JunkSweepResult",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: JunkSweepResult. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_release": {
+      "post": {
+        "tags": [
+          "Junk"
+        ],
+        "summary": "[Implemented] Junk release",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: JunkReleaseRequest { opIds } (1 to 50 cleanup ids). Response: JunkSweepResult. Errors: E_INVALID_INPUT. Contract status: ✅\n\nResponse DTO: [`JunkSweepResult`](../bindings/JunkSweepResult.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_release",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "JunkSweepResult",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: JunkSweepResult. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_optimize": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk optimize",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: —. Response: JunkOptimizeResult (a visible tidy-up, reported step by step). Errors: —. Contract status: ✅\n\nResponse DTO: [`JunkOptimizeResult`](../bindings/JunkOptimizeResult.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_optimize",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "JunkOptimizeResult",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: JunkOptimizeResult. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_cancel": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk cancel",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: —. Response: JunkCancelResult { stoppedJobs }. Errors: —. Contract status: ✅\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_cancel",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": null,
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: see contract. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_history": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk history",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: —. Response: JunkHistory (past junk cleanups, newest first, with the last Optimize run). Errors: —. Contract status: ✅\n\nResponse DTO: [`JunkHistory`](../bindings/JunkHistory.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_history",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "JunkHistory",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: JunkHistory. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_system_scan": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk system scan",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: —. Response: SystemJunkSummary (system-wide junk needing administrator rights; measuring needs none). Errors: —. Contract status: ✅\n\nResponse DTO: [`SystemJunkSummary`](../bindings/SystemJunkSummary.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_system_scan",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "SystemJunkSummary",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: SystemJunkSummary. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
+    "/tauri/junk_system_clean": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "[Implemented] Junk system clean",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: SystemCleanRequest { ids }. Response: SystemCleanResult. Errors: E_INVALID_INPUT, E_PATH_NOT_ALLOWED, E_INTERNAL. Contract status: ✅\n\nResponse DTO: [`SystemCleanResult`](../bindings/SystemCleanResult.ts).\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "junk_system_clean",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": "SystemCleanResult",
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: SystemCleanResult. This is not an HTTP response."
           },
           "default": {
             "description": "Tauri AppError rejection; see docs/contracts/errors.md."

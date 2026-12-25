@@ -1,0 +1,17 @@
+{
+  "command": "junk_cancel",
+  "cases": [
+    {
+      "name": "stopped one job",
+      "response": {
+        "stoppedJobs": 1
+      }
+    },
+    {
+      "name": "nothing running",
+      "response": {
+        "stoppedJobs": 0
+      }
+    }
+  ]
+}

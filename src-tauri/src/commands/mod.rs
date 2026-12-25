@@ -6,7 +6,9 @@
 pub mod app;
 pub mod assist;
 pub mod files;
+pub mod junk;
 pub mod organize;
+pub mod protect;
 pub mod sharing;
 
 use fp_core::{AppError, AppResult};

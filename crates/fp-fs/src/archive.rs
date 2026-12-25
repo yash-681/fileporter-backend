@@ -147,6 +147,7 @@ pub fn write_verified(
         Ok(w)
     });
     if res.is_err() {
+        // SAFE: removes the temporary file this archive write created itself
         let _ = fs::remove_file(&tmp);
     }
     res

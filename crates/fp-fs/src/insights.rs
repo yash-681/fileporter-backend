@@ -8,9 +8,9 @@ use fp_core::dto::{SpaceInsight, SpaceInsightSizeBasis, SpaceInsightStatus, Spac
 use walkdir::WalkDir;
 
 struct Location {
-    id: &'static str,
-    label: &'static str,
-    display_path: &'static str,
+    id: String,
+    label: String,
+    display_path: String,
     path: PathBuf,
 }
 
@@ -51,16 +51,16 @@ pub fn catalog_paths() -> Option<Vec<(String, PathBuf)>> {
     catalog().map(|locations| {
         locations
             .into_iter()
-            .map(|location| (location.id.to_string(), location.path))
+            .map(|location| (location.id, location.path))
             .collect()
     })
 }
 
 fn measure_location(location: Location) -> SpaceInsight {
     let base = |status, bytes, file_count, note| SpaceInsight {
-        id: location.id.into(),
-        label: location.label.into(),
-        location: location.display_path.into(),
+        id: location.id.clone(),
+        label: location.label.clone(),
+        location: location.display_path.clone(),
         status,
         bytes,
         file_count,
@@ -209,158 +209,36 @@ fn size_basis() -> SpaceInsightSizeBasis {
     SpaceInsightSizeBasis::Logical
 }
 
+/// The measured locations: every rule flagged `insight` in the junk rules
+/// for this OS (macOS and Windows only).
 fn catalog() -> Option<Vec<Location>> {
-    #[cfg(target_os = "macos")]
-    {
-        let home = absolute_env_path("HOME")?;
-        Some(vec![
-            location(
-                "user-caches",
-                "User application caches",
-                "~/Library/Caches",
-                home.join("Library/Caches"),
-            ),
-            location(
-                "xcode-derived-data",
-                "Xcode Derived Data",
-                "~/Library/Developer/Xcode/DerivedData",
-                home.join("Library/Developer/Xcode/DerivedData"),
-            ),
-            location(
-                "xcode-archives",
-                "Xcode Archives",
-                "~/Library/Developer/Xcode/Archives",
-                home.join("Library/Developer/Xcode/Archives"),
-            ),
-            location(
-                "xcode-device-support",
-                "Xcode device support files",
-                "~/Library/Developer/Xcode/iOS DeviceSupport",
-                home.join("Library/Developer/Xcode/iOS DeviceSupport"),
-            ),
-            location(
-                "xcode-documentation-cache",
-                "Xcode documentation cache",
-                "~/Library/Developer/Xcode/DocumentationCache",
-                home.join("Library/Developer/Xcode/DocumentationCache"),
-            ),
-            location(
-                "simulator-devices",
-                "iOS Simulator devices",
-                "~/Library/Developer/CoreSimulator/Devices",
-                home.join("Library/Developer/CoreSimulator/Devices"),
-            ),
-            location(
-                "simulator-caches",
-                "iOS Simulator caches",
-                "~/Library/Developer/CoreSimulator/Caches",
-                home.join("Library/Developer/CoreSimulator/Caches"),
-            ),
-            location(
-                "crash-reports",
-                "Crash reports",
-                "~/Library/Logs/DiagnosticReports",
-                home.join("Library/Logs/DiagnosticReports"),
-            ),
-            location(
-                "ios-backups",
-                "iPhone and iPad backups",
-                "~/Library/Application Support/MobileSync/Backup",
-                home.join("Library/Application Support/MobileSync/Backup"),
-            ),
-        ])
-    }
+    let platform = crate::junk_rules::Platform::current()?;
+    let env = crate::junk_rules::RuleEnv::current()?;
+    // Windows needs LOCALAPPDATA; macOS needs an absolute HOME (checked above).
     #[cfg(target_os = "windows")]
-    {
-        let local = absolute_env_path("LOCALAPPDATA")?;
-        Some(vec![
-            location(
-                "user-temp",
-                "User temporary files",
-                "%LOCALAPPDATA%\\Temp",
-                local.join("Temp"),
-            ),
-            location(
-                "crash-dumps",
-                "Crash dumps",
-                "%LOCALAPPDATA%\\CrashDumps",
-                local.join("CrashDumps"),
-            ),
-            location(
-                "directx-shader-cache",
-                "DirectX shader cache",
-                "%LOCALAPPDATA%\\D3DSCache",
-                local.join("D3DSCache"),
-            ),
-            location(
-                "windows-error-reports",
-                "Windows error reports",
-                "%LOCALAPPDATA%\\Microsoft\\Windows\\WER",
-                local.join("Microsoft/Windows/WER"),
-            ),
-        ])
-    }
-    #[cfg(target_os = "linux")]
-    {
-        let home = absolute_env_path("HOME")?;
-        let (cache, cache_display) = xdg_cache_path(&home, std::env::var_os("XDG_CACHE_HOME"));
-        Some(vec![
-            location(
-                "user-caches",
-                "User application caches",
-                cache_display,
-                cache,
-            ),
-            location(
-                "legacy-thumbnail-cache",
-                "Legacy thumbnail cache",
-                "~/.thumbnails",
-                home.join(".thumbnails"),
-            ),
-            location(
-                "user-data",
-                "Local application data",
-                "~/.local/share",
-                home.join(".local/share"),
-            ),
-        ])
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
-    {
-        None
-    }
+    env.local_appdata.as_ref()?;
+    Some(
+        crate::junk_rules::current()
+            .iter()
+            .filter(|rule| rule.insight)
+            .filter_map(|rule| {
+                let path = crate::junk_rules::expand_root(rule, &env)?;
+                Some(location(
+                    &rule.id,
+                    &rule.label,
+                    &crate::junk_rules::display_root(rule, platform),
+                    path,
+                ))
+            })
+            .collect(),
+    )
 }
 
-fn absolute_env_path(name: &str) -> Option<PathBuf> {
-    absolute_path(PathBuf::from(std::env::var_os(name)?))
-}
-
-fn absolute_path(path: PathBuf) -> Option<PathBuf> {
-    path.is_absolute().then_some(path)
-}
-
-#[cfg(target_os = "linux")]
-fn xdg_cache_path(
-    home: &std::path::Path,
-    configured: Option<std::ffi::OsString>,
-) -> (PathBuf, &'static str) {
-    configured
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .map(|path| (path, "XDG_CACHE_HOME"))
-        .unwrap_or_else(|| (home.join(".cache"), "~/.cache"))
-}
-
-fn location(
-    id: &'static str,
-    label: &'static str,
-    display_path: &'static str,
-    path: PathBuf,
-) -> Location {
+fn location(id: &str, label: &str, display_path: &str, path: PathBuf) -> Location {
     Location {
-        id,
-        label,
-        display_path,
+        id: id.into(),
+        label: label.into(),
+        display_path: display_path.into(),
         path,
     }
 }
@@ -482,7 +360,7 @@ mod tests {
         };
         let ids = locations
             .iter()
-            .map(|location| location.id)
+            .map(|location| location.id.clone())
             .collect::<Vec<_>>();
         #[cfg(target_os = "macos")]
         for id in [
@@ -490,34 +368,11 @@ mod tests {
             "xcode-documentation-cache",
             "simulator-caches",
         ] {
-            assert!(ids.contains(&id), "missing location {id}");
+            assert!(ids.iter().any(|i| i == id), "missing location {id}");
         }
         #[cfg(target_os = "windows")]
         for id in ["directx-shader-cache", "windows-error-reports"] {
-            assert!(ids.contains(&id), "missing location {id}");
+            assert!(ids.iter().any(|i| i == id), "missing location {id}");
         }
-        #[cfg(target_os = "linux")]
-        assert!(ids.contains(&"legacy-thumbnail-cache"));
-    }
-
-    #[test]
-    fn relative_paths_are_not_accepted_as_catalog_roots() {
-        assert!(absolute_path(PathBuf::from("relative/path")).is_none());
-        let absolute = std::env::current_dir().unwrap().join("absolute");
-        assert_eq!(absolute_path(absolute.clone()), Some(absolute));
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn relative_xdg_cache_path_uses_the_home_cache_directory() {
-        let home = PathBuf::from("/home/test-user");
-        assert_eq!(
-            xdg_cache_path(&home, Some("relative/cache".into())),
-            (home.join(".cache"), "~/.cache")
-        );
-        assert_eq!(
-            xdg_cache_path(&home, Some("/custom/cache".into())),
-            (PathBuf::from("/custom/cache"), "XDG_CACHE_HOME")
-        );
     }
 }

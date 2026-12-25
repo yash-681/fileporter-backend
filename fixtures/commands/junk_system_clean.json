@@ -1,0 +1,56 @@
+{
+  "command": "junk_system_clean",
+  "cases": [
+    {
+      "name": "cleaned",
+      "request": {
+        "ids": [
+          "sys-library-caches"
+        ]
+      },
+      "response": {
+        "opId": "op_01HSYS",
+        "removed": 13,
+        "removedBytes": 52000000,
+        "skipped": 1,
+        "cancelled": false,
+        "skippedReasons": [
+          {
+            "reason": "changed, in use or too recent",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "prompt-cancelled",
+      "request": {
+        "ids": [
+          "sys-library-caches"
+        ]
+      },
+      "response": {
+        "opId": "",
+        "removed": 0,
+        "removedBytes": 0,
+        "skipped": 0,
+        "cancelled": true,
+        "skippedReasons": []
+      }
+    },
+    {
+      "name": "empty",
+      "request": {
+        "ids": []
+      },
+      "error": {
+        "code": "E_INVALID_INPUT",
+        "message": "Choose at least one distinct location.",
+        "retryable": false,
+        "details": {
+          "field": "ids"
+        }
+      }
+    }
+  ]
+}

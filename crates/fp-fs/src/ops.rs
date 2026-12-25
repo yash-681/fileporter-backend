@@ -156,10 +156,12 @@ fn rename_case_only(src: &Path, dst: &Path) -> io::Result<()> {
             "a temporary name from an earlier rename is in the way",
         ));
     }
+    // SAFE: low-level move/copy primitive; every caller has already passed PathGuard or the policy and is journaled
     retry(|| fs::rename(src, &tmp))?;
     // `dst` is free now; never replace something that appeared there.
     if let Err(e) = place_no_clobber(&tmp, dst) {
         if fs::symlink_metadata(&tmp).is_ok() && fs::symlink_metadata(src).is_err() {
+            // SAFE: low-level move/copy primitive; every caller has already passed PathGuard or the policy and is journaled
             let _ = fs::rename(&tmp, src);
         }
         return Err(e);
@@ -184,8 +186,10 @@ pub fn move_file(src: &Path, dst: &Path) -> io::Result<()> {
     }
     match fs::hard_link(src, dst) {
         Ok(()) => {
+            // SAFE: low-level move/copy primitive; every caller has already passed PathGuard or the policy and is journaled
             if let Err(e) = retry(|| fs::remove_file(src)) {
                 // Leave things as they were.
+                // SAFE: low-level move/copy primitive; every caller has already passed PathGuard or the policy and is journaled
                 let _ = fs::remove_file(dst);
                 return Err(e);
             }
@@ -198,6 +202,7 @@ pub fn move_file(src: &Path, dst: &Path) -> io::Result<()> {
             if fs::symlink_metadata(dst).is_ok() {
                 return Err(io::Error::from(ErrorKind::AlreadyExists));
             }
+            // SAFE: low-level move/copy primitive; every caller has already passed PathGuard or the policy and is journaled
             match retry(|| fs::rename(src, dst)) {
                 Err(e) if is_cross_device(&e) => {
                     copy_then_remove(src, dst, &remove_source, &remove_copy)
@@ -243,6 +248,7 @@ pub fn copy_left_behind(e: &io::Error) -> Option<&CopyLeftBehind> {
 }
 
 fn remove_source(p: &Path) -> io::Result<()> {
+    // SAFE: low-level move/copy primitive; every caller has already passed PathGuard or the policy and is journaled
     fs::remove_file(p)
 }
 
@@ -258,6 +264,7 @@ fn remove_copy(p: &Path) -> io::Result<()> {
             let _ = fs::set_permissions(p, perm);
         }
     }
+    // SAFE: low-level move/copy primitive; every caller has already passed PathGuard or the policy and is journaled
     fs::remove_file(p)
 }
 
@@ -301,6 +308,7 @@ pub fn move_dir(src: &Path, dst: &Path) -> io::Result<()> {
     if let Some(parent) = dst.parent() {
         fs::create_dir_all(parent)?;
     }
+    // SAFE: low-level move/copy primitive; every caller has already passed PathGuard or the policy and is journaled
     retry(|| fs::rename(src, dst))
 }
 
@@ -309,10 +317,13 @@ pub fn move_dir(src: &Path, dst: &Path) -> io::Result<()> {
 /// checked rename. On error `dst` was not created.
 pub fn place_no_clobber(tmp: &Path, dst: &Path) -> io::Result<()> {
     match fs::hard_link(tmp, dst) {
+        // SAFE: low-level move/copy primitive; every caller has already passed PathGuard or the policy and is journaled
         Ok(()) => retry(|| fs::remove_file(tmp)).inspect_err(|_| {
+            // SAFE: low-level move/copy primitive; every caller has already passed PathGuard or the policy and is journaled
             let _ = fs::remove_file(dst);
         }),
         Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(e),
+        // SAFE: low-level move/copy primitive; every caller has already passed PathGuard or the policy and is journaled
         Err(_) if fs::symlink_metadata(dst).is_err() => retry(|| fs::rename(tmp, dst)),
         Err(_) => Err(io::Error::from(ErrorKind::AlreadyExists)),
     }

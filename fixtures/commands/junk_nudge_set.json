@@ -1,0 +1,19 @@
+{
+  "command": "junk_nudge_set",
+  "cases": [
+    {
+      "name": "turn on",
+      "request": {
+        "enabled": true
+      },
+      "response": {
+        "entries": 1,
+        "staleCount": 0,
+        "ttlDays": 7,
+        "safeReclaimableBytes": 0,
+        "nudgeEnabled": true,
+        "nudgeSuggested": false
+      }
+    }
+  ]
+}
