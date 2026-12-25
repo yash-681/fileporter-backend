@@ -455,11 +455,18 @@ pub fn fingerprint(root: &Path) -> Option<String> {
         .filter_map(Result::ok)
         .take(50_000)
         .map(|e| {
-            let m = e.metadata().ok();
+            // Windows updates the times and sizes in a folder listing late, so the listing
+            // can differ between two reads of an unchanged folder. Ask the entry itself.
+            let m = if cfg!(windows) {
+                std::fs::symlink_metadata(e.path()).ok()
+            } else {
+                e.metadata().ok()
+            };
             (
                 e.file_name(),
                 m.as_ref().map_or(0, stamp),
-                m.map_or(0, |m| m.len()),
+                m.filter(|m| !cfg!(windows) || !m.is_dir())
+                    .map_or(0, |m| m.len()),
             )
         })
         .collect();

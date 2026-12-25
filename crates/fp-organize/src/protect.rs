@@ -109,23 +109,32 @@ impl Protected {
 mod tests {
     use super::*;
 
+    /// `/h/x` as an absolute path on this system (Windows needs a drive letter).
+    fn at(s: &str) -> PathBuf {
+        if cfg!(windows) && s.starts_with('/') {
+            PathBuf::from(format!("C:{s}"))
+        } else {
+            PathBuf::from(s)
+        }
+    }
+
     fn p(list: &[&str]) -> Protected {
-        Protected::from_paths(&list.iter().map(PathBuf::from).collect::<Vec<_>>())
+        Protected::from_paths(&list.iter().map(|s| at(s)).collect::<Vec<_>>())
     }
 
     #[test]
     fn sources_inside_equal_or_above_a_protected_path_are_blocked() {
         let x = p(&["/h/Docs/Taxes", "/h/keep.txt"]);
-        assert!(x.blocks_src(Path::new("/h/Docs/Taxes")));
-        assert!(x.blocks_src(Path::new("/h/Docs/Taxes/2025/a.pdf")));
+        assert!(x.blocks_src(&at("/h/Docs/Taxes")));
+        assert!(x.blocks_src(&at("/h/Docs/Taxes/2025/a.pdf")));
         assert!(
-            x.blocks_src(Path::new("/h/Docs")),
+            x.blocks_src(&at("/h/Docs")),
             "a folder containing a protected item"
         );
-        assert!(x.blocks_src(Path::new("/h/keep.txt")));
-        assert!(!x.blocks_src(Path::new("/h/Docs/Other/a.pdf")));
+        assert!(x.blocks_src(&at("/h/keep.txt")));
+        assert!(!x.blocks_src(&at("/h/Docs/Other/a.pdf")));
         assert!(
-            !x.blocks_src(Path::new("/h/Docs/Taxes2/a.pdf")),
+            !x.blocks_src(&at("/h/Docs/Taxes2/a.pdf")),
             "a sibling with a longer name"
         );
     }
@@ -133,26 +142,23 @@ mod tests {
     #[test]
     fn destinations_are_blocked_only_inside_a_protected_path() {
         let x = p(&["/h/Docs/Taxes"]);
-        assert!(x.blocks_dst(Path::new("/h/Docs/Taxes/new.pdf")));
-        assert!(!x.blocks_dst(Path::new("/h/Docs/new.pdf")));
-        assert!(x.blocks_item(
-            Path::new("/h/a.txt"),
-            Some(Path::new("/h/Docs/Taxes/a.txt"))
-        ));
-        assert!(!x.blocks_item(Path::new("/h/a.txt"), Some(Path::new("/h/Docs/a.txt"))));
+        assert!(x.blocks_dst(&at("/h/Docs/Taxes/new.pdf")));
+        assert!(!x.blocks_dst(&at("/h/Docs/new.pdf")));
+        assert!(x.blocks_item(&at("/h/a.txt"), Some(&at("/h/Docs/Taxes/a.txt"))));
+        assert!(!x.blocks_item(&at("/h/a.txt"), Some(&at("/h/Docs/a.txt"))));
     }
 
     #[test]
     fn relative_and_dotdot_entries_are_ignored_and_an_empty_list_blocks_nothing() {
         let x = p(&["relative", "/h/../etc"]);
         assert!(x.is_empty());
-        assert!(!x.blocks_item(Path::new("/h/a"), Some(Path::new("/h/b"))));
+        assert!(!x.blocks_item(&at("/h/a"), Some(&at("/h/b"))));
     }
 
     #[test]
     fn nfc_nfd_names_and_verbatim_prefix() {
         let x = p(&["/h/Caf\u{e9}"]);
-        assert!(x.blocks_src(Path::new("/h/Cafe\u{301}/a.txt")));
+        assert!(x.blocks_src(&at("/h/Cafe\u{301}/a.txt")));
         assert_eq!(
             strip_verbatim(Path::new(r"\\?\C:\a")),
             PathBuf::from(r"C:\a")
@@ -167,6 +173,6 @@ mod tests {
     #[test]
     fn matching_ignores_case_where_the_disk_does() {
         let x = p(&["/h/Docs/Taxes"]);
-        assert!(x.blocks_src(Path::new("/h/docs/taxes/a.pdf")));
+        assert!(x.blocks_src(&at("/h/docs/taxes/a.pdf")));
     }
 }

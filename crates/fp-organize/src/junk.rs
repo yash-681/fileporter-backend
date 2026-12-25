@@ -22,7 +22,9 @@ use fp_core::{ids, time, AppError, ErrorCode};
 use fp_fs::finder::FinderError;
 use fp_fs::junk_rules::{self, Rule, RuleEnv, Select};
 use fp_fs::junk_scan::{self, ScanConfig};
-use fp_fs::orphans::{self, OrphanApp};
+#[cfg(any(target_os = "macos", windows))]
+use fp_fs::orphans;
+use fp_fs::orphans::OrphanApp;
 use fp_fs::policy::{owner_name_ok, Identity, Policy, Tri};
 use fp_fs::sink::{self, Sink, SinkError};
 use fp_fs::tool_runner;
@@ -136,9 +138,10 @@ pub fn preview(store: &Store, ctx: &Ctx, req: &JunkPreviewRequest) -> Result<Jun
 }
 
 /// `/Users/me/Library/x` as `~/Library/x` (macOS) for display.
-fn tilde(path: &Path, home: &Path) -> String {
+/// A path for display, with the home folder as `~` and this system's own separators.
+pub(crate) fn tilde(path: &Path, home: &Path) -> String {
     match path.strip_prefix(home) {
-        Ok(rest) => format!("~/{}", rest.to_string_lossy()),
+        Ok(rest) => format!("~{}{}", std::path::MAIN_SEPARATOR, rest.to_string_lossy()),
         Err(_) => path.to_string_lossy().into_owned(),
     }
 }
@@ -1917,7 +1920,10 @@ rebuild_note="n"
         assert_eq!(busy.owner_busy_count, 1);
         assert_eq!(busy.busy[0].app, "com.busy.app");
         assert!(
-            busy.busy[0].location.starts_with("~/Applications/Busy.app"),
+            busy.busy[0]
+                .location
+                .replace(std::path::MAIN_SEPARATOR, "/")
+                .starts_with("~/Applications/Busy.app"),
             "{:?}",
             busy.busy[0]
         );

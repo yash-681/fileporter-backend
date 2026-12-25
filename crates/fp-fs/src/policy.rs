@@ -837,11 +837,10 @@ mod tests {
     #[test]
     fn dangerous_roots_are_refused() {
         let f = fx();
-        let mut roots: Vec<PathBuf> = vec![
-            f.home.clone(),
-            f.home.join("Library"),
-            f.home.join("Documents"),
-        ];
+        let mut roots: Vec<PathBuf> = vec![f.home.clone(), f.home.join("Documents")];
+        if !cfg!(windows) {
+            roots.push(f.home.join("Library"));
+        }
         if cfg!(windows) {
             roots.extend(
                 [

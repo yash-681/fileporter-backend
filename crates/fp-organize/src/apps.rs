@@ -15,16 +15,9 @@ use fp_fs::policy::Tri;
 use fp_store::junk::AppSizeRow;
 use fp_store::Store;
 
-use crate::junk::{preview_apps, AppGroupInput, Ctx};
+use crate::junk::{preview_apps, tilde, AppGroupInput, Ctx};
 
 const MAX_APPS: usize = 50;
-
-fn tilde(path: &Path, home: &Path) -> String {
-    match path.strip_prefix(home) {
-        Ok(rest) => format!("~/{}", rest.to_string_lossy()),
-        Err(_) => path.to_string_lossy().into_owned(),
-    }
-}
 
 /// Key of a file inside one app: its display path, so it stays the same between calls.
 fn key_of(rel: &Related, home: &Path) -> String {

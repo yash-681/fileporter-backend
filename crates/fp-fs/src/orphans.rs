@@ -1005,6 +1005,8 @@ mod tests {
         assert!(!looks_like_library_cache("org.mozilla.firefox"));
     }
 
+    // `old` can only age folders on Unix, and macOS leftovers are only looked for on a Mac.
+    #[cfg(unix)]
     #[test]
     fn leftover_results_carry_the_library_cache_label() {
         let (_t, h) = home();
