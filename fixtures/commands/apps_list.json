@@ -37,7 +37,8 @@
                 "bytes": 32000000,
                 "ready": false
               }
-            ]
+            ],
+            "needsAdmin": false
           },
           {
             "id": "com.example.neverused",
@@ -55,7 +56,8 @@
                 "bytes": 88000000,
                 "ready": true
               }
-            ]
+            ],
+            "needsAdmin": false
           }
         ]
       }

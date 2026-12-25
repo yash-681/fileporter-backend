@@ -21,7 +21,8 @@
             "count": 2
           }
         ],
-        "reviewedBytes": 0
+        "reviewedBytes": 0,
+        "appProblems": []
       }
     },
     {
@@ -51,7 +52,8 @@
         "reviewFolder": "/Users/alex/Desktop/FilePorter Review",
         "toolsRun": 0,
         "cancelled": false,
-        "skippedReasons": []
+        "skippedReasons": [],
+        "appProblems": []
       }
     }
   ]
