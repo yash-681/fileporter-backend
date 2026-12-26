@@ -21,7 +21,7 @@
       "response": {
         "os": "windows",
         "trash": true,
-        "trashUndo": false,
+        "trashUndo": true,
         "lanDiscovery": true,
         "folderMonitoring": false,
         "resumableTransfers": true,

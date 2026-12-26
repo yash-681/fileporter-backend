@@ -225,6 +225,13 @@ pub struct JunkApplyResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub review_folder: Option<String>,
+    /// Apps removed by their own uninstaller (Windows), with what went along. Counted in
+    /// `moved`, but `junk_undo` can't bring them back: they have to be installed again.
+    #[serde(default)]
+    pub uninstalled: u32,
+    #[serde(default)]
+    #[ts(type = "number")]
+    pub uninstalled_bytes: u64,
     pub tools_run: u32,
     pub cancelled: bool,
     pub skipped_reasons: Vec<JunkReasonCount>,
@@ -273,6 +280,10 @@ pub struct JunkUndoResult {
     /// Items that cannot be put back (tool runs, Trash without a known
     /// location, expired or skipped items).
     pub not_undoable: u32,
+    /// Those of `not_undoable` that an app's own uninstaller removed (Windows): the app
+    /// has to be installed again.
+    #[serde(default)]
+    pub uninstalled: u32,
     /// Items that could not be restored now (for example the name is taken).
     pub failed: u32,
 }
@@ -600,6 +611,12 @@ pub struct JunkOperation {
     pub expired_items: u32,
     /// Items cleaned by a tool (never undoable).
     pub tool_items: u32,
+    /// Apps removed by their own uninstaller (never undoable), and their size.
+    #[serde(default)]
+    pub uninstalled_items: u32,
+    #[serde(default)]
+    #[ts(type = "number")]
+    pub uninstalled_bytes: u64,
     /// When the first set-aside item's undo window ends.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

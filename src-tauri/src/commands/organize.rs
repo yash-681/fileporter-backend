@@ -65,7 +65,7 @@ pub async fn overview_summary(state: State<'_, AppState>) -> AppResult<OverviewS
     let store = state.store.clone();
     let duplicate_exclusions = exclusions(&state);
     // Reachability lives in the sharing node (not the database).
-    let devices = match &state.node {
+    let devices = match state.sharing.now() {
         Some(node) => {
             let list = node.devices_list();
             DeviceCounts {

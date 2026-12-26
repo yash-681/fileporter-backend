@@ -45,6 +45,10 @@ expiredItems: number,
  */
 toolItems: number, 
 /**
+ * Apps removed by their own uninstaller (never undoable), and their size.
+ */
+uninstalledItems: number, uninstalledBytes: number, 
+/**
  * When the first set-aside item's undo window ends.
  */
 undoUntil?: string, canUndo: boolean, 

@@ -526,11 +526,7 @@ pub fn volumes() -> io::Result<VolumeStorageSummary> {
             .as_deref()
             .is_some_and(|system| drive.eq_ignore_ascii_case(system));
         volumes.push(VolumeStorage {
-            display_name: if is_startup {
-                "Startup volume".to_string()
-            } else {
-                drive.to_string()
-            },
+            display_name: format!("{} ({drive})", volume_label(root_with_nul)),
             mount_path,
             is_startup,
             total_bytes: metrics.map(|m| m.0),
@@ -547,6 +543,35 @@ pub fn volumes() -> io::Result<VolumeStorageSummary> {
         supported: true,
         volumes,
     })
+}
+
+/// The drive's own name, or what File Explorer calls one without a name.
+/// `root` is NUL-terminated, like `C:\`.
+#[cfg(windows)]
+fn volume_label(root: &[u16]) -> String {
+    use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;
+    let mut name = [0u16; 261];
+    // SAFETY: `root` is NUL-terminated, `name` is writable for its length and
+    // the values not wanted are null.
+    let ok = unsafe {
+        GetVolumeInformationW(
+            root.as_ptr(),
+            name.as_mut_ptr(),
+            name.len() as u32,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    let len = name.iter().position(|c| *c == 0).unwrap_or(0);
+    let label = String::from_utf16_lossy(&name[..len]).trim().to_string();
+    if ok == 0 || label.is_empty() {
+        "Local Disk".into()
+    } else {
+        label
+    }
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux", windows))]

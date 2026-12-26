@@ -266,16 +266,14 @@ static START_ERROR: Mutex<Option<AppError>> = Mutex::new(None);
 fn identity_error(e: IdentityError) -> AppError {
     match e {
         IdentityError::KeychainDenied(_) => {
-            let store = if cfg!(windows) {
-                "Credential Manager"
+            // Windows never asks about its Credential Manager.
+            let message = if cfg!(windows) {
+                "FilePorter couldn't use Windows Credential Manager, where it keeps your pairings. Quit and reopen FilePorter to try again."
             } else {
-                "Keychain"
+                "FilePorter needs Keychain access to keep your pairings. Quit and reopen FilePorter, then choose Always Allow when asked."
             };
-            AppError::new(
-                ErrorCode::PermissionDenied,
-                format!("FilePorter needs {store} access to keep your pairings. Quit and reopen FilePorter, then choose Always Allow when asked."),
-            )
-            .with_details(serde_json::json!({ "reason": "keychainDenied" }))
+            AppError::new(ErrorCode::PermissionDenied, message)
+                .with_details(serde_json::json!({ "reason": "keychainDenied" }))
         }
         IdentityError::Io(e) => {
             tracing::error!(error = %e, "identity");

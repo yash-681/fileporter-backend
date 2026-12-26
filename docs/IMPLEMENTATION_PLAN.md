@@ -10,7 +10,7 @@ The docx calls the product **FileFlow** and the prototype calls it **FilePorter*
 
 This is the **day-1 proposal**, written 12 Dec before a line of code existed. It's kept as-is below for the historical record of what was planned and why — command names, the data model and the technical-decision table have since evolved in the real code, sometimes a lot (e.g. Duplicates is now a filter on a unified "Clean up" screen, not its own `duplicates_*` command family as §4 proposed). **For the current, accurate state of the backend, use these instead of this document:**
 
-- `docs/contracts/commands.md` + `docs/contracts/CHANGELOG.md` — the real, living command list and contract version (now `0.15.0`, not the "first pass" in §4 below).
+- `docs/contracts/commands.md` + `docs/contracts/CHANGELOG.md` — the real, living command list and contract version (now `0.16.0`, not the "first pass" in §4 below).
 - `docs/mole-integration.html` — the implementation-status tracker, including the 16 Dec frontend/backend handoff backlog (B-1…B-20) and what's still open.
 - `docs/backend-architecture.html` — known bugs/perf issues found after the fact and their fix status.
 

@@ -144,7 +144,9 @@ pub fn run_in_env(
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
     }
-    let mut child = cmd.spawn().map_err(|e| ToolError::Spawn(e.to_string()))?;
+    let mut child = crate::win::no_console(&mut cmd)
+        .spawn()
+        .map_err(|e| ToolError::Spawn(e.to_string()))?;
     // Read both pipes while waiting: a tool that prints a lot would otherwise
     // block on a full pipe and be mistaken for a hung one.
     let out_rx = child.stdout.take().map(read_tail_in_thread);

@@ -11,6 +11,7 @@ export type FileDetail = { file: FileItem, isHidden: boolean, isReadOnly: boolea
 contentHash?: string, 
 /**
  * When the file was put in its current folder ("Date Added" in
- * Finder). macOS only; absent elsewhere. Not the creation time.
+ * Finder). Windows keeps no such date: there it is when this copy was
+ * created, which copying or downloading into the folder sets too.
  */
 addedAt?: string, };

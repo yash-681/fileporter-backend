@@ -21,6 +21,27 @@ pub fn pick() -> Option<PathBuf> {
     std::env::var_os("FILEPORTER_E2E_PICK").map(PathBuf::from)
 }
 
+/// `FILEPORTER_E2E_HOLD_SHARING`: sharing waits this many milliseconds before
+/// it starts, like macOS does while its Keychain question is open.
+pub fn hold_sharing() {
+    let hold = std::env::var("FILEPORTER_E2E_HOLD_SHARING")
+        .ok()
+        .and_then(|ms| ms.parse().ok());
+    if let Some(ms) = hold {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
+}
+
+/// `FILEPORTER_E2E_FULL_DISK`: a file that holds `granted` or `restricted`,
+/// read on every check, so a test can play turning Full Disk Access on.
+#[cfg(target_os = "macos")]
+pub fn full_disk_access() -> Option<fp_core::dto::FullDiskAccessStatus> {
+    use fp_core::dto::FullDiskAccessStatus::{Granted, Restricted};
+    let path = std::env::var_os("FILEPORTER_E2E_FULL_DISK")?;
+    let granted = std::fs::read_to_string(path).is_ok_and(|s| s.trim() == "granted");
+    Some(if granted { Granted } else { Restricted })
+}
+
 /// "Show in Finder/Explorer" only records the call, so a test run never
 /// opens file-manager windows.
 pub fn reveal_disabled() -> bool {

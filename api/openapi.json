@@ -828,6 +828,33 @@
         }
       }
     },
+    "/tauri/startup_status": {
+      "post": {
+        "tags": [
+          "App & settings"
+        ],
+        "summary": "[Implemented] Startup status",
+        "description": "Transport: Tauri IPC (`invoke`), not HTTP.\n\nRequest: —. Response: `StartupStatus { sharing: \"starting\"\\. Errors: \"ready\"\\. Contract status: ✅\n\nContract: [`docs/contracts/commands.md`](../docs/contracts/commands.md).\n\nThis catalog is display-only; this operation cannot be called from Swagger UI.",
+        "operationId": "startup_status",
+        "x-fileporter-status": "implemented",
+        "x-fileporter-transport": "tauri-ipc",
+        "x-fileporter-request-type": null,
+        "x-fileporter-response-type": null,
+        "x-fileporter-contract": "docs/contracts/commands.md",
+        "responses": {
+          "200": {
+            "description": "Tauri IPC result: see contract. This is not an HTTP response."
+          },
+          "default": {
+            "description": "Tauri AppError rejection; see docs/contracts/errors.md."
+          }
+        },
+        "externalDocs": {
+          "description": "Command contract",
+          "url": "../docs/contracts/commands.md"
+        }
+      }
+    },
     "/tauri/open_privacy_settings": {
       "post": {
         "tags": [

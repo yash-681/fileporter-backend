@@ -38,7 +38,8 @@
                 "ready": false
               }
             ],
-            "needsAdmin": false
+            "needsAdmin": false,
+            "uninstaller": false
           },
           {
             "id": "com.example.neverused",
@@ -57,7 +58,44 @@
                 "ready": true
               }
             ],
-            "needsAdmin": false
+            "needsAdmin": false,
+            "uninstaller": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "installed apps on windows",
+      "response": {
+        "supported": true,
+        "hidden": 9,
+        "apps": [
+          {
+            "id": "hkcu:Spotify",
+            "name": "Spotify",
+            "version": "1.2.52",
+            "bytes": 412000000,
+            "usedDaysAgo": 4,
+            "installedDaysAgo": 820,
+            "running": true,
+            "files": [
+              {
+                "key": "~\\AppData\\Roaming\\Spotify",
+                "kind": "Application",
+                "path": "~\\AppData\\Roaming\\Spotify",
+                "bytes": 412000000,
+                "ready": true
+              },
+              {
+                "key": "~\\AppData\\Local\\Spotify",
+                "kind": "Settings and local data",
+                "path": "~\\AppData\\Local\\Spotify",
+                "bytes": 32000000,
+                "ready": false
+              }
+            ],
+            "needsAdmin": false,
+            "uninstaller": true
           }
         ]
       }

@@ -17,6 +17,7 @@ use fp_core::dto::{
     DUPLICATE_MIN_SIZE,
 };
 use fp_core::events::{self as ev, emit, EventSink, OpCompleted, OpPhase, OpProgress};
+use fp_core::text::BIN;
 use fp_core::AppError;
 use fp_core::ErrorCode;
 use fp_fs::hash::{empty_hash, hash_file_buf, BUF, PARTIAL};
@@ -939,17 +940,20 @@ pub fn preview_with(
     }
     let n = |n: u32| format!("{n} duplicate{}", if n == 1 { "" } else { "s" });
     let (title, verb) = match req.action {
-        DuplicateAction::Trash => (format!("Move {} to Trash", n(count)), "moved to the Trash"),
+        DuplicateAction::Trash => (
+            format!("Move {} to {BIN}", n(count)),
+            format!("moved to the {BIN}"),
+        ),
         DuplicateAction::MoveToReview => (
             format!("Move {} to review folder", n(count)),
-            "moved to the review folder",
+            "moved to the review folder".to_string(),
         ),
     };
     b.finish(
         store,
         PlanKind::Duplicates,
         title,
-        verb,
+        &verb,
         folders,
         &req.scan_id,
         root.clone(),

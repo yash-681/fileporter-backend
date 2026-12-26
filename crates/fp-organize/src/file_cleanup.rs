@@ -26,6 +26,7 @@ use fp_core::dto::{
     OperationStatus, PlanKind,
 };
 use fp_core::events::{self as ev, emit, OpCompleted, OpPhase, OpProgress};
+use fp_core::text::BIN;
 use fp_core::{AppError, ErrorCode};
 use fp_fs::archive::{self, ArchiveError, Entry};
 use fp_store::files::FileRecord;
@@ -174,8 +175,8 @@ pub(crate) fn preview_with_insight_roots(
                 trashed += 1;
             }
             (
-                format!("Move {} to Trash", count(trashed)),
-                "moved to the Trash".to_string(),
+                format!("Move {} to {BIN}", count(trashed)),
+                format!("moved to the {BIN}"),
             )
         }
         CleanupAction::MoveToFolder => {

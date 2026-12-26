@@ -18,6 +18,27 @@ pub enum FinderError {
     NotAllowed,
     #[error("Finder couldn’t move it")]
     Failed,
+    // Windows, where an app is removed by its own uninstaller.
+    #[error("The permission Windows asked for wasn’t given")]
+    NotConfirmed,
+    #[error("Its uninstaller was closed before it finished")]
+    Unfinished,
+    #[error("Its uninstaller stopped with an error")]
+    Uninstaller,
+    #[error("Its uninstaller is missing. Install the app again, then remove it")]
+    NoUninstaller,
+    #[error("It was updated or moved after the preview. Refresh the list")]
+    Changed,
+}
+
+impl FinderError {
+    /// The person said no: nothing went wrong.
+    pub fn declined(&self) -> bool {
+        matches!(
+            self,
+            Self::Cancelled | Self::NotConfirmed | Self::Unfinished
+        )
+    }
 }
 
 /// How an app that needs an administrator is moved to the Trash and back.
@@ -25,6 +46,11 @@ pub trait AppMover {
     /// Returns where it is in the Trash, when known.
     fn trash(&self, app: &Path) -> Result<Option<PathBuf>, FinderError>;
     fn put_back(&self, trashed: &Path, original: &Path) -> Result<(), FinderError>;
+    /// Runs the own uninstaller of the app with this id (Windows). `dir` is its
+    /// folder as the person saw it. Returns once the app is no longer installed.
+    fn uninstall(&self, _id: &str, _dir: &Path) -> Result<(), FinderError> {
+        Err(FinderError::NoUninstaller)
+    }
 }
 
 /// The real Finder.
@@ -128,6 +154,10 @@ impl AppMover for Finder {
     }
     fn put_back(&self, _trashed: &Path, _original: &Path) -> Result<(), FinderError> {
         Err(FinderError::Failed)
+    }
+    #[cfg(windows)]
+    fn uninstall(&self, id: &str, dir: &Path) -> Result<(), FinderError> {
+        crate::winapps::sys::uninstall(id, dir)
     }
 }
 

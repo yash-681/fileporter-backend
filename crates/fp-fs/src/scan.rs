@@ -144,7 +144,7 @@ fn scan_with_cloud_roots(
                 return false;
             }
             let name = e.file_name().to_string_lossy();
-            if is_dir && skips_as_package(&name) {
+            if is_dir && (skips_as_package(&name) || name == crate::recycle::OWN_BIN_DIR) {
                 return false;
             }
             if is_dir {

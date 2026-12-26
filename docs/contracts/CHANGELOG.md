@@ -1,5 +1,12 @@
 # Contract changelog
 
+## 0.16.0 — draft
+
+- Add `startup_status`: whether sharing is `starting`, `ready` or `unavailable`, and whether FilePorter has Full Disk Access. Never makes macOS show a question, so it can be polled. Types `StartupStatus`, `SharingStatus`.
+- Windows: `apps_list`, `apps_icons` and `apps_preview` now work (registry and Microsoft Store apps). An app is removed by its own uninstaller; its other files go to the Recycle Bin or review folder. `InstalledApp` gains `uninstaller`, `JunkApplyResult` gains `uninstalled` and `uninstalledBytes`, `JunkOperation` gains `uninstalledItems` and `uninstalledBytes`, `JunkUndoResult` gains `uninstalled` (the part of `notUndoable` that needs the app to be installed again). A run that uninstalled an app has `canUndo: false`: the app has to be installed again, and its files stay in the Recycle Bin.
+- Windows: `platform_capabilities.trashUndo` is now `true`. Files sent to the Recycle Bin can be put back by Undo, and junk that holds user data goes to the Recycle Bin instead of the 7-day holding folder. On a drive without a Recycle Bin, files go to a folder named `FilePorter Recycle Bin` at the top of that drive, and Undo works the same.
+- Sharing now starts after the window opens, because macOS may first ask about the device key in the Keychain. The device, pairing and transfer commands wait for it to finish starting instead of failing; `overview_summary` counts no computer as online until then.
+
 ## 0.15.0 — draft
 
 - Add `apps_icons`: the real icons of installed apps as small PNG data URLs (macOS; empty elsewhere). Types `AppIconsRequest`, `AppIcons`, `AppIcon`.

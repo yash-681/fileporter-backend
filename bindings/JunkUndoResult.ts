@@ -7,6 +7,11 @@ export type JunkUndoResult = { restored: number,
  */
 notUndoable: number, 
 /**
+ * Those of `not_undoable` that an app's own uninstaller removed (Windows): the app
+ * has to be installed again.
+ */
+uninstalled: number, 
+/**
  * Items that could not be restored now (for example the name is taken).
  */
 failed: number, };

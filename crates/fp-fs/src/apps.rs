@@ -1,7 +1,8 @@
-//! Installed apps and the files they leave behind (macOS).
+//! Installed apps and the files they leave behind (macOS and Windows).
 //!
 //! This module only *finds* things: nothing here deletes. Removal goes through the junk plan,
-//! policy and sink like every other clean-up. On other platforms listing reports "unsupported".
+//! policy and sink like every other clean-up. How Windows does it is in [`crate::winapps`];
+//! on other platforms listing reports "unsupported".
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -37,6 +38,99 @@ pub struct AppBundle {
     /// The folder that holds it (`/Applications`, `~/Applications`, a vendor folder).
     pub root: PathBuf,
     pub installed: Option<SystemTime>,
+    /// Windows: how it is registered and removed.
+    pub win: Option<Box<crate::winapps::WinApp>>,
+}
+
+/// Can installed apps be listed and removed on this system?
+pub const SUPPORTED: bool = cfg!(any(target_os = "macos", windows));
+
+/// The apps of this computer the user can remove, and how many were left out on purpose.
+pub fn discover(env: &crate::junk_rules::RuleEnv) -> (Vec<AppBundle>, u32) {
+    #[cfg(windows)]
+    {
+        let _ = env;
+        let (apps, hidden) = crate::winapps::sys::list();
+        (apps.into_iter().map(AppBundle::from).collect(), hidden)
+    }
+    #[cfg(not(windows))]
+    discover_macos(&env.home)
+}
+
+impl From<crate::winapps::WinApp> for AppBundle {
+    fn from(app: crate::winapps::WinApp) -> AppBundle {
+        let path = app.dir.clone().map(PathBuf::from).unwrap_or_default();
+        AppBundle {
+            id: app.id.clone(),
+            name: app.name.clone(),
+            version: app.version.clone(),
+            root: path.parent().map(Path::to_path_buf).unwrap_or_default(),
+            path,
+            installed: app.installed,
+            win: Some(Box::new(app)),
+        }
+    }
+}
+
+impl AppBundle {
+    /// The app itself first, then what it keeps elsewhere.
+    pub fn related(&self, env: &crate::junk_rules::RuleEnv) -> Vec<Related> {
+        match &self.win {
+            Some(app) => crate::winapps::related(env, app),
+            None => related_macos(&env.home, self),
+        }
+    }
+
+    /// The system asks for permission or a password before this app goes.
+    pub fn needs_admin(&self) -> bool {
+        self.win
+            .as_ref()
+            .map_or_else(|| needs_admin(&self.path), |app| app.admin)
+    }
+
+    pub fn icon_png(&self, px: u32) -> Option<Vec<u8>> {
+        #[cfg(windows)]
+        {
+            crate::winapps::sys::icon_png(self.win.as_deref()?, px)
+        }
+        #[cfg(not(windows))]
+        icon_png(&self.path, px)
+    }
+}
+
+/// When each app was last opened. Where nobody noted that, the newest of its saved window
+/// state and settings is a fair stand-in.
+pub fn last_opened(
+    env: &crate::junk_rules::RuleEnv,
+    apps: &[AppBundle],
+) -> Vec<Option<SystemTime>> {
+    #[cfg(windows)]
+    {
+        let all: Vec<&crate::winapps::WinApp> =
+            apps.iter().filter_map(|a| a.win.as_deref()).collect();
+        crate::winapps::sys::last_used(&all)
+            .into_iter()
+            .zip(apps)
+            .map(|(used, app)| {
+                used.or_else(|| {
+                    app.related(env)
+                        .iter()
+                        .skip(1)
+                        .filter_map(|r| std::fs::metadata(&r.path).ok()?.modified().ok())
+                        .max()
+                })
+            })
+            .collect()
+    }
+    #[cfg(not(windows))]
+    {
+        let paths: Vec<PathBuf> = apps.iter().map(|a| a.path.clone()).collect();
+        last_used(&paths)
+            .into_iter()
+            .zip(apps)
+            .map(|(used, app)| used.or_else(|| last_activity_macos(&env.home, &app.id)))
+            .collect()
+    }
 }
 
 /// One thing that belongs to an app.
@@ -181,6 +275,7 @@ pub fn discover_in(dirs: &[PathBuf]) -> (Vec<AppBundle>, u32) {
                 id: info.id,
                 name: info.name.filter(|n| !n.trim().is_empty()).unwrap_or(stem),
                 version: info.version.unwrap_or_default(),
+                win: None,
                 root: root.to_path_buf(),
                 path: p,
             });
@@ -260,17 +355,29 @@ fn parse_mdls_date(s: &str) -> Option<SystemTime> {
     } else {
         0
     };
-    // Days from civil (Howard Hinnant).
+    let secs = days_from_civil(y, m, day) * 86_400 + h * 3600 + mi * 60 + sec - off;
+    at_second(secs)
+}
+
+/// Days since 1970 (Howard Hinnant).
+fn days_from_civil(y: i64, m: i64, day: i64) -> i64 {
     let (yy, mm) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
     let era = yy.div_euclid(400);
     let yoe = yy - era * 400;
     let doy = (153 * mm + 2) / 5 + day - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    let secs = days * 86_400 + h * 3600 + mi * 60 + sec - off;
+    era * 146_097 + doe - 719_468
+}
+
+fn at_second(secs: i64) -> Option<SystemTime> {
     u64::try_from(secs)
         .ok()
         .map(|s| SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(s))
+}
+
+/// The start of a day.
+pub fn civil(y: i64, m: i64, day: i64) -> Option<SystemTime> {
+    at_second(days_from_civil(y, m, day) * 86_400)
 }
 
 /// When the app last did something, if Spotlight does not know when it was opened: the newest of its
@@ -463,6 +570,31 @@ pub fn bundle_fingerprint(app: &Path) -> Option<String> {
         }
     }
     Some(out)
+}
+
+/// Changes when a Windows program is updated: its folder's own entries, with their sizes and
+/// times. `None` when the folder can't be read.
+pub fn folder_fingerprint(dir: &Path) -> Option<String> {
+    let mut parts: Vec<String> = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|e| {
+            let m = e.metadata().ok();
+            let at = m
+                .as_ref()
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_nanos());
+            let len = m.map_or(0, |m| m.len());
+            format!("{}:{len}:{at}", e.file_name().to_string_lossy())
+        })
+        .collect();
+    parts.sort();
+    Some(
+        blake3::hash(parts.join("\n").as_bytes())
+            .to_hex()
+            .to_string(),
+    )
 }
 
 /// Size of each path, measured in parallel (apps are big; this is the slow part).

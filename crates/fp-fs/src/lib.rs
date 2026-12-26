@@ -21,11 +21,16 @@ pub mod paths;
 pub mod platform;
 pub mod policy;
 pub mod privileged;
+pub mod recycle;
 pub mod reveal;
 pub mod scan;
+#[cfg(windows)]
+pub mod shell_image;
 pub mod sink;
 pub mod thumbnail;
 pub mod tool_runner;
+pub mod win;
+pub mod winapps;
 
 pub use categorize::{kind_for_extension, Classifier};
 pub use guard::{GuardError, PathGuard};

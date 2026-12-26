@@ -198,38 +198,53 @@ pub fn native(root: &Path, relative_path: &str) -> AppResult<Option<String>> {
     native_file(&path, &metadata)
 }
 
+/// Types the system can draw a preview of.
+fn has_native_preview(path: &Path) -> bool {
+    let extension = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    matches!(
+        extension.as_str(),
+        "pdf"
+            | "doc"
+            | "docx"
+            | "ppt"
+            | "pptx"
+            | "xls"
+            | "xlsx"
+            | "heic"
+            | "heif"
+            | "tif"
+            | "tiff"
+            | "mp4"
+            | "m4v"
+            | "mov"
+            | "avi"
+            | "mpeg"
+            | "mpg"
+    )
+}
+
 /// [`native`] for a file already checked by [`guarded_file`].
 fn native_file(path: &Path, metadata: &std::fs::Metadata) -> AppResult<Option<String>> {
+    if !has_native_preview(path) || metadata.len() > 2 * 1024 * 1024 * 1024 {
+        return Ok(None);
+    }
+    // What File Explorer shows; types it has no preview for keep their icon.
+    #[cfg(windows)]
+    {
+        match crate::shell_image::preview(path, 512, Duration::from_secs(8)) {
+            Ok(Some(png)) => decode_image(std::io::Cursor::new(png)),
+            Ok(None) => Ok(None),
+            Err(crate::shell_image::TimedOut) => {
+                Err(AppError::internal("The native file preview timed out."))
+            }
+        }
+    }
     #[cfg(target_os = "macos")]
     {
-        let extension = path
-            .extension()
-            .and_then(|s| s.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        let supported = matches!(
-            extension.as_str(),
-            "pdf"
-                | "doc"
-                | "docx"
-                | "ppt"
-                | "pptx"
-                | "xls"
-                | "xlsx"
-                | "heic"
-                | "heif"
-                | "tif"
-                | "tiff"
-                | "mp4"
-                | "m4v"
-                | "mov"
-                | "avi"
-                | "mpeg"
-                | "mpg"
-        );
-        if !supported || metadata.len() > 2 * 1024 * 1024 * 1024 {
-            return Ok(None);
-        }
         use std::process::{Command, Stdio};
         use std::time::Instant;
         let output = tempfile::tempdir().map_err(|e| AppError::from_io(&e))?;
@@ -274,11 +289,8 @@ fn native_file(path: &Path, metadata: &std::fs::Metadata) -> AppResult<Option<St
         }
         decode_image(BufReader::new(file))
     }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (path, metadata);
-        Ok(None)
-    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    Ok(None)
 }
 
 // ---------------------------------------------------------------- cache

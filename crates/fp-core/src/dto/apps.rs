@@ -44,9 +44,13 @@ pub struct InstalledApp {
     /// Open right now: it cannot be removed until it is quit.
     pub running: bool,
     /// Installed for the whole computer (App Store, an installer): macOS asks for an
-    /// administrator password before it goes to the Trash.
+    /// administrator password before it goes to the Trash, Windows asks for permission.
     #[serde(default)]
     pub needs_admin: bool,
+    /// Removed by its own uninstaller (Windows) instead of going to the Trash, so it can't be
+    /// put back with Undo. Its other files still go to the Recycle Bin.
+    #[serde(default)]
+    pub uninstaller: bool,
     pub files: Vec<AppFile>,
 }
 

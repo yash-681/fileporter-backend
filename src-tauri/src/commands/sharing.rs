@@ -17,9 +17,10 @@ use tauri_plugin_dialog::DialogExt;
 use super::blocking;
 use crate::state::AppState;
 
-fn node(state: &AppState) -> AppResult<Node> {
+/// Waits while sharing is still starting.
+async fn node(state: &AppState) -> AppResult<Node> {
     // Report why sharing didn't start (e.g. Keychain access was denied).
-    state.node.clone().ok_or_else(|| {
+    state.sharing.wait().await.ok_or_else(|| {
         Node::start_error().unwrap_or_else(|| {
             AppError::internal(
                 "Sharing couldn't start on this computer. Restart FilePorter and try again.",
@@ -30,10 +31,17 @@ fn node(state: &AppState) -> AppResult<Node> {
 
 /// The settings-driven parts of sharing: keep awake, upload limit and the
 /// default receive folder (shown on incoming cards).
-pub fn apply_transfer_settings(store: &Store, node: &Node, s: &Settings) {
+fn apply_transfer_settings(store: &Store, node: &Node, s: &Settings) {
     node.set_keep_awake(s.keep_awake_during_transfers);
     node.set_bandwidth_limit_kbps(s.bandwidth_limit_kbps);
     node.set_default_dest(default_receive_dir(store, s));
+}
+
+/// Everything in Settings the running node follows.
+pub fn apply_settings(store: &Store, node: &Node, s: &Settings) {
+    node.set_name(&s.device_name);
+    node.set_discoverable(s.discoverable);
+    apply_transfer_settings(store, node, s);
 }
 
 /// The default receive folder from Settings, if it's still granted and
@@ -50,7 +58,7 @@ fn default_receive_dir(store: &Store, s: &Settings) -> Option<PathBuf> {
 /// other computer.
 #[tauri::command]
 pub async fn device_self(state: State<'_, AppState>) -> AppResult<DeviceSelf> {
-    let node = node(&state)?;
+    let node = node(&state).await?;
     blocking(move || Ok(node.device_self())).await
 }
 
@@ -58,7 +66,7 @@ pub async fn device_self(state: State<'_, AppState>) -> AppResult<DeviceSelf> {
 /// arrive as `device://found / updated / lost`.
 #[tauri::command]
 pub async fn devices_discover_start(state: State<'_, AppState>) -> AppResult<()> {
-    node(&state)?.discover_start()
+    node(&state).await?.discover_start()
 }
 
 /// Kept for the contract. Discovery keeps running so this computer stays
@@ -70,7 +78,7 @@ pub async fn devices_discover_stop() -> AppResult<()> {
 
 #[tauri::command]
 pub async fn devices_list(state: State<'_, AppState>) -> AppResult<Vec<Device>> {
-    let node = node(&state)?;
+    let node = node(&state).await?;
     blocking(move || Ok(node.devices_list())).await
 }
 
@@ -79,12 +87,12 @@ pub async fn devices_add_manual(
     state: State<'_, AppState>,
     req: ManualDeviceRequest,
 ) -> AppResult<Device> {
-    node(&state)?.add_manual(&req.host, req.port).await
+    node(&state).await?.add_manual(&req.host, req.port).await
 }
 
 #[tauri::command]
 pub async fn devices_forget(state: State<'_, AppState>, req: DeviceRef) -> AppResult<()> {
-    let node = node(&state)?;
+    let node = node(&state).await?;
     blocking(move || node.forget(&req.device_id)).await
 }
 
@@ -92,17 +100,19 @@ pub async fn devices_forget(state: State<'_, AppState>, req: DeviceRef) -> AppRe
 
 #[tauri::command]
 pub async fn pair_request(state: State<'_, AppState>, req: DeviceRef) -> AppResult<PairingStarted> {
-    node(&state)?.pair_request(&req.device_id).await
+    node(&state).await?.pair_request(&req.device_id).await
 }
 
 #[tauri::command]
 pub async fn pair_respond(state: State<'_, AppState>, req: PairRespondRequest) -> AppResult<()> {
-    node(&state)?.pair_respond(&req.pairing_id, req.accept)
+    node(&state)
+        .await?
+        .pair_respond(&req.pairing_id, req.accept)
 }
 
 #[tauri::command]
 pub async fn pair_cancel(state: State<'_, AppState>, req: PairingRef) -> AppResult<()> {
-    node(&state)?.pair_cancel(&req.pairing_id);
+    node(&state).await?.pair_cancel(&req.pairing_id);
     Ok(())
 }
 
@@ -116,7 +126,7 @@ pub async fn transfer_pick_items<R: Runtime>(
     state: State<'_, AppState>,
     req: PickItemsRequest,
 ) -> AppResult<PickedItems> {
-    let node = node(&state)?;
+    let node = node(&state).await?;
     #[cfg(feature = "e2e")]
     if let Some(p) = crate::e2e::pick() {
         let paths = match req.mode {
@@ -155,19 +165,22 @@ pub async fn transfer_send(
     state: State<'_, AppState>,
     req: SendRequest,
 ) -> AppResult<TransferStarted> {
-    node(&state)?.send(&req.device_id, &req.selection_id).await
+    node(&state)
+        .await?
+        .send(&req.device_id, &req.selection_id)
+        .await
 }
 
 #[tauri::command]
 pub async fn transfer_cancel(state: State<'_, AppState>, req: TransferRef) -> AppResult<()> {
-    node(&state)?.transfer_cancel(&req.transfer_id);
+    node(&state).await?.transfer_cancel(&req.transfer_id);
     Ok(())
 }
 
 /// Continue an interrupted transfer where it stopped (either side).
 #[tauri::command]
 pub async fn transfer_resume(state: State<'_, AppState>, req: TransferRef) -> AppResult<()> {
-    node(&state)?.transfer_resume(&req.transfer_id).await
+    node(&state).await?.transfer_resume(&req.transfer_id).await
 }
 
 #[tauri::command]
@@ -175,7 +188,7 @@ pub async fn transfer_retry(
     state: State<'_, AppState>,
     req: TransferRef,
 ) -> AppResult<TransferStarted> {
-    node(&state)?.retry(&req.transfer_id).await
+    node(&state).await?.retry(&req.transfer_id).await
 }
 
 /// Accept into a granted folder, or the default receive folder from
@@ -186,7 +199,7 @@ pub async fn transfer_accept(
     state: State<'_, AppState>,
     req: AcceptTransferRequest,
 ) -> AppResult<()> {
-    let node = node(&state)?;
+    let node = node(&state).await?;
     let store = state.store.clone();
     let defaults = state.default_settings.clone();
     blocking(move || {
@@ -216,7 +229,7 @@ pub async fn transfer_accept(
 
 #[tauri::command]
 pub async fn transfer_decline(state: State<'_, AppState>, req: TransferRef) -> AppResult<()> {
-    node(&state)?.transfer_decline(&req.transfer_id);
+    node(&state).await?.transfer_decline(&req.transfer_id);
     Ok(())
 }
 
@@ -225,7 +238,12 @@ pub async fn transfer_resolve_conflict(
     state: State<'_, AppState>,
     req: ResolveConflictRequest,
 ) -> AppResult<()> {
-    node(&state)?.resolve_conflict(&req.transfer_id, &req.item_id, req.choice, req.apply_to_all)
+    node(&state).await?.resolve_conflict(
+        &req.transfer_id,
+        &req.item_id,
+        req.choice,
+        req.apply_to_all,
+    )
 }
 
 #[tauri::command]

@@ -27,13 +27,14 @@ use crate::{junk, junk_index};
 /// Most operations returned.
 pub const HISTORY_LIMIT: u32 = 50;
 
-const CLEANED: [&str; 6] = [
+const CLEANED: [&str; 7] = [
     "quarantined",
     "trashed",
     "reviewed",
     "tool_done",
     "purged",
     "restored",
+    "uninstalled",
 ];
 
 fn kind_of(op: &JunkOpRow, groups: &[JunkOpGroup]) -> JunkOperationKind {
@@ -124,12 +125,16 @@ fn summarize(
             u64::from(g.count)
         })),
         tool_items: to_u32(count("tool_done")),
+        uninstalled_items: to_u32(count("uninstalled")),
+        uninstalled_bytes: sum(&|g| g.state == "uninstalled", &|g| g.bytes),
         undo_until: groups
             .iter()
             .filter(|g| g.state == "quarantined")
             .filter_map(|g| g.min_expires.clone())
             .min(),
-        can_undo: undoable > 0,
+        // An app's own uninstaller can't be reversed, and its files without the
+        // app would be no real undo: they stay in the Recycle Bin instead.
+        can_undo: undoable > 0 && count("uninstalled") == 0,
         locations,
     }
 }

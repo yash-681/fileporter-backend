@@ -9,7 +9,20 @@
       "response": {
         "restored": 62,
         "notUndoable": 0,
-        "failed": 0
+        "failed": 0,
+        "uninstalled": 0
+      }
+    },
+    {
+      "name": "windows app stays uninstalled",
+      "request": {
+        "opId": "op-02b2a7f8066d4fbe"
+      },
+      "response": {
+        "restored": 2,
+        "notUndoable": 1,
+        "failed": 0,
+        "uninstalled": 1
       }
     }
   ]

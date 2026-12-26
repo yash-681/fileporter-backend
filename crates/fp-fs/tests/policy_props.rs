@@ -4,7 +4,7 @@
 //! free of symlinks on the way, not protected, and not user-protected.
 #![cfg(unix)]
 
-use fp_fs::policy::{owner_name_ok, parse_lsappinfo, parse_tasklist, Policy};
+use fp_fs::policy::{owner_name_ok, parse_lsappinfo, Policy};
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Component, Path, PathBuf};
@@ -270,6 +270,5 @@ fn owner_names_and_probe_parsers_survive_random_input() {
             );
         }
         let _ = parse_lsappinfo(&s);
-        let _ = parse_tasklist(&s, "app.exe");
     }
 }

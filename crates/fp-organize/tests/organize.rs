@@ -6,6 +6,7 @@ use std::sync::Mutex;
 
 use fp_core::dto::*;
 use fp_core::events::{Recorder, OP_COMPLETED};
+use fp_core::text::BIN;
 use fp_core::ErrorCode;
 use fp_organize::apply::{self, Env};
 use fp_organize::{file_cleanup, history, plan, recover, suggest, undo};
@@ -468,7 +469,11 @@ fn conflicts_keep_both_skip_and_replace() {
     fx.apply(&sp.plan.plan_id, true).unwrap();
     let chk = undo::check(&fx.store, "op-1").unwrap();
     let u = fx.run(|env| undo::undo(env, "op-u", &chk, &CancellationToken::new()));
-    assert!(u.detail.contains("still in the Trash"), "{}", u.detail);
+    assert!(
+        u.detail.contains(&format!("still in the {BIN}")),
+        "{}",
+        u.detail
+    );
 }
 
 #[test]
@@ -998,14 +1003,14 @@ fn duplicate_preview_keeps_a_copy_trash_and_undo() {
         .collect();
     let sp = duplicates::preview(&fx.store, &req(remove.clone(), DuplicateAction::Trash)).unwrap();
     assert_eq!(sp.plan.kind, PlanKind::Duplicates);
-    assert_eq!(sp.plan.title, "Move 2 duplicates to Trash");
+    assert_eq!(sp.plan.title, format!("Move 2 duplicates to {BIN}"));
     assert!(sp
         .plan
         .actions
         .iter()
         .all(|a| a.action == ActionKind::Trash && a.to.is_none()));
     let done = fx.apply(&sp.plan.plan_id, false).unwrap();
-    assert_eq!(done.detail, "2 files moved to the Trash.");
+    assert_eq!(done.detail, format!("2 files moved to the {BIN}."));
     assert!(!fx.exists("IMG.jpg") && !fx.exists("IMG (1).jpg") && fx.exists("copies/IMG copy.jpg"));
     assert_eq!(fx.trashed.lock().unwrap().len(), 2);
     let names: Vec<String> = fx
@@ -2219,7 +2224,7 @@ fn cleanup_trash_and_move_with_undo() {
     )
     .unwrap();
     assert_eq!(sp.plan.kind, PlanKind::Cleanup);
-    assert_eq!(sp.plan.title, "Move 2 files to Trash");
+    assert_eq!(sp.plan.title, format!("Move 2 files to {BIN}"));
     let done = fx.apply(&sp.plan.plan_id, false).unwrap();
     assert_eq!(
         (done.status, done.succeeded),

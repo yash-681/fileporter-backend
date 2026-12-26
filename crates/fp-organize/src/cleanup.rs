@@ -12,6 +12,7 @@ use fp_core::dto::{
     DuplicateFolder, FolderDuplicateSet, FolderDuplicatesListRequest, FolderDuplicatesPage,
     FolderPathsRequest, PlanKind, RegenerableFolder, RegenerableFolders, RegenerableKind,
 };
+use fp_core::text::BIN;
 use fp_core::AppError;
 use fp_store::dupes::folder_set_key;
 use fp_store::Store;
@@ -286,14 +287,19 @@ fn tracked_content(path: &Path) -> bool {
     if !path.ancestors().any(|p| p.join(".git").exists()) {
         return false;
     }
-    Command::new("git")
-        .args(["-C"])
-        .arg(path)
-        .args(["ls-files", "-z", "--", "."])
+    let mut git = Command::new("git");
+    git.arg("-C").arg(path).args(["ls-files", "-z", "--", "."]);
+    fp_fs::win::no_console(&mut git)
         .output()
         .map_or(true, |out| !out.status.success() || !out.stdout.is_empty())
 }
 
+#[cfg(windows)]
+fn in_use_or_unknown(path: &Path) -> bool {
+    fp_fs::win::tree_in_use_or_unknown(path)
+}
+
+#[cfg(not(windows))]
 fn in_use_or_unknown(path: &Path) -> bool {
     // lsof's exit status 1 means no matching open files. Other failures
     // leave the state unknown and are treated as unsafe.
@@ -531,7 +537,7 @@ pub fn regenerable_preview(
     }
     let n = rels.len();
     let title = format!(
-        "Move {n} dependency folder{} to Trash",
+        "Move {n} dependency folder{} to {BIN}",
         if n == 1 { "" } else { "s" }
     );
     // Directory keepers with this sentinel identify regenerable plans for
@@ -544,7 +550,7 @@ pub fn regenerable_preview(
         store,
         PlanKind::Duplicates,
         title,
-        "moved to the Trash",
+        &format!("moved to the {BIN}"),
         vec![scan.folder.id],
         &req.scan_id,
         root,
@@ -665,14 +671,14 @@ pub fn folder_duplicates_preview(
     }
     let n = rels.len();
     let title = format!(
-        "Move {n} duplicate folder{} to Trash",
+        "Move {n} duplicate folder{} to {BIN}",
         if n == 1 { "" } else { "s" }
     );
     b.finish(
         store,
         PlanKind::Duplicates,
         title,
-        "moved to the Trash",
+        &format!("moved to the {BIN}"),
         vec![scan.folder.id],
         &req.scan_id,
         root,

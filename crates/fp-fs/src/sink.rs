@@ -206,6 +206,13 @@ impl<'a> Sink<'a> {
         }
     }
 
+    /// Remove an app with its own uninstaller (Windows). Refused where nothing
+    /// may be asked to do that, as in tests.
+    pub fn uninstall(&self, app_id: &str, dir: &Path) -> Result<(), SinkError> {
+        let mover = self.mover.ok_or(FinderError::NoUninstaller)?;
+        Ok(mover.uninstall(app_id, dir)?)
+    }
+
     /// Permanently remove something held in quarantine (its undo window has
     /// ended). Only paths strictly inside the quarantine folder qualify.
     pub fn purge_quarantined(&self, path: &Path) -> Result<(), SinkError> {
@@ -255,7 +262,10 @@ impl<'a> Sink<'a> {
             return Err(SinkError::Io(std::io::ErrorKind::NotFound.into()));
         }
         match fs::rename(trashed, original) {
-            Ok(()) => Ok(()),
+            Ok(()) => {
+                crate::recycle::put_back(trashed);
+                Ok(())
+            }
             Err(e) if is_cross_device(&e) => Err(SinkError::CrossVolume),
             Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied && is_app(trashed) => {
                 match self.mover {

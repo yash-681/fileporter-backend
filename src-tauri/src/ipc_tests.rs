@@ -205,6 +205,34 @@ fn harness() -> Harness {
     harness_with(None)
 }
 
+/// macOS can hold sharing up for as long as its Keychain question is open:
+/// the rest of the app answers, and sharing commands wait instead of failing.
+#[test]
+fn the_app_answers_while_sharing_is_still_starting() {
+    let h = harness();
+    let status = |h: &Harness| h.call("startup_status", None).unwrap()["sharing"].clone();
+    assert_eq!(status(&h), "unavailable");
+    h.webview.state::<AppState>().sharing.starting();
+
+    assert_eq!(status(&h), "starting");
+    h.call("app_ping", None).unwrap();
+    h.call("overview_summary", None).unwrap();
+    h.call("settings_set", Some(json!({ "deviceName": "Renamed" })))
+        .unwrap();
+
+    let app = h.webview.app_handle().clone();
+    let asked = std::time::Instant::now();
+    let finish = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        app.state::<AppState>().sharing.started(None);
+    });
+    let error = h.call("devices_list", None).unwrap_err();
+    assert!(asked.elapsed() >= std::time::Duration::from_millis(300));
+    assert_eq!(error["code"], "E_INTERNAL");
+    finish.join().unwrap();
+    assert_eq!(status(&h), "unavailable");
+}
+
 /// With sharing on: a real node with its own identity in `dir`.
 fn harness_with(sharing: Option<&Path>) -> Harness {
     let app = mock_builder()
@@ -212,7 +240,7 @@ fn harness_with(sharing: Option<&Path>) -> Harness {
         .build(mock_context(noop_assets()))
         .expect("mock app");
     let store = Arc::new(Store::open_in_memory().unwrap());
-    let mut state = AppState::with_store(store.clone(), None);
+    let state = AppState::with_store(store.clone(), None);
     if let Some(dir) = sharing {
         let cfg = fp_net::NodeConfig {
             data_dir: dir.join("data"),
@@ -227,7 +255,9 @@ fn harness_with(sharing: Option<&Path>) -> Harness {
             discoverable: true,
             trash: fp_net::Trash::Folder(dir.join("Trash")),
         };
-        state.node = Some(tauri::async_runtime::block_on(fp_net::Node::start(cfg)).unwrap());
+        state.sharing.started(Some(
+            tauri::async_runtime::block_on(fp_net::Node::start(cfg)).unwrap(),
+        ));
     }
     app.manage(state);
 
@@ -905,7 +935,7 @@ fn sharing_commands_pair_send_and_receive() {
     // App -> PC. (The native picker can't run here; select via the node.)
     let src = tempfile::tempdir().unwrap();
     std::fs::write(src.path().join("report.pdf"), vec![5u8; 300_000]).unwrap();
-    let node = h.webview.state::<AppState>().node.clone().unwrap();
+    let node = h.webview.state::<AppState>().sharing.now().unwrap();
     let picked =
         node.add_selection(fp_net::Selection::build(&[src.path().join("report.pdf")]).unwrap());
     let tx = h.ok(
@@ -1092,7 +1122,7 @@ fn transfer_settings_device_self_and_resume() {
     assert_eq!(s["bandwidthLimitKbps"], 8000);
 
     let me = h.ok("device_self", None);
-    let node = h.webview.state::<AppState>().node.clone().unwrap();
+    let node = h.webview.state::<AppState>().sharing.now().unwrap();
     assert_eq!(me["deviceId"], node.device_id());
     assert_eq!(me["port"], node.port());
     assert_eq!(me["name"], s["deviceName"], "the name others see");
@@ -1476,7 +1506,6 @@ fn project_aware_duplicates_and_folder_cleanups_through_ipc() {
     w("site/b.txt", &[4u8; 500]);
     w("site copy/a.txt", &[3u8; 400]);
     w("site copy/b.txt", &[4u8; 500]);
-    #[cfg(unix)]
     {
         let old = std::time::SystemTime::now() - std::time::Duration::from_secs(8 * 86_400);
         for path in [
@@ -1486,7 +1515,17 @@ fn project_aware_duplicates_and_folder_cleanups_through_ipc() {
             "web/node_modules/a/LICENSE",
             "web/node_modules/b/LICENSE",
         ] {
-            std::fs::File::open(root.join(path))
+            let mut open = std::fs::OpenOptions::new();
+            #[cfg(not(windows))]
+            open.read(true);
+            // A folder opens only with backup semantics, a date is set only
+            // with the right to write attributes.
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::OpenOptionsExt;
+                open.access_mode(0x100).custom_flags(0x0200_0000);
+            }
+            open.open(root.join(path))
                 .unwrap()
                 .set_modified(old)
                 .unwrap();
@@ -1599,12 +1638,10 @@ fn project_aware_duplicates_and_folder_cleanups_through_ipc() {
         .to_string();
     assert_eq!(
         h.wait_event("op://completed", &op)["detail"],
-        "1 folder moved to the Trash."
+        format!("1 folder moved to the {}.", fp_core::text::BIN)
     );
     assert!(!root.join("site copy").exists());
 
-    // The open-file check uses lsof; exercise successful cleanup on Unix.
-    #[cfg(unix)]
     {
         let r = h.ok(
             "regenerable_folders_list",
@@ -1616,7 +1653,10 @@ fn project_aware_duplicates_and_folder_cleanups_through_ipc() {
             "regenerable_folders_preview",
             Some(json!({ "scanId": scan_id, "folderPaths": ["web/node_modules"] })),
         );
-        assert_eq!(plan["title"], "Move 1 dependency folder to Trash");
+        assert_eq!(
+            plan["title"],
+            format!("Move 1 dependency folder to {}", fp_core::text::BIN)
+        );
         let op = h.ok("operation_apply", Some(json!({ "planId": plan["planId"] })))["operationId"]
             .as_str()
             .unwrap()

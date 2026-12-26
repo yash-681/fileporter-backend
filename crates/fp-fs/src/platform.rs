@@ -238,7 +238,13 @@ pub fn added_time(path: &std::path::Path) -> Option<std::time::SystemTime> {
     Some(UNIX_EPOCH + Duration::new(secs, ts.tv_nsec.clamp(0, 999_999_999) as u32))
 }
 
-#[cfg(not(target_os = "macos"))]
+/// A file that was downloaded or copied gets its "date created" at that moment.
+#[cfg(windows)]
+pub fn added_time(path: &std::path::Path) -> Option<std::time::SystemTime> {
+    std::fs::symlink_metadata(path).ok()?.created().ok()
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn added_time(_path: &std::path::Path) -> Option<std::time::SystemTime> {
     None
 }

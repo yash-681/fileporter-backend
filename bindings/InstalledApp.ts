@@ -20,6 +20,11 @@ usedDaysAgo: number | null, installedDaysAgo: number | null,
 running: boolean, 
 /**
  * Installed for the whole computer (App Store, an installer): macOS asks for an
- * administrator password before it goes to the Trash.
+ * administrator password before it goes to the Trash, Windows asks for permission.
  */
-needsAdmin: boolean, files: Array<AppFile>, };
+needsAdmin: boolean, 
+/**
+ * Removed by its own uninstaller (Windows) instead of going to the Trash, so it can't be
+ * put back with Undo. Its other files still go to the Recycle Bin.
+ */
+uninstaller: boolean, files: Array<AppFile>, };

@@ -49,6 +49,7 @@ macro_rules! with_commands {
             junk::junk_system_clean,
             organize::space_insights_preview,
             app::computer_access_status,
+            app::startup_status,
             app::open_privacy_settings,
             app::settings_get,
             app::settings_set,
@@ -236,15 +237,42 @@ fn start_sharing<R: tauri::Runtime>(
         discoverable: settings.discoverable,
         trash: fp_net::Trash::System,
     };
+    #[cfg(feature = "e2e")]
+    e2e::hold_sharing();
     match tauri::async_runtime::block_on(fp_net::Node::start(cfg)) {
-        Ok(node) => {
-            commands::sharing::apply_transfer_settings(&state.store, &node, &settings);
-            Some(node)
-        }
+        Ok(node) => Some(node),
         Err(e) => {
             tracing::error!(error = %e.message, "sharing not started");
             None
         }
+    }
+}
+
+/// Sharing starts on its own thread, so the window opens at once and can say
+/// what is going on: macOS may ask about the device key in the Keychain
+/// first, and the user can take as long as they like to answer.
+fn start_sharing_in_background<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    data_dir: std::path::PathBuf,
+    key_dir: std::path::PathBuf,
+) {
+    let handle = app.clone();
+    let spawned = std::thread::Builder::new()
+        .name("sharing-start".into())
+        .spawn(move || {
+            let state = handle.state::<AppState>();
+            let node = start_sharing(&handle, &state, &data_dir, &key_dir);
+            state.sharing.started(node.clone());
+            // Read again: Settings may have been changed while it was starting.
+            if let (Some(node), Ok(settings)) =
+                (node, state.store.settings_get(&state.default_settings))
+            {
+                commands::sharing::apply_settings(&state.store, &node, &settings);
+            }
+        });
+    if let Err(e) = spawned {
+        tracing::error!(error = %e, "sharing not started");
+        app.state::<AppState>().sharing.started(None);
     }
 }
 
@@ -402,13 +430,14 @@ pub fn run() {
                 Some(dir) => state.set_thumbnail_cache(dir),
                 None => tracing::warn!("no cache folder: thumbnails won't be cached"),
             }
-            state.node = start_sharing(app.handle(), &state, &data_dir, &key_dir);
             state
                 .watch
                 .start(std::sync::Arc::new(events::TauriSink(app.handle().clone())));
             start_maintenance(state.store.clone());
-            app.manage(services::junk_watch::JunkWatch::start(state.store.clone()));
+            state.junk_watch = std::sync::Arc::new(services::junk_watch::AppJunkWatch::on());
+            state.sharing.starting();
             app.manage(state);
+            start_sharing_in_background(app.handle().clone(), data_dir, key_dir);
             #[cfg(feature = "e2e")]
             e2e::listen(app);
             Ok(())
@@ -427,7 +456,7 @@ pub fn run() {
 /// running transfers save exactly where they stopped. Bounded, so quitting
 /// never hangs.
 fn quit_sharing<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    let Some(node) = app.try_state::<AppState>().and_then(|s| s.node.clone()) else {
+    let Some(node) = app.try_state::<AppState>().and_then(|s| s.sharing.now()) else {
         return;
     };
     tauri::async_runtime::block_on(

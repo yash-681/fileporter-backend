@@ -15,7 +15,20 @@ use fp_core::{AppError, AppResult};
 
 pub fn os_version() -> String {
     let info = os_info::get();
-    format!("{} {}", info.os_type(), info.version())
+    os_text(
+        &info.os_type().to_string(),
+        info.edition(),
+        &info.version().to_string(),
+    )
+}
+
+/// Windows 11 still reports itself as version 10.0, so its product name goes
+/// first there ("Windows 11 Pro (10.0.22631)").
+fn os_text(name: &str, edition: Option<&str>, version: &str) -> String {
+    match edition {
+        Some(edition) if edition.starts_with("Windows") => format!("{edition} ({version})"),
+        _ => format!("{name} {version}"),
+    }
 }
 
 /// Default device name shown to other computers: the OS host name, without a
@@ -35,20 +48,16 @@ pub fn capabilities() -> Capabilities {
     Capabilities {
         os,
         trash: true,
-        // Only macOS reports where a trashed file landed (NSFileManager, see
-        // fp_fs::trash); the Recycle Bin / Linux trash crate path doesn't, so
-        // undo there tells the user to restore by hand.
-        trash_undo: matches!(os, Os::Macos),
+        // macOS says where a trashed file landed and the Recycle Bin's own notes
+        // tell it on Windows (fp_fs::trash, fp_fs::recycle); the Linux trash
+        // doesn't, so undo there tells the user to restore by hand.
+        trash_undo: matches!(os, Os::Macos | Os::Windows),
         lan_discovery: true,
         folder_monitoring: true,
         resumable_transfers: true,
         keep_awake: fp_net::awake::supported(),
         long_paths: true,
-        trash_label: match os {
-            Os::Windows => "Recycle Bin",
-            _ => "Trash",
-        }
-        .to_string(),
+        trash_label: fp_core::text::BIN.to_string(),
         file_manager_label: match os {
             Os::Macos => "Finder",
             Os::Windows => "File Explorer",
@@ -77,6 +86,34 @@ pub fn computer_access_status() -> AppResult<ComputerAccessStatus> {
                 AppError::internal("FilePorter couldn't locate the current user's home folder.")
             })?;
         Ok(computer_access_status_for_home(&home))
+    }
+}
+
+/// Whether macOS lets FilePorter read everything the user can. Only looks at
+/// places that macOS refuses silently: unlike Desktop or Downloads, reading
+/// them never shows a question.
+pub fn full_disk_access() -> FullDiskAccessStatus {
+    #[cfg(not(target_os = "macos"))]
+    {
+        FullDiskAccessStatus::NotApplicable
+    }
+    #[cfg(target_os = "macos")]
+    {
+        #[cfg(feature = "e2e")]
+        if let Some(status) = crate::e2e::full_disk_access() {
+            return status;
+        }
+        let Some(home) = dirs::home_dir() else {
+            return FullDiskAccessStatus::Unknown;
+        };
+        // The first exists on every Mac; the others back it up.
+        let probes = [
+            "Library/Application Support/com.apple.TCC",
+            "Library/Safari",
+            "Library/Mail",
+        ]
+        .map(|path| probe_folder(&home.join(path)));
+        full_disk_access_status(&probes)
     }
 }
 
@@ -304,8 +341,24 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
+    fn windows_11_is_not_called_windows_10() {
+        assert_eq!(
+            super::os_text("Windows", Some("Windows 11 Pro"), "10.0.22631"),
+            "Windows 11 Pro (10.0.22631)"
+        );
+        assert_eq!(
+            super::os_text("Windows", None, "10.0.19045"),
+            "Windows 10.0.19045"
+        );
+        assert_eq!(super::os_text("Mac OS", None, "15.2.0"), "Mac OS 15.2.0");
+    }
+
+    #[test]
     fn trash_undo_only_where_trash_reports_the_location() {
-        assert_eq!(super::capabilities().trash_undo, cfg!(target_os = "macos"));
+        assert_eq!(
+            super::capabilities().trash_undo,
+            cfg!(any(target_os = "macos", windows))
+        );
     }
 
     fn fake_named(

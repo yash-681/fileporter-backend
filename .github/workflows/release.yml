@@ -7,6 +7,9 @@ name: Production installers
 #   FilePorter-mac.dmg, FilePorter-windows-setup.exe, FilePorter-windows.msi
 # plus the signed update files and latest.json that installed copies check
 # for automatic updates (signing key: TAURI_SIGNING_PRIVATE_KEY secrets).
+# This release stays in this repository. scripts/publish-release.sh copies it to
+# the public yash-681/fileporter-releases, which the website and installed
+# copies read (see README, "How FilePorter is put together").
 # The Windows job also builds FilePorter-windows-store.msix for the Microsoft
 # Store (artifact "microsoft-store-package"; scripts/msix/).
 on:
@@ -236,7 +239,7 @@ jobs:
             - **Windows 10/11:** FilePorter-windows-setup.exe (or the .msi)
 
             Install without security warnings (same files, checked against this release's SHA-256):
-            - **Mac (Terminal):** `curl -fsSL https://fileporter-website.yashwantsinghrandhir.workers.dev/install.sh | sh`
-            - **Windows (PowerShell):** `irm https://fileporter-website.yashwantsinghrandhir.workers.dev/install.ps1 | iex`
+            - **Mac (Terminal):** `curl -fsSL https://fileporter.pages.dev/install.sh | sh`
+            - **Windows (PowerShell):** `irm https://fileporter.pages.dev/install.ps1 | iex`
 
             ${{ needs.build.outputs.mac_signed == 'true' && 'Mac releases are signed with Developer ID and notarized by Apple. The Windows installer is not yet code-signed.' || 'Downloading the files directly works too; the app is not code-signed yet, so the first time: on a Mac, System Settings to Privacy and Security to Open Anyway; on Windows, More info to Run anyway.' }}

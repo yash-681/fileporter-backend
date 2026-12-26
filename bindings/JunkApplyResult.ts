@@ -18,7 +18,12 @@ reviewedBytes: number,
 /**
  * The review folder the items went to (absent when nothing was moved there).
  */
-reviewFolder?: string, toolsRun: number, cancelled: boolean, skippedReasons: Array<JunkReasonCount>, 
+reviewFolder?: string, 
+/**
+ * Apps removed by their own uninstaller (Windows), with what went along. Counted in
+ * `moved`, but `junk_undo` can't bring them back: they have to be installed again.
+ */
+uninstalled: number, uninstalledBytes: number, toolsRun: number, cancelled: boolean, skippedReasons: Array<JunkReasonCount>, 
 /**
  * Chosen apps that are still installed, and why. Their files were left alone too.
  */

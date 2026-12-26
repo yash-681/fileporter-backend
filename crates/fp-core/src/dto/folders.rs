@@ -85,6 +85,28 @@ pub enum FullDiskAccessStatus {
     NotApplicable,
 }
 
+/// Sharing starts in the background, because macOS may first ask about the
+/// device key in the Keychain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum SharingStatus {
+    Starting,
+    Ready,
+    /// It couldn't start; the sharing commands say why.
+    Unavailable,
+}
+
+/// How far FilePorter has got with starting up, for the setup screen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StartupStatus {
+    pub sharing: SharingStatus,
+    /// Checked without making macOS show a question.
+    pub full_disk_access: FullDiskAccessStatus,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

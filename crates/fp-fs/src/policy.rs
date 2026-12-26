@@ -158,6 +158,8 @@ pub struct Policy {
     /// bundle directly inside one, or inside a vendor folder one level down, may be removed
     /// even though the folder itself is protected. Nothing else in them may.
     app_dirs: Vec<PathBuf>,
+    /// Protected folders whose children may be cleaned (Windows' AppData folders).
+    app_data: Vec<PathBuf>,
 }
 
 impl Policy {
@@ -217,12 +219,28 @@ impl Policy {
         .map(|d| h(d))
         .collect();
         if cfg!(windows) {
+            // Windows is not always on C:.
+            let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+            if system.len() == 2 && !system.eq_ignore_ascii_case("C:") {
+                let s = |rest: &str| PathBuf::from(format!("{system}\\{rest}"));
+                exact.extend([s(""), s("Users"), s("ProgramData")]);
+                subtree.extend([
+                    s(r"Windows\System32"),
+                    s(r"Windows\SysWOW64"),
+                    s(r"Windows\WinSxS"),
+                    s("Program Files"),
+                    s("Program Files (x86)"),
+                    s("Recovery"),
+                    s("Boot"),
+                ]);
+            }
             exact.extend(
                 [r"C:\", r"C:\Users", r"C:\ProgramData"]
                     .iter()
                     .map(PathBuf::from),
             );
-            exact.extend([h("AppData"), h(r"AppData\Local"), h(r"AppData\Roaming")]);
+            exact.push(h("AppData"));
+            exact.extend(app_data_dirs(home));
             subtree.extend(
                 [
                     r"C:\Windows\System32",
@@ -312,6 +330,11 @@ impl Policy {
             carve_outs,
             case_insensitive: cfg!(any(windows, target_os = "macos")),
             user: Vec::new(),
+            app_data: if cfg!(windows) {
+                app_data_dirs(home)
+            } else {
+                Vec::new()
+            },
             app_dirs: if cfg!(target_os = "macos") {
                 let mut v = vec![PathBuf::from("/Applications"), home.join("Applications")];
                 let canon: Vec<PathBuf> = v
@@ -368,6 +391,14 @@ impl Policy {
         Identity::of(&canon)
     }
 
+    /// `%LOCALAPPDATA%` and its neighbours: never removed themselves, but the folder an app
+    /// left directly inside one may be.
+    fn holds_app_data(&self, p: &Path) -> bool {
+        self.app_data
+            .iter()
+            .any(|d| prefix_match(p, d, self.case_insensitive).is_some_and(|rest| rest.is_empty()))
+    }
+
     fn starts_with(&self, p: &Path, base: &Path) -> bool {
         prefix_match(p, base, self.case_insensitive).is_some()
     }
@@ -394,11 +425,11 @@ impl Policy {
         if self.is_app_bundle_target(rule_root, target) {
             return self.check_app_bundle(rule_root, target);
         }
-        if self.is_protected(rule_root) {
+        if self.is_protected(rule_root) && !self.holds_app_data(rule_root) {
             return Err(Refusal::Protected);
         }
         let canon_root = crate::paths::canonicalize(rule_root).map_err(|_| Refusal::Unreadable)?;
-        if self.is_protected(&canon_root) {
+        if self.is_protected(&canon_root) && !self.holds_app_data(&canon_root) {
             return Err(Refusal::Protected);
         }
         // A rule root inside a protected folder is off limits; one above it is fine
@@ -433,6 +464,21 @@ impl Policy {
         }
         Identity::of(&cur)
     }
+}
+
+/// The folders Windows programs keep their data in, in both spellings.
+fn app_data_dirs(home: &Path) -> Vec<PathBuf> {
+    let mut all: Vec<PathBuf> = ["Local", "LocalLow", "Roaming"]
+        .iter()
+        .map(|d| home.join("AppData").join(d))
+        .collect();
+    let real: Vec<PathBuf> = all
+        .iter()
+        .filter_map(|p| crate::paths::canonicalize(p).ok())
+        .filter(|p| !all.contains(p))
+        .collect();
+    all.extend(real);
+    all
 }
 
 /// Drop a Windows verbatim prefix (`\\?\C:\x` -> `C:\x`, `\\?\UNC\s\x` -> `\\s\x`).
@@ -507,25 +553,14 @@ pub fn parse_lsappinfo(out: &str) -> Tri {
     }
 }
 
-/// Parse `tasklist /FO CSV /NH` output for image `exe`.
-pub fn parse_tasklist(out: &str, exe: &str) -> Tri {
-    let want = format!("\"{}\"", exe.to_ascii_lowercase());
-    if out
-        .lines()
-        .any(|l| l.to_ascii_lowercase().starts_with(&want))
-    {
-        Tri::Yes
-    } else if out.to_ascii_lowercase().contains("no tasks") {
-        Tri::No
-    } else {
-        Tri::Unknown
-    }
-}
-
 /// Is the app that owns a cache running? macOS: a bundle id; Windows: an
 /// image name such as `slack.exe`. Anything that can't be checked is
 /// `Unknown`, which blocks the delete.
 pub fn owner_running(owner: &str) -> Tri {
+    #[cfg(windows)]
+    if crate::winapps::is_app_id(owner) {
+        return crate::winapps::sys::is_running(owner);
+    }
     if !owner_name_ok(owner) {
         return Tri::Unknown;
     }
@@ -547,14 +582,10 @@ fn owner_running_impl(owner: &str) -> Tri {
 
 #[cfg(windows)]
 fn owner_running_impl(owner: &str) -> Tri {
-    let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
-    let exe = PathBuf::from(root).join(r"System32\tasklist.exe");
-    match std::process::Command::new(exe)
-        .args(["/FI", &format!("IMAGENAME eq {owner}"), "/FO", "CSV", "/NH"])
-        .output()
-    {
-        Ok(o) if o.status.success() => parse_tasklist(&String::from_utf8_lossy(&o.stdout), owner),
-        _ => Tri::Unknown,
+    match crate::win::running_images() {
+        Some(running) if running.contains(&owner.to_lowercase()) => Tri::Yes,
+        Some(_) => Tri::No,
+        None => Tri::Unknown,
     }
 }
 
@@ -704,6 +735,29 @@ mod tests {
             PathBuf::from(r"\\s\x")
         );
         assert_eq!(strip_verbatim(Path::new("/a/b")), PathBuf::from("/a/b"));
+    }
+
+    /// Leftover data sits directly in AppData\\Local, which itself must never go.
+    #[test]
+    fn what_an_app_left_in_appdata_may_go_but_not_appdata() {
+        let t = tempfile::tempdir().unwrap();
+        let home = crate::paths::canonicalize(t.path()).unwrap();
+        let local = home.join("AppData/Local");
+        fs::create_dir_all(local.join("OldApp")).unwrap();
+        let mut p = Policy::with_home(&home);
+        p.exact.push(home.join("AppData"));
+        p.exact.extend(app_data_dirs(&home));
+        p.app_data.clear();
+        assert_eq!(
+            p.check_target(&local, &local.join("OldApp")),
+            Err(Refusal::Protected)
+        );
+        p.app_data = app_data_dirs(&home);
+        assert!(p.check_target(&local, &local.join("OldApp")).is_ok());
+        assert!(p.check_target(&local, &local).is_err());
+        assert!(p.check_target(&home.join("AppData"), &local).is_err());
+        p.user.push(local.join("OldApp"));
+        assert!(p.check_target(&local, &local.join("OldApp")).is_err());
     }
 
     #[cfg(windows)]
@@ -994,26 +1048,24 @@ mod tests {
     }
 
     #[test]
-    fn tasklist_parsing() {
-        let running = "\"Slack.exe\",\"1234\",\"Console\",\"1\",\"100,000 K\"\r\n";
-        assert_eq!(parse_tasklist(running, "slack.exe"), Tri::Yes);
-        assert_eq!(
-            parse_tasklist(
-                "INFO: No tasks are running which match the specified criteria.",
-                "slack.exe"
-            ),
-            Tri::No
-        );
-        assert_eq!(parse_tasklist("weird", "slack.exe"), Tri::Unknown);
-    }
-
-    #[test]
     fn owner_names_with_shell_or_arg_tricks_are_unknown() {
         for bad in ["", "a b", "x;rm -rf /", "--help y", "a/b", "$(id)"] {
             assert_eq!(owner_running(bad), Tri::Unknown, "{bad}");
         }
         assert_eq!(require_owner_idle(Some("a b")), Err(Refusal::OwnerBusy));
         assert_eq!(require_owner_idle(None), Ok(()));
+    }
+
+    /// Any Windows language: a closed app must read as closed, or its cache
+    /// can never be cleaned.
+    #[cfg(windows)]
+    #[test]
+    fn owner_probe_finds_this_program_and_not_a_fake_one() {
+        let me = std::env::current_exe().unwrap();
+        let me = me.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(owner_running(&me), Tri::Yes);
+        assert_eq!(owner_running(&me.to_uppercase()), Tri::Yes);
+        assert_eq!(owner_running("fileporter-not-running.exe"), Tri::No);
     }
 
     #[cfg(target_os = "macos")]

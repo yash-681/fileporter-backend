@@ -57,6 +57,32 @@ pub fn apply_batch(store: &Store, roots: &[(String, PathBuf)], paths: &[PathBuf]
     }
 }
 
+/// The app's one watcher. It starts with the first measurement, not with the
+/// app: there is nothing to keep honest before that, and nothing here may
+/// make macOS ask about other apps' data before the user was told why.
+#[derive(Default)]
+pub struct AppJunkWatch {
+    /// Off in tests, which must not watch the real home folder.
+    on: bool,
+    running: std::sync::OnceLock<JunkWatch>,
+}
+
+impl AppJunkWatch {
+    pub fn on() -> Self {
+        Self {
+            on: true,
+            ..Self::default()
+        }
+    }
+
+    /// Does nothing if it is already running.
+    pub fn start(&self, store: &Arc<Store>) {
+        if self.on {
+            self.running.get_or_init(|| JunkWatch::start(store.clone()));
+        }
+    }
+}
+
 /// Owns the watcher; dropping it stops watching.
 pub struct JunkWatch {
     _watcher: Option<RecommendedWatcher>,

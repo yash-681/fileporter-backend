@@ -41,6 +41,11 @@ pub fn is_protected_bundle(id: &str) -> bool {
         .any(|p| id.starts_with(p.as_str()))
 }
 
+/// Name parts of the apps on the protected list.
+pub fn protected_fragments() -> &'static [String] {
+    &protected().name_fragments
+}
+
 pub fn is_protected_name(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     protected()
@@ -544,6 +549,7 @@ const UNASKED: &str = "Spotlight could not be asked, so only the application fol
 #[derive(Debug, Clone, Default)]
 pub struct WinInventory {
     names: HashSet<String>,
+    products: u32,
 }
 
 /// Lower-case letters and digits only.
@@ -557,12 +563,18 @@ pub fn win_normalize(s: &str) -> String {
 impl WinInventory {
     pub fn from_names<I: IntoIterator<Item = S>, S: AsRef<str>>(names: I) -> WinInventory {
         WinInventory {
+            products: 0,
             names: names
                 .into_iter()
                 .map(|n| win_normalize(n.as_ref()))
                 .filter(|n| n.len() >= 3)
                 .collect(),
         }
+    }
+
+    /// How many installed products were read (running programs don't count).
+    pub fn products(&self) -> u32 {
+        self.products
     }
 
     /// Does an installed product or running program plausibly own `folder`?
@@ -750,23 +762,22 @@ pub fn installed_inventory_windows() -> WinInventory {
             RegCloseKey(root);
         }
     }
-    // Running programs.
-    let sys = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
-    if let Ok(o) = std::process::Command::new(PathBuf::from(sys).join(r"System32\tasklist.exe"))
-        .args(["/FO", "CSV", "/NH"])
-        .output()
-    {
-        for line in String::from_utf8_lossy(&o.stdout).lines() {
-            if let Some(img) = line.trim_start_matches('"').split('"').next() {
-                names.push(
-                    img.trim_end_matches(".exe")
-                        .trim_end_matches(".EXE")
-                        .to_string(),
-                );
-            }
-        }
+    // Store apps keep some of their data next to that of other programs.
+    let (apps, hidden) = crate::winapps::sys::list();
+    let products = u32::try_from(apps.len())
+        .unwrap_or(u32::MAX)
+        .saturating_add(hidden);
+    names.extend(apps.into_iter().map(|a| a.name));
+    names.extend(
+        crate::win::running_images()
+            .unwrap_or_default()
+            .iter()
+            .map(|image| image.trim_end_matches(".exe").to_string()),
+    );
+    WinInventory {
+        products,
+        ..WinInventory::from_names(names)
     }
-    WinInventory::from_names(names)
 }
 
 #[cfg(test)]

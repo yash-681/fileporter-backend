@@ -1,9 +1,10 @@
 //! Moving files to the Trash / Recycle Bin.
 //!
 //! On macOS this calls `NSFileManager trashItemAtURL:resultingItemURL:` and
-//! returns where the file landed, so undo can move it back. Elsewhere the
-//! `trash` crate is used and the location isn't known (`None`): the user
-//! restores from the Recycle Bin / Trash themselves.
+//! returns where the file landed, so undo can move it back. On Windows the
+//! Recycle Bin is searched for the item afterwards ([`crate::recycle`]); a
+//! drive without one keeps removed files in FilePorter's own folder. `None`
+//! means the place isn't known: the user restores the item themselves.
 
 use std::path::{Path, PathBuf};
 
@@ -44,7 +45,30 @@ mod imp {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+mod imp {
+    use std::path::{Path, PathBuf};
+
+    pub fn trash(path: &Path) -> Result<Option<PathBuf>, String> {
+        let bin = match crate::win::bin_for(path) {
+            // Where the Recycle Bin won't take it, Windows would delete for good.
+            Err(drive) => return crate::recycle::keep_on_drive(&drive, path).map(Some),
+            Ok(bin) => bin,
+        };
+        // The bin notes the real spelling of the path, so look for that one.
+        let original = path
+            .parent()
+            .and_then(|p| crate::paths::canonicalize(p).ok())
+            .zip(path.file_name())
+            .map_or_else(|| path.to_path_buf(), |(dir, name)| dir.join(name));
+        let since = std::time::SystemTime::now();
+        // SAFE: sends the path to the OS Trash (recoverable); callers validate the path first
+        trash::delete(path).map_err(|e| e.to_string())?;
+        Ok(crate::recycle::find(&bin, &original, since))
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 mod imp {
     use std::path::{Path, PathBuf};
 
@@ -85,5 +109,25 @@ mod tests {
         let at = move_to_trash(&f).unwrap().expect("location on macOS");
         assert!(at.exists() && !f.exists());
         std::fs::rename(&at, &f).unwrap(); // put it back
+    }
+
+    /// The real Recycle Bin of the drive the temp folder is on.
+    #[test]
+    #[cfg(windows)]
+    fn the_recycle_bin_gives_files_and_folders_back() {
+        let d = tempfile::tempdir().unwrap();
+        let file = d.path().join("fileporter-bin-test ü.txt");
+        let dir = d.path().join("fileporter-bin-dir");
+        std::fs::write(&file, b"x").unwrap();
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::write(dir.join("inner"), b"y").unwrap();
+        for p in [&file, &dir] {
+            let at = move_to_trash(p).unwrap().expect("found in the bin");
+            assert!(at.exists() && !p.exists(), "{at:?}");
+            std::fs::rename(&at, p).unwrap();
+            crate::recycle::put_back(&at);
+            assert!(p.exists());
+        }
+        assert_eq!(std::fs::read(dir.join("inner")).unwrap(), b"y");
     }
 }

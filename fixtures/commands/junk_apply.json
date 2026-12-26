@@ -22,7 +22,9 @@
           }
         ],
         "reviewedBytes": 0,
-        "appProblems": []
+        "appProblems": [],
+        "uninstalled": 0,
+        "uninstalledBytes": 0
       }
     },
     {
@@ -51,6 +53,29 @@
         "reviewedBytes": 734003200,
         "reviewFolder": "/Users/alex/Desktop/FilePorter Review",
         "toolsRun": 0,
+        "cancelled": false,
+        "skippedReasons": [],
+        "appProblems": [],
+        "uninstalled": 0,
+        "uninstalledBytes": 0
+      }
+    },
+    {
+      "name": "windows-uninstalled",
+      "request": {
+        "planId": "jplan-02b2a7f6958c4408"
+      },
+      "response": {
+        "opId": "op-02b2a7f8066d4fbe",
+        "moved": 3,
+        "skipped": 0,
+        "failed": 0,
+        "quarantinedBytes": 0,
+        "trashedBytes": 32000000,
+        "reviewedBytes": 0,
+        "toolsRun": 0,
+        "uninstalled": 1,
+        "uninstalledBytes": 412000000,
         "cancelled": false,
         "skippedReasons": [],
         "appProblems": []

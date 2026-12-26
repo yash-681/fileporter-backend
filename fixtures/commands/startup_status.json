@@ -1,0 +1,8 @@
+{
+  "command": "startup_status",
+  "cases": [
+    { "name": "waiting_for_keychain", "response": { "sharing": "starting", "fullDiskAccess": "restricted" } },
+    { "name": "ready", "response": { "sharing": "ready", "fullDiskAccess": "granted" } },
+    { "name": "windows_without_sharing", "response": { "sharing": "unavailable", "fullDiskAccess": "notApplicable" } }
+  ]
+}

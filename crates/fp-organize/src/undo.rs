@@ -4,7 +4,7 @@
 //! - moves and renames are moved back;
 //! - copies are moved to the Trash;
 //! - files sent to the Trash are put back when the OS told us where they
-//!   went (macOS). Otherwise the user restores them from the Trash.
+//!   went (macOS, Windows). Otherwise the user restores them from the Trash.
 //! - an archive's zip goes to the Trash, but only after every original came
 //!   back; an archive whose originals can't all be restored automatically
 //!   isn't undoable at all.
@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use fp_core::dto::{ActionKind, ConflictPolicy, ItemOutcome, OperationKind, OperationStatus};
 use fp_core::events::{self as ev, emit, OpCompleted, OpPhase, OpProgress};
+use fp_core::text::BIN;
 use fp_core::{time, AppError, ErrorCode};
 use fp_store::ops::{JournalRow, OperationRecord};
 use fp_store::Store;
@@ -260,7 +261,7 @@ pub fn check_items(
     let unrestorable = lost.len() as u32;
     if !archives.is_empty() && unrestorable > 0 {
         return Err(unavailable(format!(
-            "{} in the Trash and FilePorter doesn't know where, so the zip was kept. Restore {} from the Trash, then remove the zip if you no longer need it.",
+            "{} in the {BIN} and FilePorter doesn't know where, so the zip was kept. Restore {} from the {BIN}, then remove the zip if you no longer need it.",
             plural(unrestorable, "is", "are"),
             if unrestorable == 1 { "it" } else { "them" }
         )));
@@ -272,7 +273,7 @@ pub fn check_items(
     {
         return Err(unavailable(if unrestorable > 0 {
             format!(
-                "{} in the Trash. Restore {} from there.",
+                "{} in the {BIN}. Restore {} from there.",
                 plural(unrestorable, "is", "are"),
                 if unrestorable == 1 { "it" } else { "them" }
             )
@@ -318,9 +319,9 @@ pub fn check_items(
     for r in &archives {
         let zip = Path::new(r.dst.as_deref().unwrap_or(&r.src));
         if !unchanged(zip, r.size, &r.mtime) {
-            return Err(unavailable(
-                "The zip was moved or changed since, so undo won't touch it. Restore the originals from the Trash if you need them.".into(),
-            ));
+            return Err(unavailable(format!(
+                "The zip was moved or changed since, so undo won't touch it. Restore the originals from the {BIN} if you need them."
+            )));
         }
     }
     if changed > 0 {
@@ -482,10 +483,12 @@ pub fn undo(
                     emptied.push(dst);
                 }
                 ActionKind::TrashFolder => {
+                    fp_fs::recycle::put_back(&dst);
                     j.undid(r.seq);
                     j.changed(Change::RestoredTree(src));
                 }
                 ActionKind::Trash => {
+                    fp_fs::recycle::put_back(&dst);
                     j.undid(r.seq);
                     j.changed(Change::Restored(src));
                 }
@@ -597,7 +600,7 @@ pub fn undo(
         " The zip was kept because not every original could be put back.".to_string()
     } else if chk.unrestorable > 0 && status == OperationStatus::Completed {
         format!(
-            " {} still in the Trash.",
+            " {} still in the {BIN}.",
             plural(chk.unrestorable, "is", "are")
         )
     } else {

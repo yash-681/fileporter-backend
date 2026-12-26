@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use fp_core::dto::Settings;
+use fp_core::dto::{Settings, SharingStatus};
 use fp_store::Store;
 use tracing_appender::non_blocking::WorkerGuard;
 
@@ -18,9 +18,8 @@ pub struct AppState {
     pub watch: Arc<crate::services::watch::WatchService>,
     /// Defaults for settings never saved (device name comes from the OS).
     pub default_settings: Settings,
-    /// Sharing (devices, pairing, transfers). `None` if it failed to start,
-    /// or in tests that don't need it.
-    pub node: Option<fp_net::Node>,
+    /// Sharing (devices, pairing, transfers). Starts in the background.
+    pub sharing: Sharing,
     /// Where Replace sends existing files: the OS Trash, or a folder set by
     /// `FILEPORTER_TRASH_DIR` (tests, manual QA).
     pub trash: Arc<fp_organize::apply::TrashFn<'static>>,
@@ -32,8 +31,65 @@ pub struct AppState {
     pub quarantine_dir: Option<PathBuf>,
     /// Running junk jobs, for `junk_cancel`.
     pub junk_jobs: Arc<crate::jobs::JunkJobs>,
+    /// Keeps measured junk up to date; starts with the first measurement.
+    pub junk_watch: Arc<crate::services::junk_watch::AppJunkWatch>,
     /// Keeps the non-blocking log writer alive for the app's lifetime.
     _log_guard: Option<WorkerGuard>,
+}
+
+#[derive(Clone)]
+enum SharingState {
+    Starting,
+    Ready(fp_net::Node),
+    /// It failed to start, or this is a test that doesn't need it.
+    Off,
+}
+
+/// The sharing node, which starts after the window is up: reading the device
+/// key can wait on a macOS question (Keychain) for as long as the user takes.
+pub struct Sharing(tokio::sync::watch::Sender<SharingState>);
+
+impl Default for Sharing {
+    fn default() -> Self {
+        Self(tokio::sync::watch::Sender::new(SharingState::Off))
+    }
+}
+
+impl Sharing {
+    pub fn starting(&self) {
+        self.0.send_replace(SharingState::Starting);
+    }
+
+    /// `None`: sharing couldn't start.
+    pub fn started(&self, node: Option<fp_net::Node>) {
+        self.0
+            .send_replace(node.map_or(SharingState::Off, SharingState::Ready));
+    }
+
+    /// The node if it is running right now.
+    pub fn now(&self) -> Option<fp_net::Node> {
+        match &*self.0.borrow() {
+            SharingState::Ready(node) => Some(node.clone()),
+            SharingState::Starting | SharingState::Off => None,
+        }
+    }
+
+    /// The node once starting has finished, either way.
+    pub async fn wait(&self) -> Option<fp_net::Node> {
+        let mut changes = self.0.subscribe();
+        let _ = changes
+            .wait_for(|s| !matches!(s, SharingState::Starting))
+            .await;
+        self.now()
+    }
+
+    pub fn status(&self) -> SharingStatus {
+        match &*self.0.borrow() {
+            SharingState::Starting => SharingStatus::Starting,
+            SharingState::Ready(_) => SharingStatus::Ready,
+            SharingState::Off => SharingStatus::Unavailable,
+        }
+    }
 }
 
 impl AppState {
@@ -101,11 +157,12 @@ impl AppState {
             store,
             jobs,
             default_settings: Settings::defaults(platform::device_name()),
-            node: None,
+            sharing: Sharing::default(),
             trash: default_trash(),
             thumbnail_cache: None,
             quarantine_dir: None,
             junk_jobs: Arc::new(crate::jobs::JunkJobs::default()),
+            junk_watch: Arc::default(),
             _log_guard: log_guard,
         }
     }

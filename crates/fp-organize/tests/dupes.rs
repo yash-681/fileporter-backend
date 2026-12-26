@@ -8,12 +8,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use fp_core::dto::*;
 use fp_core::events::Recorder;
+use fp_core::text::BIN;
 use fp_core::ErrorCode;
 use fp_fs::scan::rel_to_path;
 use fp_organize::apply::{self, Env};
-#[cfg(unix)]
-use fp_organize::history;
-use fp_organize::{cleanup, duplicates, file_cleanup, plan, undo};
+use fp_organize::{cleanup, duplicates, file_cleanup, history, plan, undo};
 use fp_store::scans::ScanCounts;
 use fp_store::Store;
 use tokio_util::sync::CancellationToken;
@@ -658,7 +657,6 @@ fn exclusions_and_kept_groups_survive_a_rescan() {
 
 // ------------------------------------------------- regenerable folders
 
-#[cfg(unix)]
 fn regen_tree() -> Vec<(&'static str, Vec<u8>)> {
     vec![
         ("web/package.json", b"{}".to_vec()),
@@ -675,7 +673,6 @@ fn regen_tree() -> Vec<(&'static str, Vec<u8>)> {
     ]
 }
 
-#[cfg(unix)]
 fn age_tree(path: &Path) {
     let metadata = fs::symlink_metadata(path).unwrap();
     if metadata.is_dir() {
@@ -685,11 +682,27 @@ fn age_tree(path: &Path) {
     }
     if !metadata.is_symlink() {
         let t = std::time::SystemTime::now() - std::time::Duration::from_secs(8 * 86_400);
-        fs::File::open(path).unwrap().set_modified(t).unwrap();
+        for_times(path).set_modified(t).unwrap();
     }
 }
 
-#[cfg(unix)]
+/// A file or folder opened so that its date can be set.
+fn for_times(path: &Path) -> fs::File {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const WRITE_ATTRIBUTES: u32 = 0x100;
+        const BACKUP_SEMANTICS: u32 = 0x0200_0000; // needed to open a folder
+        fs::OpenOptions::new()
+            .access_mode(WRITE_ATTRIBUTES)
+            .custom_flags(BACKUP_SEMANTICS)
+            .open(path)
+            .unwrap()
+    }
+    #[cfg(not(windows))]
+    fs::File::open(path).unwrap()
+}
+
 fn aged_regen_fixture() -> Fx {
     let mut f = fx(&[&regen_tree()]);
     age_tree(f.root());
@@ -697,15 +710,15 @@ fn aged_regen_fixture() -> Fx {
     f
 }
 
-#[cfg(unix)]
+/// macOS and Linux ask `lsof` about open files; Windows asks the system.
 fn has_lsof() -> bool {
-    std::process::Command::new("lsof")
-        .arg("-v")
-        .output()
-        .is_ok_and(|out| out.status.success())
+    cfg!(windows)
+        || std::process::Command::new("lsof")
+            .arg("-v")
+            .output()
+            .is_ok_and(|out| out.status.success())
 }
 
-#[cfg(unix)]
 #[test]
 fn recently_created_dependencies_are_not_suggested_until_old_enough() {
     if !has_lsof() {
@@ -727,7 +740,6 @@ fn recently_created_dependencies_are_not_suggested_until_old_enough() {
     assert_eq!(list.items[0].rel_path, "web/node_modules");
 }
 
-#[cfg(unix)]
 #[test]
 fn regenerable_folders_list_preview_apply_and_undo() {
     if !has_lsof() {
@@ -798,7 +810,7 @@ fn regenerable_folders_list_preview_apply_and_undo() {
             .code,
         ErrorCode::PlanStale
     );
-    assert_eq!(sp.plan.title, "Move 2 dependency folders to Trash");
+    assert_eq!(sp.plan.title, format!("Move 2 dependency folders to {BIN}"));
     assert!(sp
         .plan
         .actions
@@ -809,7 +821,7 @@ fn regenerable_folders_list_preview_apply_and_undo() {
 
     let (op, done) = f.apply(&sp).unwrap();
     assert_eq!(done.status, OperationStatus::Completed, "{done:?}");
-    assert_eq!(done.detail, "2 folders moved to the Trash.");
+    assert_eq!(done.detail, format!("2 folders moved to the {BIN}."));
     assert!(!f.exists("web/node_modules") && !f.exists("tool/target"));
     assert!(f.exists("web/package.json"));
     let left: Vec<String> = f
@@ -861,7 +873,6 @@ fn regenerable_folders_list_preview_apply_and_undo() {
     assert_eq!(e.message, "This was already undone.");
 }
 
-#[cfg(unix)]
 #[test]
 fn regenerable_folder_plan_is_refused_when_stale_and_undo_needs_location() {
     if !has_lsof() {
@@ -889,7 +900,6 @@ fn regenerable_folder_plan_is_refused_when_stale_and_undo_needs_location() {
     assert!(e.message.contains("Restore it from there"), "{}", e.message);
 }
 
-#[cfg(unix)]
 #[test]
 fn regenerable_safeguards_markers_content_age_open_files_and_staleness() {
     if !has_lsof() {
@@ -921,8 +931,7 @@ fn regenerable_safeguards_markers_content_age_open_files_and_staleness() {
     .unwrap();
     age_tree(f.root());
     // A recent file makes its otherwise eligible folder ineligible.
-    fs::File::open(f.root().join("web/.turbo/file.bin"))
-        .unwrap()
+    for_times(&f.root().join("web/.turbo/file.bin"))
         .set_modified(std::time::SystemTime::now())
         .unwrap();
     f.scans[0] = scan_with_hidden(&f.store, f.root(), true);
@@ -985,7 +994,6 @@ fn regenerable_safeguards_markers_content_age_open_files_and_staleness() {
     assert!(f.exists("web/node_modules/pkg/x.js"));
 }
 
-#[cfg(unix)]
 #[test]
 fn regenerable_refuses_git_tracked_build_output() {
     if !has_lsof()
@@ -1083,7 +1091,7 @@ fn folder_duplicates_collapse_nested_and_keep_one_copy() {
     );
 
     let sp = cleanup::folder_duplicates_preview(&f.store, &preq(&["proj copy"])).unwrap();
-    assert_eq!(sp.plan.title, "Move 1 duplicate folder to Trash");
+    assert_eq!(sp.plan.title, format!("Move 1 duplicate folder to {BIN}"));
     // The kept copy must still be there at apply time.
     fs::rename(f.root().join("proj"), f.root().join("proj-moved")).unwrap();
     assert_eq!(f.apply(&sp).unwrap_err().code, ErrorCode::PlanStale);
@@ -1091,7 +1099,7 @@ fn folder_duplicates_collapse_nested_and_keep_one_copy() {
 
     let sp = cleanup::folder_duplicates_preview(&f.store, &preq(&["proj copy"])).unwrap();
     let (op, done) = f.apply(&sp).unwrap();
-    assert_eq!(done.detail, "1 folder moved to the Trash.");
+    assert_eq!(done.detail, format!("1 folder moved to the {BIN}."));
     assert!(!f.exists("proj copy") && f.exists("proj/src/a.txt"));
     assert_eq!(
         cleanup::folder_duplicates_page(&f.store, &req)

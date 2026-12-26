@@ -1,5 +1,12 @@
 //! Text helpers shared by search and sorting.
 
+/// What this system calls its bin, for every message a person reads.
+pub const BIN: &str = if cfg!(windows) {
+    "Recycle Bin"
+} else {
+    "Trash"
+};
+
 use unicode_normalization::UnicodeNormalization;
 
 use crate::AppError;

@@ -18,8 +18,8 @@ use fp_core::dto::{
     JunkAppProblem, JunkApplyResult, JunkBusyItem, JunkHandling, JunkMode, JunkPlan, JunkPlanGroup,
     JunkPreviewRequest, JunkReasonCount, JunkRisk, JunkSweepResult, JunkUndoResult,
 };
+use fp_core::text::BIN;
 use fp_core::{ids, time, AppError, ErrorCode};
-use fp_fs::finder::FinderError;
 use fp_fs::junk_rules::{self, Rule, RuleEnv, Select};
 use fp_fs::junk_scan::{self, ScanConfig};
 #[cfg(any(target_os = "macos", windows))]
@@ -85,6 +85,9 @@ struct Entry {
     bytes: u64,
     identity: Identity,
     owner: Option<String>,
+    /// Windows: `src` is an app's folder, and its own uninstaller removes it.
+    #[serde(default)]
+    uninstall: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -111,13 +114,6 @@ fn owner_for(rule: &Rule, child: &str) -> Option<String> {
     rule.owner.clone().or_else(|| {
         (rule.owner_from_child && looks_like_bundle_id(child)).then(|| child.to_string())
     })
-}
-
-/// D8: the Windows Recycle Bin does not tell us where an item landed, so Undo could not find
-/// it. On Windows, items that would go to the Trash wait in the 7-day holding folder instead,
-/// where Undo always works. macOS keeps using the Trash (it reports the destination).
-pub fn holds_user_data(platform: junk_rules::Platform) -> bool {
-    platform == junk_rules::Platform::Windows
 }
 
 fn invalid(msg: &str) -> AppError {
@@ -195,11 +191,6 @@ pub fn preview_cancellable(
                 junk_rules::Mode::Quarantine => {
                     shown_mode(choose(StoredMode::Quarantine, req.handling))
                 }
-                // D8: on Windows user data waits in the holding folder so Undo works,
-                // unless the user chose where it goes.
-                junk_rules::Mode::Trash if holds_user_data(ctx.platform) => {
-                    shown_mode(choose(StoredMode::Quarantine, req.handling))
-                }
                 junk_rules::Mode::Trash => shown_mode(choose(StoredMode::Trash, req.handling)),
             },
             item_count: 0,
@@ -233,7 +224,6 @@ pub fn preview_cancellable(
         let mode = choose(
             match rule.mode {
                 junk_rules::Mode::Quarantine => StoredMode::Quarantine,
-                _ if holds_user_data(ctx.platform) => StoredMode::Quarantine,
                 _ => StoredMode::Trash,
             },
             req.handling,
@@ -282,6 +272,7 @@ pub fn preview_cancellable(
                 bytes: c.bytes,
                 identity,
                 owner,
+                uninstall: false,
             });
         }
         groups.push(group);
@@ -358,13 +349,20 @@ pub fn detect_orphans(
     #[cfg(windows)]
     {
         let inv = orphans::installed_inventory_windows();
+        // As on a Mac: without a list of what is installed, everything would look left over.
+        if inv.products() == 0 {
+            return Err(AppError::new(
+                ErrorCode::PermissionDenied,
+                "Could not read the list of installed apps.",
+            ));
+        }
         let roots: Vec<PathBuf> = [env.appdata.clone(), env.local_appdata.clone()]
             .into_iter()
             .flatten()
             .collect();
         Ok((
             orphans::detect_windows(&roots, &inv, now, orphans::WIN_MIN_AGE_DAYS, cancel),
-            0,
+            inv.products(),
         ))
     }
     #[cfg(not(any(target_os = "macos", windows)))]
@@ -418,14 +416,7 @@ pub fn preview_orphans_with(
             label: format!("Leftover data of {}", app.id),
             location: format!("{} location(s)", app.locations.len()),
             risk: JunkRisk::Review,
-            mode: shown_mode(choose(
-                if holds_user_data(ctx.platform) {
-                    StoredMode::Quarantine
-                } else {
-                    StoredMode::Trash
-                },
-                handling,
-            )),
+            mode: shown_mode(choose(StoredMode::Trash, handling)),
             item_count: 0,
             bytes: 0,
             sample: Vec::new(),
@@ -476,17 +467,11 @@ pub fn preview_orphans_with(
                 rule_id: format!("orphan:{}", app.id),
                 root: l.root.clone(),
                 src: l.path.clone(),
-                mode: choose(
-                    if holds_user_data(ctx.platform) {
-                        StoredMode::Quarantine
-                    } else {
-                        StoredMode::Trash
-                    },
-                    handling,
-                ),
+                mode: choose(StoredMode::Trash, handling),
                 bytes: l.bytes,
                 identity,
                 owner: owner.clone(),
+                uninstall: false,
             });
         }
         groups.push(group);
@@ -528,8 +513,18 @@ pub fn preview_orphans_with(
     })
 }
 
+/// An app whose own uninstaller removes it (Windows).
+pub struct Uninstall {
+    pub name: String,
+    /// Its folder; empty when unknown.
+    pub dir: PathBuf,
+    pub bytes: u64,
+}
+
 /// One app the user chose to remove, with the things to remove (the app and its files).
 pub struct AppGroupInput {
+    /// Set when the app itself was chosen and has to be uninstalled. Runs before `items`.
+    pub uninstall: Option<Uninstall>,
     pub app_id: String,
     pub label: String,
     /// Checked against running processes at preview and again at apply time.
@@ -553,7 +548,10 @@ pub fn preview_apps(
         let mut group = JunkPlanGroup {
             id: app.app_id.clone(),
             label: app.label.clone(),
-            location: format!("{} item(s)", app.items.len()),
+            location: format!(
+                "{} item(s)",
+                app.items.len() + usize::from(app.uninstall.is_some())
+            ),
             risk: JunkRisk::Review,
             mode: shown_mode(mode),
             item_count: 0,
@@ -573,13 +571,37 @@ pub fn preview_apps(
                 location: app
                     .items
                     .first()
-                    .map(|(_, p, _)| tilde(p, &ctx.env.home))
+                    .map(|(_, p, _)| p)
+                    .or(app.uninstall.as_ref().map(|u| &u.dir))
+                    .map(|p| tilde(p, &ctx.env.home))
                     .unwrap_or_default(),
                 bytes: app
                     .items
                     .iter()
                     .map(|(_, _, b)| *b)
+                    .chain(app.uninstall.as_ref().map(|u| u.bytes))
                     .fold(0, u64::saturating_add),
+            });
+        }
+        if let Some(u) = &app.uninstall {
+            group.item_count += 1;
+            group.bytes = group.bytes.saturating_add(u.bytes);
+            group.sample.push(u.name.clone());
+            // Nothing here is deleted by FilePorter, so there is no path to check: the app is
+            // looked up again by its id right before its uninstaller runs.
+            entries.push(Entry {
+                rule_id: format!("app:{}", app.app_id),
+                root: PathBuf::new(),
+                src: u.dir.clone(),
+                mode,
+                bytes: u.bytes,
+                identity: Identity {
+                    dev: 0,
+                    ino: 0,
+                    kind: fp_fs::policy::EntryKind::Dir,
+                },
+                owner: Some(app.owner.clone()),
+                uninstall: true,
             });
         }
         for (root, path, bytes) in &app.items {
@@ -604,6 +626,7 @@ pub fn preview_apps(
                 bytes: *bytes,
                 identity,
                 owner: Some(app.owner.clone()),
+                uninstall: false,
             });
         }
         groups.push(group);
@@ -688,6 +711,8 @@ pub fn apply(
         trashed_bytes: 0,
         reviewed_bytes: 0,
         review_folder: None,
+        uninstalled: 0,
+        uninstalled_bytes: 0,
         tools_run: 0,
         cancelled: false,
         skipped_reasons: Vec::new(),
@@ -697,6 +722,8 @@ pub fn apply(
     let expires = ts(ctx.now + Duration::from_secs(u64::from(QUARANTINE_DAYS) * 86_400));
     let mut owner_cache: HashMap<String, Tri> = HashMap::new();
     let mut seq: u32 = 0;
+    // Apps whose uninstaller has run: it may have taken some of their files along.
+    let mut uninstalled: HashSet<&str> = HashSet::new();
 
     for e in &stored.entries {
         if cancel.load(Ordering::Relaxed) {
@@ -706,11 +733,12 @@ pub fn apply(
         let this = seq;
         seq += 1;
         let (mode_str, name) = match e.mode {
+            _ if e.uninstall => ("uninstall", e.src.file_name().unwrap_or_default()),
             StoredMode::Quarantine => ("quarantine", e.src.file_name().unwrap_or_default()),
             StoredMode::Trash => ("trash", e.src.file_name().unwrap_or_default()),
             StoredMode::Review => ("review", e.src.file_name().unwrap_or_default()),
         };
-        let planned_dest = (e.mode == StoredMode::Quarantine)
+        let planned_dest = (e.mode == StoredMode::Quarantine && !e.uninstall)
             .then(|| sink::quarantine_path(quarantine_dir, op_id, this, name));
         store.junk_item_insert(&JunkItemRow {
             op_id: op_id.into(),
@@ -743,7 +771,7 @@ pub fn apply(
             out.skipped += 1;
             continue;
         }
-        let the_app = app_id.filter(|_| fp_fs::finder::is_app(&e.src));
+        let the_app = app_id.filter(|_| e.uninstall || fp_fs::finder::is_app(&e.src));
         // The owning app must be definitely closed (unknown means keep).
         if let Some(o) = &e.owner {
             let state = *owner_cache
@@ -763,6 +791,40 @@ pub fn apply(
                 }
                 continue;
             }
+        }
+        let went_along = app_id.is_some_and(|id| uninstalled.contains(id))
+            && std::fs::symlink_metadata(&e.src).is_err();
+        if e.uninstall || went_along {
+            let done = if went_along {
+                Ok(())
+            } else {
+                sink.uninstall(app_id.unwrap_or_default(), &e.src)
+            };
+            match done {
+                Ok(()) => {
+                    out.moved += 1;
+                    out.uninstalled += u32::from(e.uninstall);
+                    out.uninstalled_bytes = out.uninstalled_bytes.saturating_add(e.bytes);
+                    uninstalled.extend(app_id);
+                    store.junk_item_set(op_id, this, "uninstalled", None, None, None)?;
+                }
+                Err(err) => {
+                    let (state, why) = classify(&err);
+                    tracing::warn!(app = app_id, reason = %why, "an app was not uninstalled");
+                    store.junk_item_set(op_id, this, state, None, None, Some(&why))?;
+                    out.app_problems.push(JunkAppProblem {
+                        app_id: app_id.unwrap_or_default().into(),
+                        reason: why.clone(),
+                    });
+                    if state == "skipped" {
+                        *reasons.entry(why).or_default() += 1;
+                        out.skipped += 1;
+                    } else {
+                        out.failed += 1;
+                    }
+                }
+            }
+            continue;
         }
         let mode = match e.mode {
             StoredMode::Quarantine => sink::Mode::Quarantine,
@@ -799,8 +861,15 @@ pub fn apply(
                         let d = o.dest.as_ref().map(|p| p.to_string_lossy().into_owned());
                         let note = d
                             .is_none()
-                            .then_some("Find it in the Trash or Recycle Bin to restore it");
-                        store.junk_item_set(op_id, this, "trashed", d.as_deref(), None, note)?;
+                            .then(|| format!("Find it in the {BIN} to restore it"));
+                        store.junk_item_set(
+                            op_id,
+                            this,
+                            "trashed",
+                            d.as_deref(),
+                            None,
+                            note.as_deref(),
+                        )?;
                     }
                 }
             }
@@ -923,7 +992,7 @@ fn classify(e: &SinkError) -> (&'static str, String) {
         SinkError::Io(io) if io.kind() == std::io::ErrorKind::PermissionDenied => {
             ("skipped", "Access is restricted".into())
         }
-        SinkError::Finder(why @ FinderError::Cancelled) => ("skipped", why.to_string()),
+        SinkError::Finder(why) if why.declined() => ("skipped", why.to_string()),
         other => ("failed", other.to_string()),
     }
 }
@@ -936,6 +1005,7 @@ pub fn undo(store: &Store, sink: &Sink, op_id: &str) -> Result<JunkUndoResult, A
     let mut out = JunkUndoResult {
         restored: 0,
         not_undoable: 0,
+        uninstalled: 0,
         failed: 0,
     };
     for item in store.junk_items_for_op(op_id)? {
@@ -953,9 +1023,10 @@ pub fn undo(store: &Store, sink: &Sink, op_id: &str) -> Result<JunkUndoResult, A
                 // restored items never changed anything.
                 if matches!(
                     item.state.as_str(),
-                    "quarantined" | "trashed" | "reviewed" | "tool_done" | "purged"
+                    "quarantined" | "trashed" | "reviewed" | "tool_done" | "purged" | "uninstalled"
                 ) {
                     out.not_undoable += 1;
+                    out.uninstalled += u32::from(item.state == "uninstalled");
                 }
             }
             Some(Ok(())) => {
@@ -1059,17 +1130,17 @@ pub fn recover(store: &Store, quarantine_dir: &Path, now: SystemTime) -> Result<
             && dest
                 .as_deref()
                 .is_some_and(|d| std::fs::symlink_metadata(d).is_ok());
+        let in_bin = format!("Recovered after an interruption; find it in the {BIN}");
         let (state, exp, note) = match (item.mode.as_str(), src_exists, dest_exists) {
             ("quarantine", false, true) => (
                 "quarantined",
                 Some(expires.as_str()),
                 "Recovered after an interruption",
             ),
-            ("trash", false, _) => (
-                "trashed",
-                None,
-                "Recovered after an interruption; find it in the Trash",
-            ),
+            ("trash", false, _) => ("trashed", None, in_bin.as_str()),
+            ("uninstall", false, _) if !item.src.is_empty() => {
+                ("uninstalled", None, "Recovered after an interruption")
+            }
             (_, true, _) => ("failed", None, "Interrupted before it was moved"),
             _ => ("failed", None, "Interrupted; its state is unknown"),
         };
@@ -1089,6 +1160,7 @@ pub fn recover(store: &Store, quarantine_dir: &Path, now: SystemTime) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fp_fs::finder::FinderError;
     use fp_fs::junk_rules::{parse, Platform};
     use std::fs;
     use std::sync::Mutex;
@@ -1507,8 +1579,7 @@ rebuild_note="n"
     }
 
     #[test]
-    fn windows_user_data_waits_in_the_holding_folder_so_undo_always_works() {
-        // The Recycle Bin gives no destination, so the trash function here reports none.
+    fn windows_user_data_goes_to_the_recycle_bin_and_comes_back() {
         let f = fx();
         fs::create_dir_all(f.home.join("Library/Data/thing")).unwrap();
         fs::write(f.home.join("Library/Data/thing/x"), vec![1u8; 1000]).unwrap();
@@ -1516,29 +1587,21 @@ rebuild_note="n"
         let mut c = ctx(&f, &rs, SystemTime::now(), &probe_busy);
         c.platform = Platform::Windows;
         let plan = preview(&f.store, &c, &ids(&["data"])).unwrap();
-        assert_eq!(plan.groups[0].mode, JunkMode::Quarantine);
-        let trash = trash_fn(f.bin.clone(), false);
+        assert_eq!(plan.groups[0].mode, JunkMode::Trash);
+        let trash = trash_fn(f.bin.clone(), true);
         let s = Sink::new(&f.policy, &f.q, "op1", &trash).unwrap();
-        let r = apply(
-            &f.store,
-            &s,
-            &f.q,
-            &c,
-            &plan.plan_id,
-            "op1",
-            &AtomicBool::new(false),
-        )
-        .unwrap();
-        assert_eq!((r.moved, r.trashed_bytes), (1, 0));
-        assert!(
-            r.quarantined_bytes > 0,
-            "went to the holding folder, not the Recycle Bin"
-        );
+        let r = run(&f, &s, &c, &plan, "op1");
+        assert_eq!((r.moved, r.quarantined_bytes), (1, 0));
+        assert!(r.trashed_bytes > 0);
         assert!(!f.home.join("Library/Data/thing").exists());
         let u = undo(&f.store, &s, "op1").unwrap();
         assert_eq!((u.restored, u.not_undoable), (1, 0));
         assert!(f.home.join("Library/Data/thing/x").exists());
-        assert!(!holds_user_data(Platform::Macos) && holds_user_data(Platform::Windows));
+    }
+
+    fn run(f: &Fx, s: &Sink, c: &Ctx, plan: &JunkPlan, op: &str) -> JunkApplyResult {
+        let go = AtomicBool::new(false);
+        apply(&f.store, s, &f.q, c, &plan.plan_id, op, &go).unwrap()
     }
 
     fn with_handling(v: &[&str], h: JunkHandling) -> JunkPreviewRequest {
@@ -1698,6 +1761,7 @@ rebuild_note="n"
         fs::create_dir_all(&cache).unwrap();
         fs::write(cache.join("c"), vec![1u8; 3000]).unwrap();
         AppGroupInput {
+            uninstall: None,
             app_id: id.into(),
             label: name.into(),
             owner: id.into(),
@@ -1763,6 +1827,140 @@ rebuild_note="n"
         }
         fn put_back(&self, trashed: &Path, original: &Path) -> Result<(), FinderError> {
             fs::rename(trashed, original).map_err(|_| FinderError::Failed)
+        }
+    }
+
+    /// Stands in for Windows: "runs" an uninstaller, which here removes `takes`.
+    struct FakeUninstaller {
+        answer: Result<(), FinderError>,
+        takes: Vec<PathBuf>,
+        asked: Mutex<Vec<(String, PathBuf)>>,
+    }
+
+    impl fp_fs::finder::AppMover for FakeUninstaller {
+        fn trash(&self, _: &Path) -> Result<Option<PathBuf>, FinderError> {
+            panic!("a Windows app never goes to the Recycle Bin itself")
+        }
+        fn put_back(&self, _: &Path, _: &Path) -> Result<(), FinderError> {
+            panic!("nor back from it")
+        }
+        fn uninstall(&self, id: &str, dir: &Path) -> Result<(), FinderError> {
+            self.asked.lock().unwrap().push((id.into(), dir.into()));
+            self.answer.clone()?;
+            for p in &self.takes {
+                fs::remove_dir_all(p).unwrap();
+            }
+            Ok(())
+        }
+    }
+
+    /// An installed Windows app with a cache and settings in folders of its own.
+    fn win_input(f: &Fx, name: &str) -> (AppGroupInput, [PathBuf; 3]) {
+        let dir = f.home.join("Programs").join(name);
+        let base = f.home.join("Library/Data");
+        let (cache, data) = (
+            base.join(format!("{name}-cache")),
+            base.join(format!("{name}-data")),
+        );
+        for p in [&dir, &cache, &data] {
+            fs::create_dir_all(p).unwrap();
+            fs::write(p.join("f"), vec![1u8; 3000]).unwrap();
+        }
+        let input = AppGroupInput {
+            uninstall: Some(Uninstall {
+                name: name.into(),
+                dir: dir.clone(),
+                bytes: 9000,
+            }),
+            app_id: format!("hkcu:{name}"),
+            label: name.into(),
+            owner: format!("hkcu:{name}"),
+            items: vec![
+                (base.clone(), cache.clone(), 3000),
+                (base, data.clone(), 2000),
+            ],
+        };
+        (input, [dir, cache, data])
+    }
+
+    #[test]
+    fn a_windows_app_is_uninstalled_and_no_undo_is_offered() {
+        let f = fx();
+        let rs = rules();
+        let c = ctx(&f, &rs, SystemTime::now(), &probe_busy);
+        let (input, [dir, cache, data]) = win_input(&f, "Slack");
+        let plan = preview_apps(&f.store, &c, &[input], None).unwrap();
+        assert_eq!((plan.item_count, plan.total_bytes), (3, 14_000));
+        assert!(dir.exists(), "a preview changes nothing");
+        let trash = trash_fn(f.bin.clone(), true);
+        // Its uninstaller takes the cache along; the settings are left to FilePorter.
+        let win = FakeUninstaller {
+            answer: Ok(()),
+            takes: vec![dir.clone(), cache.clone()],
+            asked: Mutex::default(),
+        };
+        let s = Sink::new(&f.policy, &f.q, "opW", &trash)
+            .unwrap()
+            .with_app_mover(&win);
+        let r = run(&f, &s, &c, &plan, "opW");
+        assert_eq!((r.moved, r.skipped, r.failed), (3, 0, 0));
+        assert_eq!(
+            (r.uninstalled, r.uninstalled_bytes, r.trashed_bytes),
+            (1, 12_000, 2000)
+        );
+        assert_eq!(
+            *win.asked.lock().unwrap(),
+            [("hkcu:Slack".to_string(), dir)]
+        );
+        let op = &crate::junk_history::history(&f.store, &|id| id.into(), 5)
+            .unwrap()
+            .operations[0];
+        assert_eq!(
+            (op.items, op.uninstalled_items, op.undoable_items),
+            (3, 2, 1)
+        );
+        assert!(!op.can_undo, "the app itself can't come back");
+        // Nothing offers it, but asking anyway only returns the settings.
+        let u = undo(&f.store, &s, "opW").unwrap();
+        assert_eq!(
+            (u.restored, u.not_undoable, u.uninstalled, u.failed),
+            (1, 2, 2, 0)
+        );
+        assert!(data.join("f").exists() && !cache.exists());
+    }
+
+    #[test]
+    fn a_windows_app_that_stays_keeps_its_files() {
+        for (answer, state) in [
+            (FinderError::NotConfirmed, "skipped"),
+            (FinderError::Unfinished, "skipped"),
+            (FinderError::Uninstaller, "failed"),
+            (FinderError::NoUninstaller, "failed"),
+        ] {
+            let f = fx();
+            let rs = rules();
+            let c = ctx(&f, &rs, SystemTime::now(), &probe_busy);
+            let (input, places) = win_input(&f, "Slack");
+            let plan = preview_apps(&f.store, &c, &[input], None).unwrap();
+            let trash = trash_fn(f.bin.clone(), true);
+            let win = FakeUninstaller {
+                answer: Err(answer.clone()),
+                takes: vec![],
+                asked: Mutex::default(),
+            };
+            let s = Sink::new(&f.policy, &f.q, "opS", &trash)
+                .unwrap()
+                .with_app_mover(&win);
+            let r = run(&f, &s, &c, &plan, "opS");
+            assert_eq!((r.moved, r.uninstalled, r.skipped + r.failed), (0, 0, 3));
+            assert_eq!(r.failed, u32::from(state == "failed"));
+            assert_eq!(r.app_problems[0].reason, answer.to_string());
+            assert!(places.iter().all(|p| p.join("f").exists()));
+            // Without anyone to ask (as in tests), nothing is run at all.
+            let (again, _) = win_input(&f, "Other");
+            let plan = preview_apps(&f.store, &c, &[again], None).unwrap();
+            let s = Sink::new(&f.policy, &f.q, "opT", &trash).unwrap();
+            assert_eq!(run(&f, &s, &c, &plan, "opT").moved, 0);
         }
     }
 
@@ -1962,6 +2160,7 @@ rebuild_note="n"
         assert_eq!((plan.item_count, plan.groups[0].skipped_count), (2, 1));
         // Nothing eligible at all is an error, not an empty plan.
         let bad = AppGroupInput {
+            uninstall: None,
             app_id: "x".into(),
             label: "x".into(),
             owner: "x".into(),

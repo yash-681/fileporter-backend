@@ -168,7 +168,8 @@ pub struct FileDetail {
     #[ts(optional)]
     pub content_hash: Option<String>,
     /// When the file was put in its current folder ("Date Added" in
-    /// Finder). macOS only; absent elsewhere. Not the creation time.
+    /// Finder). Windows keeps no such date: there it is when this copy was
+    /// created, which copying or downloading into the folder sets too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub added_at: Option<Timestamp>,

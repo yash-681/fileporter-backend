@@ -6,7 +6,7 @@ use fp_core::dto::{
     CancelRequest, Capabilities, ComputerAccessStatus, JobStarted, JunkIndexStatus, JunkItem,
     JunkMode, JunkNudgeRequest, JunkRisk, JunkScanSummary, JunkStatus, OpenPrivacySettingsRequest,
     OperationStatus, Os, PingResponse, Settings, SettingsPatch, SimulateJobRequest,
-    SpaceInsightSizeBasis, SpaceInsightsSummary, UpdateInfo, VolumeStorageSummary,
+    SpaceInsightSizeBasis, SpaceInsightsSummary, StartupStatus, UpdateInfo, VolumeStorageSummary,
 };
 use fp_core::events::{self, OpCompleted, OpPhase, OpProgress};
 use fp_core::{ids, AppError, AppResult, ErrorCode};
@@ -130,16 +130,26 @@ pub async fn space_insights() -> AppResult<SpaceInsightsSummary> {
 #[tauri::command]
 pub async fn junk_scan(state: State<'_, AppState>) -> AppResult<JunkScanSummary> {
     let store = state.store.clone();
+    let watch = state.junk_watch.clone();
     let job = state.junk_jobs.begin();
-    blocking(move || junk_scan_summary(&store, false, job.flag())).await
+    blocking(move || {
+        watch.start(&store);
+        junk_scan_summary(&store, false, job.flag())
+    })
+    .await
 }
 
 /// Measure everything again, ignoring the index.
 #[tauri::command]
 pub async fn junk_index_refresh(state: State<'_, AppState>) -> AppResult<JunkScanSummary> {
     let store = state.store.clone();
+    let watch = state.junk_watch.clone();
     let job = state.junk_jobs.begin();
-    blocking(move || junk_scan_summary(&store, true, job.flag())).await
+    blocking(move || {
+        watch.start(&store);
+        junk_scan_summary(&store, true, job.flag())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -275,6 +285,18 @@ pub async fn computer_access_status() -> AppResult<ComputerAccessStatus> {
     blocking(platform::computer_access_status).await
 }
 
+/// What the setup screen shows while FilePorter gets ready. Safe to ask
+/// repeatedly: it never makes macOS show a question.
+#[tauri::command]
+pub async fn startup_status(state: State<'_, AppState>) -> AppResult<StartupStatus> {
+    let sharing = state.sharing.status();
+    let full_disk_access = blocking(|| Ok(platform::full_disk_access())).await?;
+    Ok(StartupStatus {
+        sharing,
+        full_disk_access,
+    })
+}
+
 #[tauri::command]
 pub async fn open_privacy_settings(req: OpenPrivacySettingsRequest) -> AppResult<()> {
     platform::open_privacy_settings(req.pane)
@@ -388,10 +410,9 @@ pub async fn settings_set(state: State<'_, AppState>, req: SettingsPatch) -> App
         Ok(saved)
     })
     .await?;
-    if let Some(node) = &state.node {
-        node.set_name(&saved.device_name);
-        node.set_discoverable(saved.discoverable);
-        crate::commands::sharing::apply_transfer_settings(&state.store, node, &saved);
+    // While sharing is still starting, it picks the saved settings up itself.
+    if let Some(node) = state.sharing.now() {
+        crate::commands::sharing::apply_settings(&state.store, &node, &saved);
     }
     Ok(saved)
 }

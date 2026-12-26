@@ -6,6 +6,7 @@ use fp_core::dto::{
     HistoryListRequest, OperationDetail, OperationDetailRequest, OperationItem, OperationSummary,
     Page,
 };
+use fp_core::text::BIN;
 use fp_core::{AppError, ErrorCode};
 use fp_store::ops::OperationRecord;
 use fp_store::Store;
@@ -125,9 +126,10 @@ pub fn detail(store: &Store, req: &OperationDetailRequest) -> Result<OperationDe
 fn error_for(code: &str) -> AppError {
     let code: ErrorCode = serde_json::from_value(serde_json::Value::String(code.to_string()))
         .unwrap_or(ErrorCode::Internal);
+    let in_use = format!("The file was in use or couldn't be moved to the {BIN}.");
     let msg = match code {
         ErrorCode::PermissionDenied => "FilePorter wasn't allowed to change this file.",
-        ErrorCode::FileInUse => "The file was in use or couldn't be moved to the Trash.",
+        ErrorCode::FileInUse => &in_use,
         ErrorCode::NotFound => "The file wasn't there any more.",
         ErrorCode::DiskFull => "There wasn't enough space.",
         ErrorCode::Cancelled => "FilePorter closed before this file was finished.",

@@ -11,21 +11,63 @@ use fp_core::dto::{
 };
 use fp_core::AppError;
 use fp_fs::apps::{self, AppBundle, Related};
+use fp_fs::finder;
 use fp_fs::policy::Tri;
 use fp_store::junk::AppSizeRow;
 use fp_store::Store;
 
-use crate::junk::{preview_apps, tilde, AppGroupInput, Ctx};
+use crate::junk::{preview_apps, tilde, AppGroupInput, Ctx, Uninstall};
 
 const MAX_APPS: usize = 50;
 
 /// Key of a file inside one app: its display path, so it stays the same between calls.
-fn key_of(rel: &Related, home: &Path) -> String {
-    tilde(&rel.path, home)
+/// Some Windows programs don't say where they are; those show their name.
+fn key_of(app: &AppBundle, rel: &Related, home: &Path) -> String {
+    if rel.path.as_os_str().is_empty() {
+        app.name.clone()
+    } else {
+        tilde(&rel.path, home)
+    }
 }
 
-fn related(ctx: &Ctx, app: &AppBundle) -> Vec<Related> {
-    apps::related_macos(&ctx.env.home, app)
+/// Is this the app itself, and does its own uninstaller have to remove it?
+fn is_uninstall(app: &AppBundle, rel: &Related) -> bool {
+    app.win.is_some() && rel.path == app.path
+}
+
+/// What the app itself takes up: what was measured, or what its installer said when its
+/// folder is unknown or can't be read.
+fn app_size(app: &AppBundle, measured: u64) -> u64 {
+    match &app.win {
+        Some(win) if measured == 0 => win.size,
+        _ => measured,
+    }
+}
+
+/// Data Windows keeps for a Store app and removes together with it.
+fn store_data(_app: &AppBundle) -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        fp_fs::winapps::sys::store_data_dir(&_app.id)
+    }
+    #[cfg(not(windows))]
+    None
+}
+
+/// Asks once for all apps where that is cheaper (Windows).
+fn open_now(ctx: &Ctx, apps: &[AppBundle]) -> Vec<bool> {
+    #[cfg(windows)]
+    {
+        let _ = ctx;
+        let now = fp_fs::winapps::sys::running();
+        apps.iter()
+            .map(|a| a.win.as_deref().is_some_and(|w| now.has(w) == Tri::Yes))
+            .collect()
+    }
+    #[cfg(not(windows))]
+    apps.iter()
+        .map(|a| (ctx.owner_probe)(&a.id) == Tri::Yes)
+        .collect()
 }
 
 /// An app is measured again when it changes, and after a week in any case.
@@ -34,8 +76,15 @@ const APP_SIZE_MAX_AGE: i64 = 7 * 86_400;
 /// reused for a short while. The preview measures what was chosen again either way.
 const FILES_SIZE_MAX_AGE: i64 = 10 * 60;
 
-/// Size of each path, from the last measurement where that still holds.
-fn sizes(store: &Store, now: SystemTime, paths: &[PathBuf], cancel: &AtomicBool) -> Vec<u64> {
+/// Size of each path, from the last measurement where that still holds. `is_app` tells apps
+/// from their files.
+fn sizes(
+    store: &Store,
+    now: SystemTime,
+    paths: &[PathBuf],
+    is_app: &dyn Fn(&Path) -> bool,
+    cancel: &AtomicBool,
+) -> Vec<u64> {
     let now = now
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
@@ -44,8 +93,10 @@ fn sizes(store: &Store, now: SystemTime, paths: &[PathBuf], cancel: &AtomicBool)
     let prints: Vec<Option<String>> = paths
         .iter()
         .map(|p| {
-            if fp_fs::finder::is_app(p) {
+            if finder::is_app(p) {
                 apps::bundle_fingerprint(p)
+            } else if is_app(p) {
+                apps::folder_fingerprint(p)
             } else {
                 Some(String::new())
             }
@@ -99,36 +150,43 @@ fn sizes(store: &Store, now: SystemTime, paths: &[PathBuf], cancel: &AtomicBool)
 
 /// Every app the user can remove, with sizes and the files it leaves behind.
 pub fn list(store: &Store, ctx: &Ctx, cancel: &AtomicBool) -> AppsList {
-    if !cfg!(target_os = "macos") {
+    if !apps::SUPPORTED {
         return AppsList {
             supported: false,
             apps: Vec::new(),
             hidden: 0,
         };
     }
-    let (bundles, hidden) = apps::discover_macos(&ctx.env.home);
-    let rels: Vec<Vec<Related>> = bundles.iter().map(|b| related(ctx, b)).collect();
-    let paths: Vec<_> = rels.iter().flatten().map(|r| r.path.clone()).collect();
-    let sizes = sizes(store, ctx.now, &paths, cancel);
-    // Spotlight knows when an app was opened; where it does not, the newest saved window state or
-    // preferences file is a fair stand-in.
-    let used: Vec<_> = apps::last_used(&bundles.iter().map(|b| b.path.clone()).collect::<Vec<_>>())
-        .into_iter()
-        .zip(&bundles)
-        .map(|(u, b)| u.or_else(|| apps::last_activity_macos(&ctx.env.home, &b.id)))
+    let (bundles, hidden) = apps::discover(ctx.env);
+    let rels: Vec<Vec<Related>> = bundles.iter().map(|b| b.related(ctx.env)).collect();
+    let mut paths: Vec<_> = rels.iter().flatten().map(|r| r.path.clone()).collect();
+    let extra: Vec<Option<usize>> = bundles
+        .iter()
+        .map(|b| {
+            paths.push(store_data(b)?);
+            Some(paths.len() - 1)
+        })
         .collect();
+    let mains: HashSet<&Path> = bundles.iter().map(|b| b.path.as_path()).collect();
+    let sizes = sizes(store, ctx.now, &paths, &|p| mains.contains(p), cancel);
+    let used = apps::last_opened(ctx.env, &bundles);
+    let open = open_now(ctx, &bundles);
     let mut at = 0usize;
     let mut out = Vec::new();
-    for ((b, rel), used) in bundles.iter().zip(&rels).zip(used) {
+    for (n, ((b, rel), used)) in bundles.iter().zip(&rels).zip(used).enumerate() {
         let files: Vec<AppFile> = rel
             .iter()
             .enumerate()
             .map(|(i, r)| {
-                let bytes = sizes[at + i];
+                let mut bytes = sizes[at + i];
+                if i == 0 {
+                    bytes = app_size(b, bytes) + extra[n].map_or(0, |e| sizes[e]);
+                }
+                let key = key_of(b, r, &ctx.env.home);
                 AppFile {
-                    key: key_of(r, &ctx.env.home),
+                    path: key.clone(),
+                    key,
                     kind: r.kind.to_string(),
-                    path: tilde(&r.path, &ctx.env.home),
                     bytes,
                     ready: r.ready,
                 }
@@ -143,8 +201,9 @@ pub fn list(store: &Store, ctx: &Ctx, cancel: &AtomicBool) -> AppsList {
             bytes: app_bytes,
             used_days_ago: used.map(|t| apps::days_between(t, ctx.now)),
             installed_days_ago: b.installed.map(|t| apps::days_between(t, ctx.now)),
-            running: (ctx.owner_probe)(&b.id) == Tri::Yes,
-            needs_admin: apps::needs_admin(&b.path),
+            running: open[n],
+            needs_admin: b.needs_admin(),
+            uninstaller: b.win.is_some(),
             files,
         });
     }
@@ -161,10 +220,10 @@ pub fn icons(ctx: &Ctx, app_ids: &[String]) -> Result<AppIcons, AppError> {
     if app_ids.is_empty() || app_ids.len() > 100 {
         return Err(AppError::invalid_input("Ask for between 1 and 100 apps."));
     }
-    if !cfg!(target_os = "macos") {
+    if !apps::SUPPORTED {
         return Ok(AppIcons { icons: Vec::new() });
     }
-    let (bundles, _) = apps::discover_macos(&ctx.env.home);
+    let (bundles, _) = apps::discover(ctx.env);
     let want: Vec<&AppBundle> = bundles.iter().filter(|b| app_ids.contains(&b.id)).collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let found: std::sync::Mutex<Vec<AppIcon>> = std::sync::Mutex::new(Vec::new());
@@ -173,7 +232,7 @@ pub fn icons(ctx: &Ctx, app_ids: &[String]) -> Result<AppIcons, AppError> {
             s.spawn(|| loop {
                 let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let Some(b) = want.get(i) else { break };
-                if let Some(png) = apps::icon_png(&b.path, 64) {
+                if let Some(png) = b.icon_png(64) {
                     let data_url = format!(
                         "data:image/png;base64,{}",
                         base64::engine::general_purpose::STANDARD.encode(png)
@@ -196,7 +255,7 @@ pub fn icons(ctx: &Ctx, app_ids: &[String]) -> Result<AppIcons, AppError> {
 /// Plan the removal of the chosen apps and files. Everything is looked up again on disk:
 /// the request only names an app id and file keys, never a path.
 pub fn preview(store: &Store, ctx: &Ctx, req: &AppsPreviewRequest) -> Result<JunkPlan, AppError> {
-    if !cfg!(target_os = "macos") {
+    if !apps::SUPPORTED {
         return Err(AppError::invalid_input(
             "Removing apps is not available on this computer yet.",
         ));
@@ -214,7 +273,7 @@ pub fn preview(store: &Store, ctx: &Ctx, req: &AppsPreviewRequest) -> Result<Jun
     {
         return Err(AppError::invalid_input("Each app can be chosen once."));
     }
-    let (bundles, _) = apps::discover_macos(&ctx.env.home);
+    let (bundles, _) = apps::discover(ctx.env);
     let cancel = AtomicBool::new(false);
     let mut groups = Vec::new();
     for sel in &req.selections {
@@ -228,11 +287,11 @@ pub fn preview(store: &Store, ctx: &Ctx, req: &AppsPreviewRequest) -> Result<Jun
                 "Choose at least one item for each app.",
             ));
         }
-        let rel = related(ctx, b);
+        let rel = b.related(ctx.env);
         let wanted: HashSet<&str> = sel.keys.iter().map(String::as_str).collect();
         let mut chosen: Vec<&Related> = Vec::new();
         for r in &rel {
-            if wanted.contains(key_of(r, &ctx.env.home).as_str()) {
+            if wanted.contains(key_of(b, r, &ctx.env.home).as_str()) {
                 chosen.push(r);
             }
         }
@@ -243,14 +302,24 @@ pub fn preview(store: &Store, ctx: &Ctx, req: &AppsPreviewRequest) -> Result<Jun
         }
         let paths: Vec<_> = chosen.iter().map(|r| r.path.clone()).collect();
         let sizes = apps::measure_all(&paths, &cancel);
+        let all = || chosen.iter().zip(&sizes);
+        let uninstall = all()
+            .find(|(r, _)| is_uninstall(b, r))
+            .map(|(_, bytes)| Uninstall {
+                name: b.name.clone(),
+                dir: b.path.clone(),
+                bytes: app_size(b, *bytes)
+                    + store_data(b)
+                        .map_or(0, |d| apps::measure_all(&[d], &cancel).iter().sum::<u64>()),
+            });
         groups.push(AppGroupInput {
+            uninstall,
             app_id: b.id.clone(),
             label: b.name.clone(),
             owner: b.id.clone(),
-            items: chosen
-                .iter()
-                .zip(sizes)
-                .map(|(r, bytes)| (r.root.clone(), r.path.clone(), bytes))
+            items: all()
+                .filter(|(r, _)| !is_uninstall(b, r))
+                .map(|(r, bytes)| (r.root.clone(), r.path.clone(), *bytes))
                 .collect(),
         });
     }
@@ -433,28 +502,60 @@ mod tests {
         let store = Store::open_in_memory().unwrap();
         let go = AtomicBool::new(false);
         let now = SystemTime::now();
-        let first = sizes(&store, now, &paths, &go);
+        let first = sizes(&store, now, &paths, &finder::is_app, &go);
         assert!(first[0] >= 40_000 && first[1] >= 20_000, "{first:?}");
 
         // Deep inside, where nothing cheap can tell: the remembered sizes are used.
         std::fs::write(app.join("Contents/Resources/big"), vec![1u8; 80_000]).unwrap();
         std::fs::write(cache.join("c"), vec![1u8; 60_000]).unwrap();
         assert_eq!(
-            sizes(&store, now + Duration::from_secs(60), &paths, &go),
+            sizes(
+                &store,
+                now + Duration::from_secs(60),
+                &paths,
+                &finder::is_app,
+                &go
+            ),
             first
         );
         // Its files are measured again after a few minutes, the app is not.
-        let later = sizes(&store, now + Duration::from_secs(11 * 60), &paths, &go);
+        let later = sizes(
+            &store,
+            now + Duration::from_secs(11 * 60),
+            &paths,
+            &finder::is_app,
+            &go,
+        );
         assert!(later[0] == first[0] && later[1] >= 60_000, "{later:?}");
         // An update writes a new Info.plist.
         std::fs::write(app.join("Contents/Info.plist"), b"two, longer").unwrap();
-        let updated = sizes(&store, now + Duration::from_secs(12 * 60), &paths, &go);
+        let updated = sizes(
+            &store,
+            now + Duration::from_secs(12 * 60),
+            &paths,
+            &finder::is_app,
+            &go,
+        );
         assert!(updated[0] >= 80_000, "{updated:?}");
         // A clock that went back never makes an old size look fresh for years.
         std::fs::write(cache.join("c"), vec![1u8; 100_000]).unwrap();
-        assert!(sizes(&store, now - Duration::from_secs(86_400), &paths, &go)[1] >= 100_000);
+        assert!(
+            sizes(
+                &store,
+                now - Duration::from_secs(86_400),
+                &paths,
+                &finder::is_app,
+                &go
+            )[1] >= 100_000
+        );
         // What is gone is forgotten.
-        sizes(&store, now + Duration::from_secs(40 * 60), &[cache], &go);
+        sizes(
+            &store,
+            now + Duration::from_secs(40 * 60),
+            &[cache],
+            &finder::is_app,
+            &go,
+        );
         assert_eq!(store.app_sizes_all().unwrap().len(), 1);
     }
 
@@ -469,6 +570,7 @@ mod tests {
             &store,
             SystemTime::now(),
             std::slice::from_ref(&app),
+            &finder::is_app,
             &AtomicBool::new(true),
         );
         assert!(store.app_sizes_all().unwrap().is_empty());

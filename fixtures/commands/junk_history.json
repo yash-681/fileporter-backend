@@ -31,7 +31,9 @@
                 "bytes": 805306368
               }
             ],
-            "reviewedBytes": 0
+            "reviewedBytes": 0,
+            "uninstalledItems": 0,
+            "uninstalledBytes": 0
           },
           {
             "opId": "op_02",
@@ -58,7 +60,9 @@
                 "bytes": 265000000
               }
             ],
-            "reviewedBytes": 0
+            "reviewedBytes": 0,
+            "uninstalledItems": 0,
+            "uninstalledBytes": 0
           },
           {
             "opId": "op_03",
@@ -85,7 +89,9 @@
                 "bytes": 4600000
               }
             ],
-            "reviewedBytes": 0
+            "reviewedBytes": 0,
+            "uninstalledItems": 0,
+            "uninstalledBytes": 0
           }
         ],
         "total": 3,

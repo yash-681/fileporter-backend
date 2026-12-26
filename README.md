@@ -5,6 +5,26 @@ Rust core and Tauri v2 command layer for FilePorter, a local-first desktop app f
 - Plan: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
 - Contract with the UI: [docs/contracts](docs/contracts) · fixtures in [fixtures](fixtures) · generated TS types in [bindings](bindings)
 
+## How FilePorter is put together
+
+| Repository | What it holds | Who can see it |
+|---|---|---|
+| `yash-681/fileporter-backend` | Rust core and the desktop app; builds every version | Private |
+| `yash-681/fileporter-frontend` | The interface (React), branch `production` | Public |
+| `yash-681/fileporter-website` | The website, download buttons, install commands, statistics | Private |
+| [`yash-681/fileporter-releases`](https://github.com/yash-681/fileporter-releases) | Only the installers and update files of every version, no code | Public |
+
+**Why a separate releases repository:** people download FilePorter, and installed copies look for updates, without signing in to GitHub. That needs a public place, while the code can stay private.
+
+**How a version gets out:**
+
+1. Raise the version in the backend (`Cargo.toml`, `Cargo.lock`, `src-tauri/tauri.conf.json`), and push `production` in both the frontend and the backend.
+2. Push a tag such as `v0.4.0` in the backend. GitHub builds and signs the Mac and Windows installers and puts them in a release there.
+3. In the backend, run `scripts/publish-release.sh v0.4.0`. It copies that release to `fileporter-releases` and makes it the latest. **Only now can anybody get it.**
+4. The website's buttons, the install commands and the update check in the app all read the latest release in `fileporter-releases`, so nothing else has to be changed.
+
+Versions up to 0.3.0 look for updates in `fileporter-backend`. Once that is private they no longer find any, so those people install the new version once from [fileporter.pages.dev](https://fileporter.pages.dev).
+
 ## Layout
 
 | Path | What |

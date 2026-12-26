@@ -9,6 +9,7 @@ use fp_core::dto::{
     ActionKind, ConflictPolicy, ItemOutcome, OperationKind, OperationStatus, PlanKind,
 };
 use fp_core::events::{self as ev, emit, EventSink, OpCompleted, OpPhase, OpProgress};
+use fp_core::text::BIN;
 use fp_core::{time, AppError, ErrorCode};
 use fp_store::dupes::ChangedPath;
 use fp_store::files::parked_rel;
@@ -60,8 +61,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
 
 fn legacy_regenerable_plan(sp: &StoredPlan) -> bool {
     sp.plan.kind == PlanKind::Duplicates
-        && (sp.plan.title.ends_with(" dependency folder to Trash")
-            || sp.plan.title.ends_with(" dependency folders to Trash"))
+        && sp.plan.title.contains(" dependency folder")
         && !sp.keepers.iter().any(|(_, size)| *size == u64::MAX)
 }
 
@@ -130,7 +130,7 @@ pub fn check_ready(store: &Store, sp: &StoredPlan, confirm_replace: bool) -> Res
     }
     if sp.plan.needs_replace_confirmation && !confirm_replace {
         return Err(AppError::invalid_input(
-            "Some existing files would be replaced. Confirm that they'll be moved to the Trash, or preview again with Keep both.",
+            format!("Some existing files would be replaced. Confirm that they'll be moved to the {BIN}, or preview again with Keep both."),
         ));
     }
     // Fail closed on the user's protected paths, even ones added after the preview.
@@ -709,7 +709,9 @@ fn trash_file(env: &Env<'_>, j: &mut Journal<'_>, seq: u32, path: &Path) -> Step
             let err = if path.exists() {
                 AppError::new(
                     ErrorCode::FileInUse,
-                    "The file couldn't be moved to the Trash. It may be open in another app.",
+                    format!(
+                        "The file couldn't be moved to the {BIN}. It may be open in another app."
+                    ),
                 )
             } else {
                 AppError::new(ErrorCode::PathNotFound, "The file wasn't there any more.")
@@ -744,7 +746,7 @@ fn trash_folder(env: &Env<'_>, j: &mut Journal<'_>, seq: u32, path: &Path) -> St
             tracing::warn!(error = %msg, "couldn't move a folder to the Trash");
             fail(AppError::new(
                 ErrorCode::FileInUse,
-                "The folder couldn't be moved to the Trash. A file in it may be open in another app.",
+                format!("The folder couldn't be moved to the {BIN}. A file in it may be open in another app."),
             ))
         }
     }
@@ -816,7 +818,7 @@ fn change(
                     if let Step::Done(_) = step {
                         j.changed(Change::Removed(target.clone()));
                     } else {
-                        let err = AppError::new(ErrorCode::FileInUse, "The file being replaced couldn't be moved to the Trash, so it was left alone.");
+                        let err = AppError::new(ErrorCode::FileInUse, format!("The file being replaced couldn't be moved to the {BIN}, so it was left alone."));
                         finish(j, ItemOutcome::Failed, None, Some(&err));
                         return Step::Failed(err);
                     }
